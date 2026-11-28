@@ -32,3 +32,6 @@ Fundador propõe incluir comércio; visão ampliada para serviços, produtos e h
 
 ## D016 — gestão integrada e evolução guiada (28/11/2026)
 Fundador esclarece produtos e serviços combináveis, orientação para entender métricas e agir/crescer; público micro a médio, grande porte futuro. Fiscal do assinante pós-lançamento, não obrigações próprias. Proposta: comércio básico integrado no lançamento, automação de pedidos avançada depois de validar; não impor segmentação ou segunda assinatura. Doc 19 detalha playbooks, métricas, gates. Substitui segmentação/faseamento comercial anterior onde conflitante. Nenhum código/teste.
+
+## D017 — flexibilidade operacional e monetização (28/11/2026)
+Fundador requer agendas separadas e personalizáveis, reuniões e recursos compartilhados; registro financeiro por qualquer meio/canal sem integração obrigatória; equilíbrio entre valor do plano pago e upsells. Doc 20 detalha recursos transacionais, agendas/visões, recebimentos manuais e conciliação, entitlements e gates. Preços/limites e faseamento fino propostos, não aprovados. Nenhuma implementação/teste.
