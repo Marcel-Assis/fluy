@@ -14,3 +14,6 @@ Fundador definiu CRM de atendimento exclusivamente para empresas com preço maio
 
 ## Adendo — campanhas e grupos (28/11/2026)
 Documentada limitação de listas tradicionais e Groups API indisponível em Coexistence. Proposta: campanhas básicas autorizadas na oferta comum, avançadas no Business (CRM continua exclusivo), substituir listas antes de conectar número dependente delas ou optar por número separado/link. Comunidades e Business Broadcasts do app precisam teste. Ver docs/10-campanhas-grupos.md. Sem testes reais.
+
+## Lote de FinOps e resiliência — 28/11/2026
+Docs 11 e 12 publicados. Propostas: mensalidade inclui uso normal; extras pré-pagos para campanhas/mídia/IA futura se comprovado necessário; Meta faturada separadamente; custos e franquias hipotéticas, sem cobrança implementada. Continuidade: app/Web independente quando Meta disponível, snapshot local somente leitura, sem confirmações offline, fila durável e isolamento de campanhas, backups externos e restore ensaiado. Metas RPO/RTO não validadas nem SLA. Próximos gates: modelar ledger/quotas, testes de carga/falha, orçamento e plano de restore. Nenhuma infraestrutura, código ou teste executado neste lote.
