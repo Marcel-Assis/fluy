@@ -2,7 +2,7 @@
 
 **Deixe seu negócio fluir.**
 
-Plataforma brasileira de gestão e crescimento para microempreendedores, autônomos e pequenas empresas prestadoras de serviços, extensível a operações maiores. Agendamento automático pelo WhatsApp é a porta de entrada; organização, finanças, automações e crescimento sustentam o valor recorrente. Piloto inicial em estética, expansão posterior para veterinária e outros serviços. [Visão e posicionamento](docs/17-visao-posicionamento.md).
+Plataforma brasileira de gestão e crescimento para microempreendedores, autônomos e pequenas empresas de serviços e comércio, extensível a operações maiores. Pedidos e vendas via WhatsApp são a segunda porta de entrada proposta, após validação do núcleo de agendamento. Agendamento automático pelo WhatsApp é a porta de entrada; organização, finanças, automações e crescimento sustentam o valor recorrente. Piloto inicial em estética, expansão posterior para veterinária e outros serviços. [Visão e posicionamento](docs/17-visao-posicionamento.md) · [Expansão comércio](docs/18-comercio-produtos.md).
 
 ## Comece aqui
 - [AGENTS.md](AGENTS.md): regras permanentes para colaboradores e IAs.
