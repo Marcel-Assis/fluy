@@ -12,3 +12,5 @@
 | Consolidação | pendente | requisitos e design aprovados, backlog de engenharia |
 ## Implementação em lotes
 A: infraestrutura independente, schemas e CI. B: motor agenda e testes concorrentes. C: painel e CRM mínimo. D: Meta em teste, máquina de estados, templates, handoff. E: lista espera, notificações, métricas, testes de falha. F: onboarding e piloto controlado. G: lançamento com billing, suporte, aquisição, ajustes. H: expansão veterinária. Gates do piloto prevalecem sobre sequência. A/B podem avançar em paralelo com curadoria sem conectar número real.
+## Lote 02
+Matriz documental de 20 fornecedores registrada em docs/08-matriz-competitiva.md; preços equivalentes, avaliações independentes e demos pendentes. Requisitos F01–F20 em docs/09-requisitos-produto.md. Próxima fase: UX detalhada, prova Meta e diagnóstico piloto. CRM básico no piloto; setores avançados antes da veterinária.
