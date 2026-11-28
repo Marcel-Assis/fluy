@@ -38,3 +38,6 @@ Modelar extensibilidade de catálogo, pedidos e estoque desde a fundação, sem 
 
 ## D016 — integração e evolução guiada (prevalece sobre D015 quanto ao faseamento comercial)
 Piloto agenda e teste de vendas mistas; lançamento proposto com cadastro, venda/pedido manual, estoque básico e financeiro comum, indicadores, metas e recomendações acionáveis. Automação avançada pedidos após homologação; CRM Business e módulos conforme gates. Fiscal automatizado do assinante pós-lançamento; faturamento fiscal próprio antes de cobrar. Validar escopo sem sacrificar confiabilidade. Ver docs/19-gestao-evolucao.md.
+
+## D017 — personalização e financeiro independente de integração
+A/B: calendário como visão, recursos compartilhados, alocações/holds e eventos internos; C: agenda padrão, múltiplas agendas/visões, registro manual de pagamentos multicanal, vendas mistas e financeiro comum; piloto: conflitos cross-calendar, Pix externo, maquininha, parcial/parcelado/estorno e caixa; G: matriz de entitlements e capacidade baseada em valor/custo. Integrações avançadas após validação. Ver docs/20-personalizacao-financeiro-multicanal.md.
