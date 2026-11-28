@@ -23,3 +23,6 @@ Antes do piloto, inventariar listas/grupos/comunidades e recursos perdidos; camp
 
 ## FinOps e continuidade — requisitos transversais
 Lote A: orçamento, telemetria por tenant, backups e runbooks; B: agenda fail-closed e testes concorrentes/falha; C: snapshot contingência/exportação; D/E: filas crítica/marketing, ledger, retry/DLQ e reconciliação; F: simulação de indisponibilidade e restauração antes de ativar piloto; G/G2: pacotes opcionais e suporte/SLA somente após medir custos e capacidade. Ver docs/11-finops.md e docs/12-continuidade.md.
+
+## D012 — Land and Expand
+Desde lote A modelar catálogo/entitlements/ledger e telemetria. G: validar preços, billing, créditos e upsells com sandbox e testes de margem antes de comercializar; priorizar núcleo e piloto estética, depois Business e veterinária. Ver docs/13-upsells-monetizacao.md.
