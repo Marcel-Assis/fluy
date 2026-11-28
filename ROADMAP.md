@@ -26,3 +26,6 @@ Lote A: orçamento, telemetria por tenant, backups e runbooks; B: agenda fail-cl
 
 ## D012 — Land and Expand
 Desde lote A modelar catálogo/entitlements/ledger e telemetria. G: validar preços, billing, créditos e upsells com sandbox e testes de margem antes de comercializar; priorizar núcleo e piloto estética, depois Business e veterinária. Ver docs/13-upsells-monetizacao.md.
+
+## D013 — backoffice, painel do assinante e fiscal
+A: identidades administrativas, RBAC, auditoria, tenant e fiscal profiles segregados; C: admin mínimo, painel Meu negócio e Minha assinatura, finanças básicas; F: piloto com suporte e indicadores; antes de G/G2 e primeira cobrança real: formalização/contador, PSP, conciliação, emissão NFS-e própria (manual assistida aceitável), documentos e exportação. Depois: módulo fiscal cliente homologado, emissão manual/lote/recorrente e administração avançada. CRM interno e fiscal não dependem de Business. Ver docs/14-backoffice-admin.md a docs/16-fiscal-brasil.md.
