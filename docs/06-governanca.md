@@ -1,0 +1,21 @@
+# Curadoria 05/09 — Governança, decisões e riscos (v0.1)
+## Registro de decisões
+D001 nome Fluy decidido pelo fundador; proteção marca/INPI, domínio e lojas pendentes, não renomear automaticamente. D002 repositório privado fonte oficial. D003 piloto estética antes de veterinária. D004 API oficial e coexistência obrigatória para número atual. D005 não duplicar reservas: invariantes DB + transações, hold e idempotência. D006 UX simples com personalização progressiva. D007 lista de espera e métricas de receita no núcleo. D008 determinístico primeiro, IA opcional. D009 arquitetura multi-tenant e PWA proposta, confirmar spike. D010 preço e metas são hipóteses, não decisão final comercial.
+## LGPD
+Fonte: https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte ; https://www.gov.br/anpd/pt-br/acesso-a-informacao/institucional/atos-normativos/regulamentacoes_anpd/resolucao-cd-anpd-no-2-de-27-de-janeiro-de-2022 . Consultadas 2026-11-28. Mapear controlador/operador por finalidade e suboperadores, contratos, base legal, aviso, registro de operações, retenção, exportação/correção/exclusão, atendimento ao titular, incidentes, transferência internacional, autorização de marketing e opt-out. Evitar dados clínicos e anamnese no MVP, inclusive mensagens sensíveis; limitar acesso, minimizar logs, não versionar dados reais. Avaliar legislação e assessor jurídico antes de produção comercial.
+## Riscos
+| ID | Risco | Mitigação / gate |
+|---|---|---|
+| R01 | Meta não aprovar Tech Provider/Coexistence | iniciar cedo, número separado, parceiro oficial se necessário, não tocar principal |
+| R02 | Perda de acesso/dispositivos da clínica | checklist oficial, autorização, rollback testado |
+| R03 | Dupla confirmação | restrições DB, transações, concorrência testada |
+| R04 | Bloqueio por política/qualidade | opt-in, templates, limites, monitorar status, pausa |
+| R05 | Custos variáveis/marketing | cobrança direta, ledger e caps, não prometer ilimitado |
+| R06 | Vazamento entre tenants | RLS, chaves compostas, teste de isolamento |
+| R07 | Suporte inviável a preço baixo | onboarding autônomo e medir custo |
+| R08 | Mercado saturado | testar proposta e disposição a pagar; não afirmar exclusividade |
+| R09 | Marca Fluy colidir | busca de anterioridade INPI 9/42 e assessoria, manter nome decidido; risco não resolvido |
+| R10 | Agenda antiga inconsistente | migração/reconciliação e fonte única |
+| R11 | Promessas clínicas/IA | escopo administrativo e transferência humana |
+| R12 | Pesquisa perdida ou desatualizada | indexar documentos, fontes datadas e atualizar estado por lote |
+Todos abertos; nenhum risco validado/encerrado ainda.
