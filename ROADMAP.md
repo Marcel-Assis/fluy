@@ -17,3 +17,6 @@ Matriz documental de 20 fornecedores registrada em docs/08-matriz-competitiva.md
 
 ## Decisão D011 — segmentação comercial
 Oferta comum: agenda, automação, cadastro/histórico de clientes, lista de espera e handoff app/Web; autosserviço. Oferta Business: CRM de WhatsApp, multiatendimento, setores, funil e suporte individualizado, com preço maior. Infraestrutura comum, entitlements no backend e UX adaptada. Preço e SLA a validar; ver docs/04-negocio.md e docs/09-requisitos-produto.md.
+
+## Gate de transmissão e grupos
+Antes do piloto, inventariar listas/grupos/comunidades e recursos perdidos; campanha básica oficial ou alternativa sem Coexistence para quem depende de listas. Campanhas avançadas Business a validar. Ver docs/10-campanhas-grupos.md; não oferecer gestão de grupos pela API em Coexistence.
