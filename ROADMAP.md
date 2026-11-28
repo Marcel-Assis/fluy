@@ -41,3 +41,6 @@ Piloto agenda e teste de vendas mistas; lançamento proposto com cadastro, venda
 
 ## D017 — personalização e financeiro independente de integração
 A/B: calendário como visão, recursos compartilhados, alocações/holds e eventos internos; C: agenda padrão, múltiplas agendas/visões, registro manual de pagamentos multicanal, vendas mistas e financeiro comum; piloto: conflitos cross-calendar, Pix externo, maquininha, parcial/parcelado/estorno e caixa; G: matriz de entitlements e capacidade baseada em valor/custo. Integrações avançadas após validação. Ver docs/20-personalizacao-financeiro-multicanal.md.
+
+## D018 — motor de elegibilidade e reservas conjuntas
+A/B: matriz serviço/profissional, horários/exceções, beneficiários, preferências e alocações por recurso; preparar modelo grupo/item e commit atômico. Antes de automatizar banho e tosa: validar simultâneo/sequencial, preferências, conflitos e recuperação; etapas e logística avançadas após evidência. Ver docs/21-agendamento-elegibilidade-grupos.md.
