@@ -18,3 +18,6 @@ Agenda e automação acessíveis com cadastro de clientes e handoff pelo WhatsAp
 
 ## Estado
 Pré-desenvolvimento. Documentação inicial publicada em 28/11/2026. Sem código, testes executados, conexão Meta ou deploy. Não ativar número principal da clínica antes dos gates documentados e da autorização da proprietária.
+
+## Visão D016
+Produtos e serviços combináveis na mesma organização, sem segmentação excludente. Agendamento WhatsApp atrai; gestão, métricas explicáveis, metas, orientação prática e automação sustentam crescimento. Emissão fiscal automatizada do assinante pós-lançamento. [Gestão e evolução](docs/19-gestao-evolucao.md).
