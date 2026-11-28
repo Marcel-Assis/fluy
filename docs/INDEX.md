@@ -27,3 +27,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Visão e posicionamento](17-visao-posicionamento.md): decisão D014, público brasileiro, porta de entrada, jornada de crescimento e prioridades.
 
 - [Comércio e produtos](18-comercio-produtos.md): expansão de público, pedidos, catálogo, estoque, automação e negócios híbridos.
+
+- [Gestão integrada e evolução guiada](19-gestao-evolucao.md): D016, produtos e serviços combináveis, orientação prática, metas, indicadores e faseamento fiscal.
