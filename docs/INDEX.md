@@ -19,3 +19,7 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Continuidade e recuperação](12-continuidade.md): contingência, backups, objetivos RPO/RTO e testes de falha.
 
 - [Upsells e monetização modular](13-upsells-monetizacao.md): portfólio, precificação, margem e expansão de receita.
+
+- [Backoffice e CRM interno](14-backoffice-admin.md): gestão do SaaS, clientes, suporte, vendas, financeiro e administração.
+- [Painel do contratante](15-painel-contratante.md): administração do estabelecimento, assinatura, financeiro e documentos.
+- [Fiscal e formalização Brasil](16-fiscal-brasil.md): NFS-e própria e de assinantes, formalização, obrigações, segurança e gates.
