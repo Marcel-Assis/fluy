@@ -29,3 +29,6 @@ Fundador define foco no microempreendedor brasileiro, acompanhamento e entendime
 
 ## D015 — expansão a vendedores de produtos (28/11/2026)
 Fundador propõe incluir comércio; visão ampliada para serviços, produtos e híbridos. Segunda entrada proposta: pedidos/vendas WhatsApp, após validação do agendamento. Evidência Sebrae comércio 28,1% CNPJ pequenos ativos dez/2025. Doc 18 detalha catálogo, estoque transacional, pedidos, fiscal distinto, upsells e gates. Pesquisa de comércio, entrevistas, spike Meta e homologação fiscal pendentes. Nenhum código/teste. Preservar piloto estética e CRM Business exclusivo.
+
+## D016 — gestão integrada e evolução guiada (28/11/2026)
+Fundador esclarece produtos e serviços combináveis, orientação para entender métricas e agir/crescer; público micro a médio, grande porte futuro. Fiscal do assinante pós-lançamento, não obrigações próprias. Proposta: comércio básico integrado no lançamento, automação de pedidos avançada depois de validar; não impor segmentação ou segunda assinatura. Doc 19 detalha playbooks, métricas, gates. Substitui segmentação/faseamento comercial anterior onde conflitante. Nenhum código/teste.
