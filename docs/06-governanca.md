@@ -34,3 +34,5 @@ D017: agendas personalizáveis e compartilhamento seguro de recursos, financeiro
 D018: competência, disponibilidade, preferências e reservas conjuntas; R20 reserva incompatível ou parcial involuntária, mitigar com regras explícitas, transações atômicas, aceite para alternativas, teste concorrente e handoff. Risco aberto.
 
 D019: regras condicionais universais, banho e tosa apenas exemplo. R21 regra ambígua/duração incorreta ou especialização rígida: mitigar com atributos tipados, precedência, simulador, snapshot, revalidação e handoff. Risco aberto.
+
+D020: jornadas, liderança delegada, identidade e pendências. R22 exposição/merge incorreto CPF e histórico; R23 pendência perdida ou cobrança indevida; mitigar com minimização, identidade verificada, isolamento, auditoria, reconciliação e tarefa durável. Riscos abertos.
