@@ -20,3 +20,6 @@ Docs 11 e 12 publicados. Propostas: mensalidade inclui uso normal; extras pré-p
 
 ## Decisão D012 — monetização modular (28/11/2026)
 Fundador define assinatura acessível como entrada e expansão por upsells/módulos, pacotes e serviços, com proteção de custos. D011 permanece: CRM de conversas exclusivo Business. Portfólio, preços e margens hipotéticos em docs/13-upsells-monetizacao.md; não são oferta definitiva. Instrumentar entitlements, ledger, custo por tenant e limites antes de vender. Nenhuma implementação ou cobrança real.
+
+## D013 — administração bilateral e fiscal (28/11/2026)
+Requisito do fundador: CRM/backoffice interno Fluy e painel administrativo do contratante. Documentos 14–16 publicados. Separar CRM interno de CRM de conversas Business (D011), distinguir faturamento SaaS e prestação de serviço do assinante. NFS-e própria obrigatória quando aplicável, independente de plano; módulo de emissão do assinante opcional após validação fiscal/técnica. Simples ME/EPP Emissor Nacional desde 01/11/2026 (Res. 191/2026); certificado/API, regime, competência, custos e reforma 2027 pendentes de contador/homologação. P0 admin básico e trilha; antes de cobrança real, billing, fiscal e conciliação; depois módulo fiscal cliente. Nenhuma conta, certificado, cobrança, emissão ou teste realizado.
