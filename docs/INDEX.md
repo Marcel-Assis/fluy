@@ -9,3 +9,6 @@ Atualizado 2026-11-28. Os documentos abaixo são versões iniciais, não curador
 - [Roadmap](../ROADMAP.md) e [estado](../PROJECT_STATE.md).
 Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáveis e, quando possível, testes de produto. Não confundir marketing de fornecedor com resultado observado. Identificar o que não está publicamente disponível.
 - [CRM e Coexistence](07-crm-coexistence.md): compatibilidade Web, atendimento multissetorial proposto e riscos de sincronização.
+
+- [Matriz competitiva de 20 produtos](08-matriz-competitiva.md): evidências documentais e roteiro de auditoria.
+- [Requisitos incrementais](09-requisitos-produto.md): prioridades e critérios de aceite do CRM integrado.
