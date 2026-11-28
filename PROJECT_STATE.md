@@ -26,3 +26,6 @@ Requisito do fundador: CRM/backoffice interno Fluy e painel administrativo do co
 
 ## D014 — visão central do produto (28/11/2026)
 Fundador define foco no microempreendedor brasileiro, acompanhamento e entendimento do crescimento, automações para autônomos e empresas maiores, agendamento WhatsApp como porta de entrada. Visão e jornada em docs/17-visao-posicionamento.md. D011–D013 preservadas. Próximo: curadoria UX end-to-end, diagnóstico clínica, viabilidade Meta e escopo consolidado; nenhum código ou teste realizado.
+
+## D015 — expansão a vendedores de produtos (28/11/2026)
+Fundador propõe incluir comércio; visão ampliada para serviços, produtos e híbridos. Segunda entrada proposta: pedidos/vendas WhatsApp, após validação do agendamento. Evidência Sebrae comércio 28,1% CNPJ pequenos ativos dez/2025. Doc 18 detalha catálogo, estoque transacional, pedidos, fiscal distinto, upsells e gates. Pesquisa de comércio, entrevistas, spike Meta e homologação fiscal pendentes. Nenhum código/teste. Preservar piloto estética e CRM Business exclusivo.
