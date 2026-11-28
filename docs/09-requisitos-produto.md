@@ -41,3 +41,5 @@ D017: F26 agendas configuráveis e eventos internos; F27 disponibilidade por rec
 D018: F31 matriz de competências/duração/restrições; F32 horários individuais e exceções; F33 preferências por beneficiário/serviço; F34 reserva conjunta simultânea/sequencial com hold/commit atômico; F35 etapas e janelas logísticas avançadas. Aceites e faseamento em docs/21-agendamento-elegibilidade-grupos.md.
 
 D019: F36 atributos tipados por serviço/beneficiário/objeto; F37 duração condicional; F38 preço/recursos/elegibilidade condicionais; F39 editor/simulador e versionamento com fallback seguro. P0 base genérica e duração, demais conforme piloto; aceites em docs/22-motor-regras-condicionais.md.
+
+D020: F40 templates e publicação guiada; F41 jornada adaptativa do consumidor; F42 liderança/ausências com escopo; F43 identidade/dedup/CPF protegido; F44 ficha 360 e alertas; F45 pendências persistentes e cobrança reconciliada. Aceites e fases em docs/23-jornadas-identidade-pendencias.md.
