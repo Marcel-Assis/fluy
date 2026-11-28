@@ -47,3 +47,6 @@ A/B: matriz serviço/profissional, horários/exceções, beneficiários, prefer�
 
 ## D019 — motor universal de regras condicionais
 A/B: atributos tipados e resolvedor versionado, duração condicional antes de gerar slots; validar conflitos/fallback e transações. C/D: editor visual e coleta contextual via WhatsApp; preço/recursos/elegibilidade e preferências por candidato, grupos antes do piloto veterinário. Validar também segmentos não pet. Ver docs/22-motor-regras-condicionais.md.
+
+## D020 — jornada e continuidade de atendimento
+A/B: identidade tenant, papéis/escopos, regras e pendências; C/D: configuração assistida e simulador, jornada consumidor, ficha 360 e alertas, CPF protegido quando necessário; F: testar ausência, transferência, cobrança/financeiro, dedup e passagem de turno. Business: contexto na conversa e filas avançadas antes de veterinária. Ver docs/23-jornadas-identidade-pendencias.md.
