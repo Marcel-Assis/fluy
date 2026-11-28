@@ -32,3 +32,5 @@ D016: produtos/serviços combináveis, gestão orientada para crescimento, autom
 D017: agendas personalizáveis e compartilhamento seguro de recursos, financeiro independente de integração, equilíbrio comercial. R19 conflitos entre calendários/dupla receita e margem negativa por capacidade: mitigar com alocação transacional, ledger, conciliação, métricas e entitlements. Risco aberto. Ver docs/20-personalizacao-financeiro-multicanal.md.
 
 D018: competência, disponibilidade, preferências e reservas conjuntas; R20 reserva incompatível ou parcial involuntária, mitigar com regras explícitas, transações atômicas, aceite para alternativas, teste concorrente e handoff. Risco aberto.
+
+D019: regras condicionais universais, banho e tosa apenas exemplo. R21 regra ambígua/duração incorreta ou especialização rígida: mitigar com atributos tipados, precedência, simulador, snapshot, revalidação e handoff. Risco aberto.
