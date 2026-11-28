@@ -18,3 +18,6 @@ MVP: automatizar agendamento confiável, agenda, contatos, recuperação de vaga
 
 ## D015 — ampliação da visão
 A visão originalmente centrada em serviços passa a incluir vendedores de produtos e híbridos. Agendamento é entrada inicial; pedidos/vendas WhatsApp são segunda entrada proposta. Onboarding e métricas adaptáveis, núcleo compartilhado. Faseamento e evidências em docs/18-comercio-produtos.md; não antecipar ERP.
+
+## D016 — orientação e gestão integrada
+Produtos e serviços capacidades combináveis; foco ajudar micro/pequenos e médios empresários a organizar, compreender, aprender e agir. Métricas explicáveis, metas e recomendações acionáveis. Grande porte futuro sujeito a escala. Agendamento WhatsApp entrada inicial. Fiscal do assinante automatizado pós-lançamento. Ver docs/19-gestao-evolucao.md.
