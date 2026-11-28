@@ -12,3 +12,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 
 - [Matriz competitiva de 20 produtos](08-matriz-competitiva.md): evidências documentais e roteiro de auditoria.
 - [Requisitos incrementais](09-requisitos-produto.md): prioridades e critérios de aceite do CRM integrado.
+
+- [Campanhas, grupos e comunidades](10-campanhas-grupos.md): impactos do Coexistence e proposta de alternativa oficial às listas tradicionais.
