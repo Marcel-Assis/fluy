@@ -41,3 +41,6 @@ Fundador relata competências e escalas individuais, preferência por profission
 
 ## D019 — regras condicionais universais (28/11/2026)
 Fundador esclarece motor não limitado a pet: duração conforme atributos (ex. raça/porte, 30/60/120 min). Doc 22 especifica atributos tipados, regras versionadas, precedência explícita, fallback seguro, resolução antes de slots, snapshot/commit e testes em segmentos diferentes. P0 duração condicional básica proposta; avançado conforme validação. Nenhum código/teste.
+
+## D020 — jornada, liderança, identidade e pendências (28/11/2026)
+Fundador requer templates editáveis, jornada clara ao consumidor, líderes de agenda, CPF para cadastro unificado, alertas e pendências duráveis. Doc 23 detalha fluxo, papéis, ausência, CPF opcional conforme finalidade e sem autenticação por CPF, ficha 360, tarefas e cobrança segura. CRM inbox exclusivo Business, app/Web original não exibe nossos alertas nativamente. Nenhum código/teste; UX e privacidade a validar.
