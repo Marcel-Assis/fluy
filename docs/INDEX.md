@@ -17,3 +17,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 
 - [FinOps e consumo](11-finops.md): quotas por empresa, custos, pacotes opcionais e proteção de capacidade crítica.
 - [Continuidade e recuperação](12-continuidade.md): contingência, backups, objetivos RPO/RTO e testes de falha.
+
+- [Upsells e monetização modular](13-upsells-monetizacao.md): portfólio, precificação, margem e expansão de receita.
