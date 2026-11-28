@@ -26,3 +26,5 @@ D013: administração bilateral e fiscal, CRM interno independente, segregação
 D014 (28/11/2026, fundador): foco microempreendedor brasileiro, extensível a empresas maiores; automações e acompanhamento do crescimento; porta de entrada agendamento automático WhatsApp. R16: dispersão de escopo/ERP, mitigar com piloto, gates e priorização por valor. Risco aberto.
 
 D015: ampliar público a vendedores de produtos e híbridos, sem alterar foco inicial agendamento. R17: sobrevenda, catálogo desatualizado e erro fiscal comércio; mitigar com estoque transacional, confirmação de preço, reconciliação, validação Meta e contador/SEFAZ. Risco aberto. Ver docs/18-comercio-produtos.md.
+
+D016: produtos/serviços combináveis, gestão orientada para crescimento, automação fiscal assinante pós-lançamento. R18 recomendações imprecisas/dupla contagem, mitigar com métricas auditáveis, dados faltantes, regras explicáveis e ação autorizada. Risco aberto. Ver docs/19-gestao-evolucao.md.
