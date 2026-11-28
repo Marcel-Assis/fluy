@@ -22,3 +22,5 @@ Todos abertos; nenhum risco validado/encerrado ainda.
 D012 (28/11/2026, fundador): assinatura acessível porta de entrada; receita adicional por módulos, pacotes e serviços, com limites e proteção financeira. Preços, franquias e margens ainda hipóteses. R13: margem negativa, abuso, chargebacks, FX e suporte; mitigar com telemetria, orçamento, preço sustentável, créditos pré-autorizados e testes de carga; risco aberto.
 
 D013: administração bilateral e fiscal, CRM interno independente, segregação por emissor e titular; R14 exposição de dados via admin, mitigar com RBAC/MFA/acesso excepcional auditado; R15 erro fiscal/duplicidade/certificado, mitigar com contador, homologação, idempotência e vault. Riscos abertos. Ver docs/14–16.
+
+D014 (28/11/2026, fundador): foco microempreendedor brasileiro, extensível a empresas maiores; automações e acompanhamento do crescimento; porta de entrada agendamento automático WhatsApp. R16: dispersão de escopo/ERP, mitigar com piloto, gates e priorização por valor. Risco aberto.
