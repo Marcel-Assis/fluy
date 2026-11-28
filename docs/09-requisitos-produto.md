@@ -39,3 +39,5 @@ D016: acrescentar F21 catálogo produtos/venda manual/estoque básico integrado 
 D017: F26 agendas configuráveis e eventos internos; F27 disponibilidade por recursos compartilhados e visualização consolidada; F28 registro manual multicanal, parcial/misto/parcelado; F29 conciliação, contas e fechamento; F30 entitlements por capacidade e módulos. F26–29 núcleo proposto com evolução avançada; F30 antes de comercializar. Aceites e prioridades em docs/20-personalizacao-financeiro-multicanal.md.
 
 D018: F31 matriz de competências/duração/restrições; F32 horários individuais e exceções; F33 preferências por beneficiário/serviço; F34 reserva conjunta simultânea/sequencial com hold/commit atômico; F35 etapas e janelas logísticas avançadas. Aceites e faseamento em docs/21-agendamento-elegibilidade-grupos.md.
+
+D019: F36 atributos tipados por serviço/beneficiário/objeto; F37 duração condicional; F38 preço/recursos/elegibilidade condicionais; F39 editor/simulador e versionamento com fallback seguro. P0 base genérica e duração, demais conforme piloto; aceites em docs/22-motor-regras-condicionais.md.
