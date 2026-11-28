@@ -1,0 +1,14 @@
+# Curadoria 08 — Piloto e qualidade (v0.1)
+## Diagnóstico (pendente)
+Entrevistar proprietária: serviços e preço/duração/buffers, simultaneidade, profissionais/salas/equipamentos, pausas/feriados, aprovação de procedimentos, política de atraso/cancelamento, como agenda atualmente, fluxo humano/automático, mensagens e dispositivos vinculados, existência de integração prévia, dados mínimos, autorização para contato e espera, volume semanal, faltas e desistências. Não solicitar credenciais por chat nem importar histórico sem necessidade/autorização. Coletar somente dados agregados para baseline por 2–4 semanas conforme volume.
+## Etapas e gates
+G0 diagnóstico e autorização da proprietária; G1 agenda local/staging, dados sintéticos, testes de concorrência; G2 número de teste Coexistence, prova de manutenção do app e rollback, aprovação Meta e templates; G3 configurar catálogo piloto, reconciliar agenda existente, observar sem enviar, treinamento/kill switch; G4 automatizar apenas serviços elegíveis com operador presente e métricas; G5 ampliar após estabilidade. Em incidente parar bot, manter app, exportar agenda, reconciliar registros e informar proprietária. Nunca ativar número principal sem G0–G3 e autorização específica. Plano B: operar painel manual e número de teste até aprovação.
+## Aceite técnico (não executado)
+- 100 requisições concorrentes ao mesmo recurso/intervalo, uma confirmação; 0 duplicações em recursos compartilhados, buffers, capacidade, hold expirado, manual vs bot, remarcação e cancelamento simultâneos.
+- Reentrega de webhook, ordem invertida, retry após timeout, falha do fornecedor, job duplicado, fila e crash após commit: nenhum novo agendamento ou mensagem lógica repetida sem reconciliação.
+- RLS/IDs cruzados, papéis, sessão, assinatura webhook, segredo, CSRF/XSS, logs sem PII, exportação e exclusão, backup/restauração; teste de isolamento.
+- Coexistence: preservar atendimento app, dispositivos e histórico compatíveis, pausar bot por conversa, kill switch, desconexão/reconexão sem apagar agenda; validar limitações oficiais.
+- E2E mobile cliente e painel: fluxo normal, sem vaga, data indisponível, atraso, cancelamento, lista de espera, indisponibilidade do Flows e humano; acessibilidade.
+- CI segmentada: docs lint/link local, unit, integração Postgres real, e2e, security, release smoke; não executar suíte completa para mudança docs sem impacto. Testes completos antes da produção.
+## Métricas piloto
+0 dupla confirmação e 0 perdas por falha interna (gates); >=80% de elegíveis sem humano; mediana <=60s; disponibilidade 99,9% como meta operacional, medir e reportar; redução de faltas 20% e recuperação 30% como hipóteses, baseline e denominadores; satisfação dona >=9/10 como meta, não resultado. Reportar n, período, erros, abandono, custo real e limitações. Entrevistar usuários e iterar. Veterinária só depois; modelar tutor/animal, recursos, urgência humana e limites clínicos.
