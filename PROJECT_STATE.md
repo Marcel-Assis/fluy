@@ -8,3 +8,6 @@ Adendo 2026-11-28: fundador sem CNPJ; preservar WhatsApp Web é requisito. Inves
 
 ## Lote 02 — 2026-11-28
 Matriz documental ampliada a 20 produtos em docs/08-matriz-competitiva.md (5 anteriores + 15 novos). Requisitos F01–F20 em docs/09-requisitos-produto.md. CRM básico no piloto, setores/equipe avançados no lançamento antes de veterinária. Preços comparáveis, avaliações, demos, entrevistas e testes ainda pendentes; SimplesVet preço bloqueado 403. Nova hipótese de contagem da franquia Meta em coexistência registrada, confirmar oficialmente. Próximo: jornadas UX detalhadas, diagnóstico da clínica, gate Meta/CNPJ, modelo de dados e critérios técnicos. Nenhum código, conta Meta ou deploy realizado.
+
+## Decisão comercial D011 — 2026-11-28
+Fundador definiu CRM de atendimento exclusivamente para empresas com preço maior e suporte individualizado. Substitui o trecho histórico 'CRM básico no piloto': oferta comum valida agenda/automação/contatos/handoff pelo app e Web, sem inbox. Business agrega inbox, setores, funcionários, funil e suporte assistido. R$39,90 individual, R$69,90 agenda equipe e R$249,90 Business são hipóteses, não preços confirmados; medir custo de suporte, assentos e SLA. Próxima curadoria UX separa as duas experiências. Sem código ou implantação.
