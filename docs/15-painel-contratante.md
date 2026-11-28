@@ -16,3 +16,5 @@ D014: painel deve ensinar o empreendedor a entender o próprio negócio sem jarg
 D016: Hoje e Meu negócio unificados para produtos/serviços, seção Evolução proposta com metas e tarefas acionáveis, métricas explicáveis e dados faltantes indicados. Cadastro e caixa comuns, estados separados. Emissão fiscal automatizada do estabelecimento após lançamento; exportação e referência a documento externo antes. Ver docs/19-gestao-evolucao.md.
 
 D017: registro manual rápido de recebimento por qualquer canal/meio, parcelas, taxas, liquidação, contas, despesas e fechamento; indicador informado vs verificado e conciliação sem duplicação. Agendas personalizadas por setor/profissional com visibilidade interna/pública. Ver docs/20-personalizacao-financeiro-multicanal.md.
+
+D020: ficha 360 por tenant e beneficiário, CPF protegido quando necessário, alertas estruturados, central de pendências persistente e liderança de agenda. Ver docs/23-jornadas-identidade-pendencias.md.
