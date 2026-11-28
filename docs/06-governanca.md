@@ -19,3 +19,4 @@ Fonte: https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e
 | R11 | Promessas clínicas/IA | escopo administrativo e transferência humana |
 | R12 | Pesquisa perdida ou desatualizada | indexar documentos, fontes datadas e atualizar estado por lote |
 Todos abertos; nenhum risco validado/encerrado ainda.
+D012 (28/11/2026, fundador): assinatura acessível porta de entrada; receita adicional por módulos, pacotes e serviços, com limites e proteção financeira. Preços, franquias e margens ainda hipóteses. R13: margem negativa, abuso, chargebacks, FX e suporte; mitigar com telemetria, orçamento, preço sustentável, créditos pré-autorizados e testes de carga; risco aberto.
