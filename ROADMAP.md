@@ -32,3 +32,6 @@ A: identidades administrativas, RBAC, auditoria, tenant e fiscal profiles segreg
 
 ## D014 — foco e ordem de valor
 Entrada: agendamento WhatsApp; ativação: agenda/contatos/lembretes/espera; retenção: gestão e finanças básicas compreensíveis; expansão: módulos e Business. Foco inicial em serviços de microempreendedores brasileiros, não ERP generalista. Priorizar jornada solo e depois equipe; arquitetura extensível e gates mantidos. Ver docs/17-visao-posicionamento.md.
+
+## D015 — expansão comércio e híbrido
+Modelar extensibilidade de catálogo, pedidos e estoque desde a fundação, sem implementar comércio completo no piloto estética. Após validação núcleo, pesquisar vendedores e concorrentes, spike catálogo/pedidos Meta, piloto comércio com estoque transacional e entrega/retirada simples, fiscal e pagamentos homologados conforme escopo. Business/veterinária mantidos; sequência exata expansão após evidência. Ver docs/18-comercio-produtos.md.
