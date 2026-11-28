@@ -20,3 +20,6 @@ Oferta comum: agenda, automação, cadastro/histórico de clientes, lista de esp
 
 ## Gate de transmissão e grupos
 Antes do piloto, inventariar listas/grupos/comunidades e recursos perdidos; campanha básica oficial ou alternativa sem Coexistence para quem depende de listas. Campanhas avançadas Business a validar. Ver docs/10-campanhas-grupos.md; não oferecer gestão de grupos pela API em Coexistence.
+
+## FinOps e continuidade — requisitos transversais
+Lote A: orçamento, telemetria por tenant, backups e runbooks; B: agenda fail-closed e testes concorrentes/falha; C: snapshot contingência/exportação; D/E: filas crítica/marketing, ledger, retry/DLQ e reconciliação; F: simulação de indisponibilidade e restauração antes de ativar piloto; G/G2: pacotes opcionais e suporte/SLA somente após medir custos e capacidade. Ver docs/11-finops.md e docs/12-continuidade.md.
