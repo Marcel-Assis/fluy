@@ -35,3 +35,6 @@ Fundador esclarece produtos e serviços combináveis, orientação para entender
 
 ## D017 — flexibilidade operacional e monetização (28/11/2026)
 Fundador requer agendas separadas e personalizáveis, reuniões e recursos compartilhados; registro financeiro por qualquer meio/canal sem integração obrigatória; equilíbrio entre valor do plano pago e upsells. Doc 20 detalha recursos transacionais, agendas/visões, recebimentos manuais e conciliação, entitlements e gates. Preços/limites e faseamento fino propostos, não aprovados. Nenhuma implementação/teste.
+
+## D018 — nuances de banho e tosa (28/11/2026)
+Fundador relata competências e escalas individuais, preferência por profissional e múltiplos pets simultâneos com profissionais diferentes. Doc 21 registra matriz elegibilidade, preferências por beneficiário/serviço, modos conjunto/simultâneo/sequencial, hold e commit atômicos, exceções e validação. Arquitetura preparada desde fundação; automação conjunta antes do piloto veterinário quando testada. Nenhum código/teste.
