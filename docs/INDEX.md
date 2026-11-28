@@ -25,3 +25,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Fiscal e formalização Brasil](16-fiscal-brasil.md): NFS-e própria e de assinantes, formalização, obrigações, segurança e gates.
 
 - [Visão e posicionamento](17-visao-posicionamento.md): decisão D014, público brasileiro, porta de entrada, jornada de crescimento e prioridades.
+
+- [Comércio e produtos](18-comercio-produtos.md): expansão de público, pedidos, catálogo, estoque, automação e negócios híbridos.
