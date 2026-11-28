@@ -17,3 +17,6 @@ Documentada limitação de listas tradicionais e Groups API indisponível em Coe
 
 ## Lote de FinOps e resiliência — 28/11/2026
 Docs 11 e 12 publicados. Propostas: mensalidade inclui uso normal; extras pré-pagos para campanhas/mídia/IA futura se comprovado necessário; Meta faturada separadamente; custos e franquias hipotéticas, sem cobrança implementada. Continuidade: app/Web independente quando Meta disponível, snapshot local somente leitura, sem confirmações offline, fila durável e isolamento de campanhas, backups externos e restore ensaiado. Metas RPO/RTO não validadas nem SLA. Próximos gates: modelar ledger/quotas, testes de carga/falha, orçamento e plano de restore. Nenhuma infraestrutura, código ou teste executado neste lote.
+
+## Decisão D012 — monetização modular (28/11/2026)
+Fundador define assinatura acessível como entrada e expansão por upsells/módulos, pacotes e serviços, com proteção de custos. D011 permanece: CRM de conversas exclusivo Business. Portfólio, preços e margens hipotéticos em docs/13-upsells-monetizacao.md; não são oferta definitiva. Instrumentar entitlements, ledger, custo por tenant e limites antes de vender. Nenhuma implementação ou cobrança real.
