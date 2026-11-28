@@ -11,3 +11,4 @@ Leia README.md, PROJECT_STATE.md, ROADMAP.md e docs/INDEX.md antes de trabalhar.
 - Automação determinística primeiro, IA opcional; evitar cobrança surpresa, campanhas sem autorização ou diagnósticos clínicos.
 - Trabalho em lotes abrangentes e coerentes; testes por impacto e regressão crítica. Não marcar teste como executado se não foi executado.
 - Ao final de cada lote, atualizar PROJECT_STATE.md, ROADMAP.md, índice, decisões e riscos pertinentes; registrar commit/PR e pendências. Revisar conflitos de documentação. Não publicar produção sem critérios de aceite.
+- Decisão comercial D011: central de conversas/CRM WhatsApp, filas, setores e funil exclusivos da oferta empresarial Business, com suporte individualizado; cadastro e histórico de clientes, agenda, automações e handoff no WhatsApp Business/Web permanecem na oferta comum. Entitlements no backend, não apenas na UI. Preços e SLA são hipóteses; não prometer suporte ilimitado.
