@@ -35,3 +35,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Agendamento por elegibilidade e grupos](21-agendamento-elegibilidade-grupos.md): D018, competências, preferências, múltiplos beneficiários, reservas conjuntas e critérios de segurança.
 
 - [Motor universal de regras condicionais](22-motor-regras-condicionais.md): D019, atributos configuráveis, duração/preço/recursos condicionais, precedência e testes multissetoriais.
+
+- [Jornadas, identidade e pendências](23-jornadas-identidade-pendencias.md): D020, configuração assistida, fluxo consumidor, liderança, ficha 360 e acompanhamento persistente.
