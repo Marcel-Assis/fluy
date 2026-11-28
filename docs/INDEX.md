@@ -33,3 +33,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Personalização e financeiro multicanal](20-personalizacao-financeiro-multicanal.md): D017, múltiplas agendas, recursos compartilhados, pagamentos externos e monetização equilibrada.
 
 - [Agendamento por elegibilidade e grupos](21-agendamento-elegibilidade-grupos.md): D018, competências, preferências, múltiplos beneficiários, reservas conjuntas e critérios de segurança.
+
+- [Motor universal de regras condicionais](22-motor-regras-condicionais.md): D019, atributos configuráveis, duração/preço/recursos condicionais, precedência e testes multissetoriais.
