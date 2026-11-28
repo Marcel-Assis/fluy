@@ -8,3 +8,4 @@ Atualizado 2026-11-28. Os documentos abaixo são versões iniciais, não curador
 - [Segurança, decisões e riscos](06-governanca.md): LGPD, decisões, riscos, validações.
 - [Roadmap](../ROADMAP.md) e [estado](../PROJECT_STATE.md).
 Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáveis e, quando possível, testes de produto. Não confundir marketing de fornecedor com resultado observado. Identificar o que não está publicamente disponível.
+- [CRM e Coexistence](07-crm-coexistence.md): compatibilidade Web, atendimento multissetorial proposto e riscos de sincronização.
