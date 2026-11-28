@@ -2,7 +2,7 @@
 
 **Deixe seu negócio fluir.**
 
-Plataforma de atendimento, agendamento e gestão comercial automatizada para microempreendedores e pequenas empresas. Piloto inicial em clínica de estética, expansão posterior para veterinária e demais prestadores de serviços.
+Plataforma brasileira de gestão e crescimento para microempreendedores, autônomos e pequenas empresas prestadoras de serviços, extensível a operações maiores. Agendamento automático pelo WhatsApp é a porta de entrada; organização, finanças, automações e crescimento sustentam o valor recorrente. Piloto inicial em estética, expansão posterior para veterinária e outros serviços. [Visão e posicionamento](docs/17-visao-posicionamento.md).
 
 ## Comece aqui
 - [AGENTS.md](AGENTS.md): regras permanentes para colaboradores e IAs.
