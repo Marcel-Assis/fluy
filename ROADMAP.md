@@ -44,3 +44,6 @@ A/B: calendário como visão, recursos compartilhados, alocações/holds e event
 
 ## D018 — motor de elegibilidade e reservas conjuntas
 A/B: matriz serviço/profissional, horários/exceções, beneficiários, preferências e alocações por recurso; preparar modelo grupo/item e commit atômico. Antes de automatizar banho e tosa: validar simultâneo/sequencial, preferências, conflitos e recuperação; etapas e logística avançadas após evidência. Ver docs/21-agendamento-elegibilidade-grupos.md.
+
+## D019 — motor universal de regras condicionais
+A/B: atributos tipados e resolvedor versionado, duração condicional antes de gerar slots; validar conflitos/fallback e transações. C/D: editor visual e coleta contextual via WhatsApp; preço/recursos/elegibilidade e preferências por candidato, grupos antes do piloto veterinário. Validar também segmentos não pet. Ver docs/22-motor-regras-condicionais.md.
