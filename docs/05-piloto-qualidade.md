@@ -12,3 +12,6 @@ G0 diagnóstico e autorização da proprietária; G1 agenda local/staging, dados
 - CI segmentada: docs lint/link local, unit, integração Postgres real, e2e, security, release smoke; não executar suíte completa para mudança docs sem impacto. Testes completos antes da produção.
 ## Métricas piloto
 0 dupla confirmação e 0 perdas por falha interna (gates); >=80% de elegíveis sem humano; mediana <=60s; disponibilidade 99,9% como meta operacional, medir e reportar; redução de faltas 20% e recuperação 30% como hipóteses, baseline e denominadores; satisfação dona >=9/10 como meta, não resultado. Reportar n, período, erros, abandono, custo real e limitações. Entrevistar usuários e iterar. Veterinária só depois; modelar tutor/animal, recursos, urgência humana e limites clínicos.
+
+## Escopo comercial dos pilotos (decisão 28/11/2026)
+Estética valida primeiro a oferta de agenda acessível, sem dependência de inbox própria: handoff e pausa via app/Web, agenda, lista de espera e cadastro de clientes. Se necessidade empresarial comprovada, piloto Business separado e autorizado. Veterinária é candidata ao piloto Business, após teste de filas, setores, permissões, auditoria e suporte assistido. Registrar horas de implantação/suporte, custo real de API e satisfação por oferta. Não conectar número principal sem gates anteriores.
