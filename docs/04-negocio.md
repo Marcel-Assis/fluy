@@ -18,3 +18,5 @@ Onboarding assistido: diagnóstico, configuração de setores, automações, per
 
 ## D012 — expansão comercial
 Assinatura acessível como entrada; módulos recorrentes de valor, pacotes pré-pagos de capacidade e serviços especializados. Portfólio e preços são hipóteses, preservar núcleo e exclusividade Business para CRM de conversas. Ver docs/13-upsells-monetizacao.md para economia unitária e gates. Não garantir crescimento exponencial ou ausência de prejuízo.
+
+D013: Fluy administra assinantes, finanças e obrigações em backoffice próprio; contratante tem Minha assinatura e gestão básica do negócio. NFS-e da assinatura fornecida sem upsell; emissão de NFS-e do próprio estabelecimento proposta como módulo fiscal opcional, após homologação e precificação por custo; não custodiar fundos do assinante. Ver docs/14–16.
