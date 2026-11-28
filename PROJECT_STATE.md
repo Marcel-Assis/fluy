@@ -1,0 +1,6 @@
+# Estado vivo do Fluy
+2026-11-28 — lote 01, fundação documental.
+Nome definido: Fluy. Repositório privado Marcel-Assis/fluy. Visão: atendimento, agenda, gestão e recuperação de faturamento com WhatsApp oficial, UX simples e preço acessível. Piloto: clínica de estética; validação seguinte: veterinária onde fundador trabalha. Não há autorização para conectar números ou enviar mensagens reais.
+Documentação inicial em docs/INDEX.md. Todas as curadorias estão em v0.1; cinco concorrentes com fontes próprias e evidências iniciais Sebrae/Meta/Postgres/ANPD. Nenhum software concorrente foi testado, nenhuma entrevista foi feita, nenhum teste de engenharia executado, nenhuma API Meta conectada, nenhuma aprovação obtida. Não há código nem deploy.
+Próximo lote: aprofundar matriz competitiva (~20 concorrentes, separar fontes próprias/terceiros), checklist de requisitos/limitações Meta v4 e diagnóstico piloto; atualizar docs e roadmap. Bloqueadores produção: elegibilidade e aprovação Meta, diagnóstico/consentimento proprietária, agenda concorrente testada, marca e LGPD. Preços, arquitetura e metas documentados como hipóteses.
+Ao retomar: ler AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md; confirmar estado no Git e atualizar este arquivo em cada lote. Não depender da memória do chat.
