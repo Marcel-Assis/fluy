@@ -35,3 +35,5 @@ Aprofundar UX com jornadas de cliente/operador/dono, exceções e wireframes; pl
 D014: preservar escopo núcleo para prestadores de serviço brasileiros; priorizar agendamento WhatsApp e gestão básica explicável, sem inbox no comum. Módulos e Business crescem com maturidade, não obrigar migração de dados. Ver docs/17-visao-posicionamento.md.
 
 D016: acrescentar F21 catálogo produtos/venda manual/estoque básico integrado (P1 lançamento proposto); F22 financeiro unificado sem dupla contagem (P0/P1); F23 metas, indicadores explicáveis e playbooks (P0/P1); F24 pedidos automatizados avançados (pós-validação); F25 emissão fiscal do contratante (pós-lançamento). Aceites e precedência em docs/19-gestao-evolucao.md.
+
+D017: F26 agendas configuráveis e eventos internos; F27 disponibilidade por recursos compartilhados e visualização consolidada; F28 registro manual multicanal, parcial/misto/parcelado; F29 conciliação, contas e fechamento; F30 entitlements por capacidade e módulos. F26–29 núcleo proposto com evolução avançada; F30 antes de comercializar. Aceites e prioridades em docs/20-personalizacao-financeiro-multicanal.md.
