@@ -13,5 +13,8 @@ Plataforma de atendimento, agendamento e gestão comercial automatizada para mic
 ## Princípios
 WhatsApp oficial com Coexistence para número atual; agenda transacional sem sobreposição exclusiva; lista de espera e recuperação de faturamento; personalização progressiva; experiência mobile-first; arquitetura multi-tenant; dados mínimos; preços transparentes.
 
+## Ofertas (decisão comercial)
+Agenda e automação acessíveis com cadastro de clientes e handoff pelo WhatsApp Business/Web; CRM de conversas multiusuário e multissetorial exclusivo da oferta Business, com suporte individualizado. Mesma plataforma; preços e limites ainda em validação.
+
 ## Estado
 Pré-desenvolvimento. Documentação inicial publicada em 28/11/2026. Sem código, testes executados, conexão Meta ou deploy. Não ativar número principal da clínica antes dos gates documentados e da autorização da proprietária.
