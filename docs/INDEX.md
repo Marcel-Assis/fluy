@@ -29,3 +29,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Comércio e produtos](18-comercio-produtos.md): expansão de público, pedidos, catálogo, estoque, automação e negócios híbridos.
 
 - [Gestão integrada e evolução guiada](19-gestao-evolucao.md): D016, produtos e serviços combináveis, orientação prática, metas, indicadores e faseamento fiscal.
+
+- [Personalização e financeiro multicanal](20-personalizacao-financeiro-multicanal.md): D017, múltiplas agendas, recursos compartilhados, pagamentos externos e monetização equilibrada.
