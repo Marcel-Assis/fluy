@@ -23,3 +23,6 @@ Fundador define assinatura acessível como entrada e expansão por upsells/módu
 
 ## D013 — administração bilateral e fiscal (28/11/2026)
 Requisito do fundador: CRM/backoffice interno Fluy e painel administrativo do contratante. Documentos 14–16 publicados. Separar CRM interno de CRM de conversas Business (D011), distinguir faturamento SaaS e prestação de serviço do assinante. NFS-e própria obrigatória quando aplicável, independente de plano; módulo de emissão do assinante opcional após validação fiscal/técnica. Simples ME/EPP Emissor Nacional desde 01/11/2026 (Res. 191/2026); certificado/API, regime, competência, custos e reforma 2027 pendentes de contador/homologação. P0 admin básico e trilha; antes de cobrança real, billing, fiscal e conciliação; depois módulo fiscal cliente. Nenhuma conta, certificado, cobrança, emissão ou teste realizado.
+
+## D014 — visão central do produto (28/11/2026)
+Fundador define foco no microempreendedor brasileiro, acompanhamento e entendimento do crescimento, automações para autônomos e empresas maiores, agendamento WhatsApp como porta de entrada. Visão e jornada em docs/17-visao-posicionamento.md. D011–D013 preservadas. Próximo: curadoria UX end-to-end, diagnóstico clínica, viabilidade Meta e escopo consolidado; nenhum código ou teste realizado.
