@@ -38,3 +38,6 @@ Fundador requer agendas separadas e personalizáveis, reuniões e recursos compa
 
 ## D018 — nuances de banho e tosa (28/11/2026)
 Fundador relata competências e escalas individuais, preferência por profissional e múltiplos pets simultâneos com profissionais diferentes. Doc 21 registra matriz elegibilidade, preferências por beneficiário/serviço, modos conjunto/simultâneo/sequencial, hold e commit atômicos, exceções e validação. Arquitetura preparada desde fundação; automação conjunta antes do piloto veterinário quando testada. Nenhum código/teste.
+
+## D019 — regras condicionais universais (28/11/2026)
+Fundador esclarece motor não limitado a pet: duração conforme atributos (ex. raça/porte, 30/60/120 min). Doc 22 especifica atributos tipados, regras versionadas, precedência explícita, fallback seguro, resolução antes de slots, snapshot/commit e testes em segmentos diferentes. P0 duração condicional básica proposta; avançado conforme validação. Nenhum código/teste.
