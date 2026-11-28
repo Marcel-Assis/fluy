@@ -24,3 +24,5 @@ D012 (28/11/2026, fundador): assinatura acessível porta de entrada; receita adi
 D013: administração bilateral e fiscal, CRM interno independente, segregação por emissor e titular; R14 exposição de dados via admin, mitigar com RBAC/MFA/acesso excepcional auditado; R15 erro fiscal/duplicidade/certificado, mitigar com contador, homologação, idempotência e vault. Riscos abertos. Ver docs/14–16.
 
 D014 (28/11/2026, fundador): foco microempreendedor brasileiro, extensível a empresas maiores; automações e acompanhamento do crescimento; porta de entrada agendamento automático WhatsApp. R16: dispersão de escopo/ERP, mitigar com piloto, gates e priorização por valor. Risco aberto.
+
+D015: ampliar público a vendedores de produtos e híbridos, sem alterar foco inicial agendamento. R17: sobrevenda, catálogo desatualizado e erro fiscal comércio; mitigar com estoque transacional, confirmação de preço, reconciliação, validação Meta e contador/SEFAZ. Risco aberto. Ver docs/18-comercio-produtos.md.
