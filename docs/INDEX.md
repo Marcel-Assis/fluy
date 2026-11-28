@@ -1,0 +1,10 @@
+# Índice das curadorias — Fluy
+Atualizado 2026-11-28. Os documentos abaixo são versões iniciais, não curadorias encerradas.
+- [Mercado e concorrência](01-mercado.md): evidência inicial e matriz de pesquisa.
+- [Produto e experiência](02-produto-ux.md): inventário priorizado, jornadas, metas e exceções.
+- [Arquitetura e Meta](03-arquitetura-meta.md): motor transacional, integração oficial, gates técnicos.
+- [Negócio e custos](04-negocio.md): posicionamento, preço, aquisição, retenção e economia unitária.
+- [Piloto e qualidade](05-piloto-qualidade.md): diagnóstico, fases e critérios de aceite.
+- [Segurança, decisões e riscos](06-governanca.md): LGPD, decisões, riscos, validações.
+- [Roadmap](../ROADMAP.md) e [estado](../PROJECT_STATE.md).
+Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáveis e, quando possível, testes de produto. Não confundir marketing de fornecedor com resultado observado. Identificar o que não está publicamente disponível.
