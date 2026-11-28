@@ -31,3 +31,5 @@ Ações contextuais (agendar pela conversa no Business, enviar confirmação pó
 Hipóteses: agenda individual R$39,90, agenda de equipe R$69,90, Business a partir de R$249,90 com escopo de suporte e assentos a validar. Diferenciar assento de atendente e profissional agendável. Não travar recursos de segurança ou portabilidade. Testar 3 cenários: agenda manual + link; automação + Web coexistente; central Fluy com equipe. Oferecer estimativa de custo total e preferência de canal, nunca vender mensagens como ilimitadas. Testar CAC orgânico, tempo suporte, disposição a pagar e churn antes de escalar aquisição.
 ## Próximo lote
 Aprofundar UX com jornadas de cliente/operador/dono, exceções e wireframes; plano de formalização e prova Meta; questionário de diagnóstico clínica; modelagem e critérios técnicos. Não iniciar código antes de aprovar núcleo e gates.
+
+D014: preservar escopo núcleo para prestadores de serviço brasileiros; priorizar agendamento WhatsApp e gestão básica explicável, sem inbox no comum. Módulos e Business crescem com maturidade, não obrigar migração de dados. Ver docs/17-visao-posicionamento.md.
