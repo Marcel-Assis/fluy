@@ -11,3 +11,6 @@ Matriz documental ampliada a 20 produtos em docs/08-matriz-competitiva.md (5 ant
 
 ## Decisão comercial D011 — 2026-11-28
 Fundador definiu CRM de atendimento exclusivamente para empresas com preço maior e suporte individualizado. Substitui o trecho histórico 'CRM básico no piloto': oferta comum valida agenda/automação/contatos/handoff pelo app e Web, sem inbox. Business agrega inbox, setores, funcionários, funil e suporte assistido. R$39,90 individual, R$69,90 agenda equipe e R$249,90 Business são hipóteses, não preços confirmados; medir custo de suporte, assentos e SLA. Próxima curadoria UX separa as duas experiências. Sem código ou implantação.
+
+## Adendo — campanhas e grupos (28/11/2026)
+Documentada limitação de listas tradicionais e Groups API indisponível em Coexistence. Proposta: campanhas básicas autorizadas na oferta comum, avançadas no Business (CRM continua exclusivo), substituir listas antes de conectar número dependente delas ou optar por número separado/link. Comunidades e Business Broadcasts do app precisam teste. Ver docs/10-campanhas-grupos.md. Sem testes reais.
