@@ -35,3 +35,6 @@ Entrada: agendamento WhatsApp; ativação: agenda/contatos/lembretes/espera; ret
 
 ## D015 — expansão comércio e híbrido
 Modelar extensibilidade de catálogo, pedidos e estoque desde a fundação, sem implementar comércio completo no piloto estética. Após validação núcleo, pesquisar vendedores e concorrentes, spike catálogo/pedidos Meta, piloto comércio com estoque transacional e entrega/retirada simples, fiscal e pagamentos homologados conforme escopo. Business/veterinária mantidos; sequência exata expansão após evidência. Ver docs/18-comercio-produtos.md.
+
+## D016 — integração e evolução guiada (prevalece sobre D015 quanto ao faseamento comercial)
+Piloto agenda e teste de vendas mistas; lançamento proposto com cadastro, venda/pedido manual, estoque básico e financeiro comum, indicadores, metas e recomendações acionáveis. Automação avançada pedidos após homologação; CRM Business e módulos conforme gates. Fiscal automatizado do assinante pós-lançamento; faturamento fiscal próprio antes de cobrar. Validar escopo sem sacrificar confiabilidade. Ver docs/19-gestao-evolucao.md.
