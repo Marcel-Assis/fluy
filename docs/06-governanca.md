@@ -36,3 +36,6 @@ D018: competência, disponibilidade, preferências e reservas conjuntas; R20 res
 D019: regras condicionais universais, banho e tosa apenas exemplo. R21 regra ambígua/duração incorreta ou especialização rígida: mitigar com atributos tipados, precedência, simulador, snapshot, revalidação e handoff. Risco aberto.
 
 D020: jornadas, liderança delegada, identidade e pendências. R22 exposição/merge incorreto CPF e histórico; R23 pendência perdida ou cobrança indevida; mitigar com minimização, identidade verificada, isolamento, auditoria, reconciliação e tarefa durável. Riscos abertos.
+
+## D021 e D022 — 02/12/2026
+D021: fundador aprovou piloto reduzido agenda + WhatsApp Flows, determinístico, sem CRM inbox ou demais domínios comerciais. Substitui prioridades anteriores de piloto conflitantes, não elimina visão posterior. D022: repositório temporariamente público, substitui D002 somente quanto à visibilidade; fonte de verdade permanece Git. R24 exposição pública de código, segredos/dados e workflow não confiável: somente sintéticos, revisar diffs/logs, não executar PR externo com segredo, rotação imediata em incidente. Tornar privado depois não desfaz exposição. Ver docs/mvp/decisoes.md. Nenhum teste ou produção autorizado por essa decisão.

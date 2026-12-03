@@ -21,3 +21,7 @@ Pré-desenvolvimento. Documentação inicial publicada em 28/11/2026. Sem códig
 
 ## Visão D016
 Produtos e serviços combináveis na mesma organização, sem segmentação excludente. Agendamento WhatsApp atrai; gestão, métricas explicáveis, metas, orientação prática e automação sustentam crescimento. Emissão fiscal automatizada do assinante pós-lançamento. [Gestão e evolução](docs/19-gestao-evolucao.md).
+
+## MVP 0.1 — prioridade vigente (02/12/2026)
+[Especificação do piloto](docs/mvp/README.md) · [Requisitos](docs/mvp/requisitos.md) · [Arquitetura](docs/mvp/arquitetura.md) · [Meta e operação](docs/mvp/meta-operacao.md) · [Plano de execução](docs/mvp/execucao.md) · [Decisões](docs/mvp/decisoes.md).
+O primeiro piloto é agenda + WhatsApp Flows, sem IA e sem inbox própria. Visão comercial anterior mantida para fases futuras. Repositório temporariamente público; somente dados sintéticos, sem credenciais ou dados privados. Estado atual em PROJECT_STATE.md. Nenhuma implementação comprovada nesta fase documental.

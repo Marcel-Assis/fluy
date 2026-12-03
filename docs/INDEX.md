@@ -37,3 +37,12 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Motor universal de regras condicionais](22-motor-regras-condicionais.md): D019, atributos configuráveis, duração/preço/recursos condicionais, precedência e testes multissetoriais.
 
 - [Jornadas, identidade e pendências](23-jornadas-identidade-pendencias.md): D020, configuração assistida, fluxo consumidor, liderança, ficha 360 e acompanhamento persistente.
+
+## Especificação vigente do MVP 0.1 — 02/12/2026
+- [Índice e precedência do MVP](mvp/README.md)
+- [Requisitos funcionais e UX](mvp/requisitos.md)
+- [Arquitetura, contratos e segurança](mvp/arquitetura.md)
+- [Integração Meta, implantação e custos](mvp/meta-operacao.md)
+- [Lotes, responsabilidades, estimativas e qualidade](mvp/execucao.md)
+- [Decisões D021/D022 e propostas](mvp/decisoes.md)
+Estado único: [PROJECT_STATE](../PROJECT_STATE.md). Documentos anteriores permanecem históricos/visão futura; consultar precedência no índice do MVP.

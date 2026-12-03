@@ -1,3 +1,40 @@
+# Estado vivo do Fluy — seção vigente
+**Atualização 2026-12-02 | MVP 0.1 | L00 em andamento (documentação)**
+
+## Retomada rápida para qualquer IA
+Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confirme branch/HEAD e PRs abertos. Este arquivo é o único registro vivo de execução; histórico abaixo é somente referência. Em caso de divergência de prioridades prevalecem D021/D022 e docs/mvp; não apagar decisões anteriores. Não depender de chats.
+
+## O que ocorreu
+- 28/11: curadorias D001–D020, visão ampla; sem código comprovado.
+- 02/12: fundador aprovou piloto reduzido de agenda integrada + WhatsApp Flows sem IA, preservando CRM Business futuro. Documentação técnica consolidada em docs/mvp (6 arquivos); repositório Marcel-Assis/fluy confirmado público, main com documentação anterior. Base anterior à consolidação: 484e9e49249121ae072ad98e41496d972c4d7890. Atualização exclusivamente documental; evidência é o diff Git desta alteração. Não houve configuração Meta, deploy, migração, código de aplicação, teste de engenharia ou habilitação comercial.
+
+## O que ocorre (L00)
+| ID | Tarefa | Estado | Evidência / dependência |
+|---|---|---|---|
+| L00.1 | Localizar repositório existente | Concluído | Marcel-Assis/fluy, main, público; metadados GitHub 02/12 |
+| L00.2 | Consolidar baseline e regras para IAs | Concluído documentalmente | docs/mvp e atualização dos arquivos-raiz nesta alteração |
+| L00.3 | Verificar quotas/acesso de Supabase e Cloudflare | Pendente | não provisionar recurso pago; projeto independente |
+| L00.4 | Definir sandbox Meta | Pendente | fundador: conta/app/portfólio, número teste e destinatários |
+| L00.5 | Provar mensagem e Flow dinâmico criptografado | Pendente | endpoint de teste e integração oficial, dados sintéticos |
+| L00.6 | Provar reserva transacional de teste | Pendente | sandbox/Postgres; sem número principal |
+| L00.7 | Validar rota comercial e diagnóstico | Pendente externo | elegibilidade, documentação empresarial, parceiro e regras reais |
+
+## O que vai ocorrer
+Próxima ação: checar recursos existentes e caminhos de sandbox sem criar cobrança; orientar fundador nas etapas manuais da Meta, preparar prova de conceito mínima, registrar evidências e reestimar esforço. L01 fundação -> L02 agenda -> L03 WhatsApp -> L04 automações -> L05 qualidade -> L06 implantação. Frentes independentes podem avançar por contratos; produção depende dos gates em docs/mvp/execucao.md. Estimativa 80–120h engenharia, 6–12h manual, 3–6 semanas favoráveis, não compromisso.
+
+## Bloqueios / ações humanas
+Meta: rota própria sem CNPJ não comprovada, Coexistence do número principal, versão Embedded Signup e tarifas a revalidar. Infra: quotas, credenciais e autorização de eventuais custos. Clínica: catálogo, equipe, expediente, recursos, política, compromissos futuros, consentimento e treinamento. Não registrar dados reais/segredos no repositório público. Nenhuma autorização para conectar número principal, disparar mensagens reais ou contratar serviços.
+
+## Evidências de qualidade
+Somente leitura de metadados/arquivos e revisão documental nesta rodada. Nenhum teste funcional, de segurança, concorrência, integração, CI ou homologação executado. Próximos lotes devem registrar comando, ambiente, referência de commit/PR, resultado e limitações. Atualizar esta seção vigente e acrescentar log curto; não duplicar status em outros documentos.
+
+## Modelo obrigatório de atualização por lote
+Data | lote | branch/PR/commit verificável | entregas | arquivos/decisões afetados | testes executados e não executados | falhas e riscos | ações humanas | próximo passo | estimativa revisada. Se estratégia mudou, registrar ID e impacto em docs/mvp/decisoes.md; atualizar requisitos/roadmap na mesma alteração. Não atribuir SHA inexistente ao próprio commit. Registrar evidências de aprovação externa apenas quando comprovadas.
+ 
+---
+
+## Histórico preservado (não representa estado atual)
+
 # Estado vivo do Fluy
 2026-11-28 — lote 01, fundação documental.
 Nome definido: Fluy. Repositório privado Marcel-Assis/fluy. Visão: atendimento, agenda, gestão e recuperação de faturamento com WhatsApp oficial, UX simples e preço acessível. Piloto: clínica de estética; validação seguinte: veterinária onde fundador trabalha. Não há autorização para conectar números ou enviar mensagens reais.

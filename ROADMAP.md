@@ -50,3 +50,6 @@ A/B: atributos tipados e resolvedor versionado, duração condicional antes de g
 
 ## D020 — jornada e continuidade de atendimento
 A/B: identidade tenant, papéis/escopos, regras e pendências; C/D: configuração assistida e simulador, jornada consumidor, ficha 360 e alertas, CPF protegido quando necessário; F: testar ausência, transferência, cobrança/financeiro, dedup e passagem de turno. Business: contexto na conversa e filas avançadas antes de veterinária. Ver docs/23-jornadas-identidade-pendencias.md.
+
+## Prioridade vigente D021/D022 — MVP 0.1 (02/12/2026)
+O roadmap histórico acima descreve a visão de produto; a sequência imediata é L00 prova Meta e fundação documental, L01 fundação segura, L02 agenda, L03 Flows/WhatsApp, L04 automações, L05 qualidade, L06 piloto controlado. Ver [plano detalhado](docs/mvp/execucao.md). Lista de espera, CRM inbox, financeiro, comércio, billing, campanhas e regras avançadas não bloqueiam o piloto 0.1. Gates de segurança/Coexistence/consentimento continuam obrigatórios. Nenhum prazo ou custo garantido. Prioridade atual L00; primeiro passo verificar recursos disponíveis e preparar sandbox oficial, sem ativar produção. Repositório público temporário, CI econômica e dados sintéticos.
