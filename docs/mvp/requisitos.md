@@ -30,3 +30,6 @@ PWA responsiva, cinco áreas: Agenda (Hoje/semana), Clientes, Serviços, Equipe,
 
 ## Fora do 0.1
 Inbox/tickets, listas de espera, marketing/grupos, IA, pagamentos, estoque, vendas, financeiro, comissões, fidelidade, prontuário, multi-unidade completa, múltiplos beneficiários simultâneos, motor genérico avançado, apps nativos, assinatura/billing, sincronização calendário externo e onboarding comercial self-service. Preservar D011–D020 como visão posterior. Piloto não é lançamento comercial.
+
+## RF14 — aprovação profissional (D023, P0)
+Flow novo cria solicitação pendente com alocação exclusiva provisória; profissional designado recebe mensagem de aprovação, aceita ou recusa; confirmação ao cliente só após aceite válido e commit, recusa/expiração libera recursos e oferece novo Flow sem repetir cadastro. Painel de solicitações pendentes, decisão autorizada, falhas de envio e prazo visíveis. Ver [especificação D023](aprovacao-profissional.md). Prevalece sobre RF04–RF09/jornadas onde implicavam confirmação imediata; estados pendente, recusado e expirado explícitos; prazo configurável, sem autoaceite. Remarcação com aprovação do novo horário preserva anterior até aceite (proposta).

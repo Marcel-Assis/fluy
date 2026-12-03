@@ -36,3 +36,6 @@ Catálogo, preços/duração/buffers, profissionais/habilitação/expediente, sa
 - https://developers.cloudflare.com/workers/platform/pricing/
 - https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions
 Fontes de referência, não evidência de execução. Registrar data, URL exata, versão, trecho interpretado e limitações de cada verificação futura.
+
+## D023 — aprovação por WhatsApp
+Acrescentar destinatário profissional autorizado e separado do número comercial, templates com botões Aceitar/Recusar e convite para novo Flow ao cliente, janelas independentes, opt-in conforme política, classificação/aprovação/tarifas a validar. Não presumir template aprovado. Painel alternativo e falhas visíveis. Testar aceite/recusa/callback tardio e retomada de Flow no sandbox. Modelo de custo anterior exclui notificações profissionais e novas tentativas; medir custo por solicitação e reserva confirmada. Ver [D023](aprovacao-profissional.md).

@@ -48,3 +48,6 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 Estado único: [PROJECT_STATE](../PROJECT_STATE.md). Documentos anteriores permanecem históricos/visão futura; consultar precedência no índice do MVP.
 
 - [Benchmark Wati — atendimento e modelagem](24-wati-atendimento.md): pesquisa de atendimento, atribuição, regras, chatbot, Flows, Coexistence e propostas Business futuras; não altera escopo 0.1.
+
+- [Visão consolidada do Fluy](VISAO-FLUY.md): todas as intenções, decisões, módulos e fronteiras de faseamento.
+- [D023 — aprovação profissional no MVP](mvp/aprovacao-profissional.md): solicitação, aceite, recusa, alternativas, timeout, segurança e testes.

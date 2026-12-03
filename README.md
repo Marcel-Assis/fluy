@@ -25,3 +25,6 @@ Produtos e serviços combináveis na mesma organização, sem segmentação excl
 ## MVP 0.1 — prioridade vigente (02/12/2026)
 [Especificação do piloto](docs/mvp/README.md) · [Requisitos](docs/mvp/requisitos.md) · [Arquitetura](docs/mvp/arquitetura.md) · [Meta e operação](docs/mvp/meta-operacao.md) · [Plano de execução](docs/mvp/execucao.md) · [Decisões](docs/mvp/decisoes.md).
 O primeiro piloto é agenda + WhatsApp Flows, sem IA e sem inbox própria. Visão comercial anterior mantida para fases futuras. Repositório temporariamente público; somente dados sintéticos, sem credenciais ou dados privados. Estado atual em PROJECT_STATE.md. Nenhuma implementação comprovada nesta fase documental.
+
+## Visão consolidada e D023 (03/12/2026)
+[Visão completa do Fluy](docs/VISAO-FLUY.md) · [Aprovação profissional](docs/mvp/aprovacao-profissional.md). O primeiro MVP cria solicitações por Flow e confirma a agenda apenas após aceite do profissional; recusa devolve ao cliente opções atualizadas. Demais módulos permanecem evolução futura.

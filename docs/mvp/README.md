@@ -12,3 +12,6 @@ Leia também AGENTS.md e o ROADMAP.md na raiz. Os documentos 01–23 preservam v
 
 ## Estado
 Somente documentação. Nenhum código, infraestrutura, aprovação, teste de integração, ligação com número real ou deploy comprovado. Não armazenar dados reais da clínica, clientes, identificadores de contas ou segredos no Git público.
+
+## D023 — atualização vigente 03/12/2026
+[Especificação de aprovação profissional](aprovacao-profissional.md) é obrigatória e prevalece sobre menções anteriores a confirmação imediata pelo Flow. Solicitação pendente não é compromisso confirmado. [Visão completa](../VISAO-FLUY.md).

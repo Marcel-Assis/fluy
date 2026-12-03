@@ -39,3 +39,5 @@ D020: jornadas, liderança delegada, identidade e pendências. R22 exposição/m
 
 ## D021 e D022 — 02/12/2026
 D021: fundador aprovou piloto reduzido agenda + WhatsApp Flows, determinístico, sem CRM inbox ou demais domínios comerciais. Substitui prioridades anteriores de piloto conflitantes, não elimina visão posterior. D022: repositório temporariamente público, substitui D002 somente quanto à visibilidade; fonte de verdade permanece Git. R24 exposição pública de código, segredos/dados e workflow não confiável: somente sintéticos, revisar diffs/logs, não executar PR externo com segredo, rotação imediata em incidente. Tornar privado depois não desfaz exposição. Ver docs/mvp/decisoes.md. Nenhum teste ou produção autorizado por essa decisão.
+
+D023 (03/12/2026): aceite profissional obrigatório antes de confirmação de pedido Flow no piloto; recusa devolve seleção alternativa ao cliente. R25: hold indefinido, decisão não autorizada/tardia, mensagem perdida ou dupla confirmação; mitigar com TTL, identidade verificada, tokens vinculados, transação, outbox, painel de pendências e testes concorrentes. Ver docs/mvp/aprovacao-profissional.md. Risco aberto, sem implementação.

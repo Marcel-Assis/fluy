@@ -21,3 +21,6 @@
 
 ## Como mudar
 Registrar data, autor/solicitante (papel, sem dados privados), ID novo, contexto, decisão anterior substituída, decisão atual, alternativas, consequência em requisitos/arquitetura/custo/testes/prazo, evidência, responsável e próximo gate. Marcar proposta, aprovada, substituída ou rejeitada. Atualizar documentos afetados e PROJECT_STATE na mesma alteração; não apagar histórico. Dúvidas externas permanecem pendentes até prova. Não converter sugestão de IA em decisão do fundador.
+
+## D023 — decisão aprovada (03/12/2026)
+Fundador solicita aprovação pelo profissional de nova solicitação de agendamento via WhatsApp Flows; se recusar, devolver para cliente escolher outro horário/dia. Substitui confirmação imediata do D021 no piloto. Alocação provisória, prazo proposto de 30 min, painel de pendências, botões em WhatsApp individual autorizado, tratamento de expiração, remarcação com aprovação e estimativa adicional são propostas técnicas/operacionais a validar, não políticas confirmadas pelo fundador. Sem autoaceite ou CRM novo. [Especificação](aprovacao-profissional.md), [visão completa](../VISAO-FLUY.md).

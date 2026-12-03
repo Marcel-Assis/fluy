@@ -45,3 +45,6 @@ https://supabase.com/changelog
 https://developers.cloudflare.com/workers/runtime-apis/web-crypto/
 https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte
 Referências de implementação; não equivalem a testes ou auditoria concluídos.
+
+## D023 — extensão obrigatória do núcleo
+Incluir booking_requests/approval_actions ou modelo equivalente com estados pendente/aceito/recusado/expirado/cancelado, versão, destinatário autorizado, expiry, alocações e outbox. API proposta GET /api/booking-requests, POST /api/booking-requests/:id/approve|reject|cancel; mesmos comandos de domínio pelos webhooks assinados. POST /api/appointments não deve confirmar automaticamente solicitação Flow. Locks/constraints de alocação valem durante espera, aprovação e expiração; token opaco por ação e destinatário, callback idempotente e revalidação transacional; decisão do painel autenticada. Ver [D023](aprovacao-profissional.md), prevalece sobre confirmação no commit inicial.
