@@ -46,3 +46,5 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 - [Lotes, responsabilidades, estimativas e qualidade](mvp/execucao.md)
 - [Decisões D021/D022 e propostas](mvp/decisoes.md)
 Estado único: [PROJECT_STATE](../PROJECT_STATE.md). Documentos anteriores permanecem históricos/visão futura; consultar precedência no índice do MVP.
+
+- [Benchmark Wati — atendimento e modelagem](24-wati-atendimento.md): pesquisa de atendimento, atribuição, regras, chatbot, Flows, Coexistence e propostas Business futuras; não altera escopo 0.1.

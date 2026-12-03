@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-02 | MVP 0.1 | L00 em andamento (documentação)**
+**Atualização 2026-12-03 | MVP 0.1 | L00 em andamento (documentação)**
 
 ## Retomada rápida para qualquer IA
 Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confirme branch/HEAD e PRs abertos. Este arquivo é o único registro vivo de execução; histórico abaixo é somente referência. Em caso de divergência de prioridades prevalecem D021/D022 e docs/mvp; não apagar decisões anteriores. Não depender de chats.
@@ -7,6 +7,8 @@ Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confi
 ## O que ocorreu
 - 28/11: curadorias D001–D020, visão ampla; sem código comprovado.
 - 02/12: fundador aprovou piloto reduzido de agenda integrada + WhatsApp Flows sem IA, preservando CRM Business futuro. Documentação técnica consolidada em docs/mvp (6 arquivos); repositório Marcel-Assis/fluy confirmado público, main com documentação anterior. Base anterior à consolidação: 484e9e49249121ae072ad98e41496d972c4d7890. Atualização exclusivamente documental; evidência é o diff Git desta alteração. Não houve configuração Meta, deploy, migração, código de aplicação, teste de engenharia ou habilitação comercial.
+
+- 03/12: benchmark documental Wati de atendimento, roteamento, regras, chatbots, Flows e Coexistence publicado em docs/24-wati-atendimento.md; modelagem e esforço Business são propostas, sem aprovação de ampliação do piloto. Fontes públicas datadas; nenhum teste de produto, código, integração ou CI executado. D021/D022 e próxima ação L00 mantidos.
 
 ## O que ocorre (L00)
 | ID | Tarefa | Estado | Evidência / dependência |
