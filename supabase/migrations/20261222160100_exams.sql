@@ -412,9 +412,12 @@ begin
   if not found then raise exception using errcode = '42501', message = 'Acesso negado'; end if;
   insert into core.access_events (organization_id, link_id, event) values (s.organization_id, s.link_id, 'viewed');
   return (
+    select jsonb_build_object('organization', o.name, 'brand_color', o.brand_color, 'today', (now() at time zone o.timezone)::date)
+    from core.organizations o where o.id = s.organization_id
+  ) || jsonb_build_object('exams', (
     select coalesce(jsonb_agg(jsonb_build_object(
       'id', e.id, 'pet', b.name, 'unit', u.name, 'type', e.rule_snapshot->>'type_name', 'stage', e.stage,
-      'requested_on', e.requested_on, 'due_on', e.due_on, 'published_at', r.published_at, 'report_id', r.id,
+      'requested_on', e.requested_on, 'performed_on', e.performed_on, 'due_on', e.due_on, 'published_at', r.published_at, 'report_id', r.id,
       'image_ids', (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
         where a.organization_id = r.organization_id and a.report_version_id = r.id)
     ) order by e.requested_on desc, e.created_at desc), '[]')
@@ -423,8 +426,23 @@ begin
     join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
     left join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
     where e.organization_id = s.organization_id and e.customer_id = s.customer_id and e.stage <> 'cancelled'
-  );
+  ));
 end $$;
+
+-- Laudo ou imagem para o tutor: só do que está publicado e é dele.
+create function exams.portal_file(p_session_hash bytea, p_file uuid) returns table (object_key text, media_type text)
+language sql stable security definer set search_path = '' as $$
+  with published as (
+    select r.organization_id, r.id, r.object_key
+    from core.session_customer(p_session_hash) s
+    join exams.exams e on e.organization_id = s.organization_id and e.customer_id = s.customer_id and e.stage = 'published'
+    join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
+  )
+  select p.object_key, 'application/pdf' from published p where p.id = p_file
+  union all
+  select a.object_key, a.media_type from published p
+  join exams.attachments a on a.organization_id = p.organization_id and a.report_version_id = p.id where a.id = p_file
+$$;
 
 do $$
 declare t record;

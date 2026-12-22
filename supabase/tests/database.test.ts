@@ -24,7 +24,7 @@ async function confirm(token: string, pet: string) {
 }
 async function portal(session: string) {
   const { rows } = await asApi(pool, null, (db) => db.query('select exams.portal_exams($1) as r', [hash(session)]));
-  return rows[0].r as { id: string; pet: string; unit: string; stage: string; report_id: string | null; image_ids: string[] }[];
+  return rows[0].r.exams as { id: string; pet: string; unit: string; stage: string; report_id: string | null; image_ids: string[] }[];
 }
 const publish = (clinic: Clinic, exam: string, version: number, report: string, reason: string | null = null) =>
   asApi(pool, clinic, (db) => db.query('select exams.publish_report($1, $2, $3, $4)', [exam, version, report, reason]));
@@ -254,7 +254,7 @@ test('tutor acompanha pelo link e só vê arquivos publicados, dos próprios pet
   const exam = mine.exams[0]!.id;
   const token = await issueLink(clinic, mine.customer_id);
   const { rows } = await asApi(pool, null, (db) => db.query('select core.open_access_link($1) as r', [hash(token)]));
-  expect(rows[0].r).toEqual({ organization: 'Clínica Exemplo' });
+  expect(rows[0].r).toEqual({ organization: 'Clínica Exemplo', brand_color: null, confirmed: false });
   const session = (await confirm(token, 'thor'))!;
   const unchecked = await stageReport(pool, clinic, exam, 1, false);
   await expect(publish(clinic, exam, 1, unchecked.id)).rejects.toMatchObject({ code: '22023' });

@@ -1,18 +1,9 @@
 import type { Session } from '@fluy/contracts/api';
-import { brandTheme } from '@fluy/contracts/brand';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../api.ts';
+import { applyBrand } from '../brand.ts';
 import { ExamsHome } from '../modules/exams/ExamsHome.tsx';
 import { SignIn } from './SignIn.tsx';
-
-function applyBrand(color: string | null) {
-  const theme = brandTheme(color);
-  const { style } = document.documentElement;
-  style.setProperty('--brand', theme.brand);
-  style.setProperty('--on-brand', theme.onBrand);
-  style.setProperty('--strong', theme.strong);
-  style.setProperty('--soft', theme.soft);
-}
 
 export function Shell() {
   const [session, setSession] = useState<Session | null>();

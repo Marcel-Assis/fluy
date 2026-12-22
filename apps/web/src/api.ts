@@ -27,6 +27,6 @@ async function send(method: 'GET' | 'POST' | 'DELETE', path: string, body?: obje
 export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, organization?: string): Promise<T> {
   return await (await send(method, path, body, organization)).json() as T;
 }
-export const download = async (path: string, organization: string) => (await send('GET', path, undefined, organization)).blob();
+export const download = async (path: string, organization?: string) => (await send('GET', path, undefined, organization)).blob();
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Não foi possível concluir. Tente de novo.');

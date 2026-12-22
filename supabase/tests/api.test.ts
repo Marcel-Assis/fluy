@@ -149,3 +149,58 @@ test('falha ao guardar o arquivo não deixa laudo registrado', async () => {
   log.mockRestore();
   expect((await pool.query('select 1 from exams.report_versions where exam_id = $1', [id])).rowCount).toBe(0);
 });
+
+test('tutor entra pelo link, vê só o que é dele e não confirma de novo no link seguinte', async () => {
+  const clinic = await createClinic(pool), files = fakeFiles();
+  const { call, signIn } = browser(clinic, clinic.org, files);
+  await signIn();
+  const id = (await call('POST', '/api/exams', input(clinic))).body.exams[0].id as string;
+  const other = (await call('POST', '/api/exams', input(clinic, { phone: '11955550202', beneficiary_name: 'Pipoca' }))).body.exams[0].id as string;
+  const publish = async (exam: string) => {
+    const report = (await call('POST', `/api/exams/reports?exam=${exam}`, '%PDF-1.7 laudo %%EOF')).body.id as string;
+    const image = (await call('POST', `/api/exams/images?report=${report}`, '\x89PNG\r\n\x1a\nimagem')).body.id as string;
+    return { report, image, go: (version: number, reason?: string) => call('POST', '/api/exams/publish', { id: exam, version, report, reason }) };
+  };
+  const link = async () => (await call('POST', '/api/exams/link', { id })).body.code as string;
+  const code = await link();
+
+  const tutor = browser(clinic, undefined, files);
+  expect((await tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect((await tutor.call('POST', '/api/portal/open', { code: 'x'.repeat(43) })).status).toBe(404);
+  expect((await tutor.call('POST', '/api/portal/open', { code })).body).toEqual({ organization: 'Clínica Exemplo', brand_color: null, confirmed: false });
+  expect((await tutor.call('POST', '/api/portal/confirm', { code, name: 'Pipoca' })).status).toBe(403);
+  expect((await tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect((await tutor.call('POST', '/api/portal/confirm', { code, name: ' thor ' })).status).toBe(200);
+  expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ id, pet: 'Thor', report_id: null }]);
+  expect((await tutor.call('GET', '/api/exams')).status).toBe(401);
+
+  const mine = await publish(id), theirs = await publish(other);
+  const status = async (file: string) => (await tutor.call('GET', `/api/portal/files?id=${file}`)).status;
+  // Enviado, mas ainda não publicado.
+  expect([await status(mine.report), await status(mine.image)]).toEqual([404, 404]);
+  await mine.go(1);
+  await theirs.go(1);
+  expect([await status(mine.report), await status(mine.image)]).toEqual([200, 200]);
+  expect([await status(theirs.report), await status(theirs.image)]).toEqual([404, 404]);
+  expect((await tutor.call('POST', '/api/portal/open', { code: await link() })).body.confirmed).toBe(true);
+
+  const replaced = await publish(id);
+  await replaced.go(2, 'Laudo corrigido');
+  expect([await status(mine.report), await status(replaced.report)]).toEqual([404, 200]);
+  await call('POST', '/api/exams/withdraw', { id, version: 3, reason: 'Pet errado' });
+  expect(await status(replaced.report)).toBe(404);
+});
+
+test('só quem tem permissão, e na própria clínica, gera link', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool), viewer = await createClinic(pool, ['exams.view', 'exams.register']);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const id = (await call('POST', '/api/exams', input(clinic))).body.exams[0].id;
+  const outsider = browser(other);
+  await outsider.signIn();
+  expect((await outsider.call('POST', '/api/exams/link', { id })).status).toBe(404);
+  const limited = browser(viewer);
+  await limited.signIn();
+  const theirs = (await limited.call('POST', '/api/exams', input(viewer))).body.exams[0].id;
+  expect((await limited.call('POST', '/api/exams/link', { id: theirs })).status).toBe(403);
+});

@@ -14,6 +14,8 @@ create table core.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 120),
   timezone text not null default 'America/Sao_Paulo',
+  -- Cor da empresa nas telas dela; nula usa a do Fluy.
+  brand_color text check (brand_color ~ '^#[0-9a-f]{6}$'),
   -- Falso: cada unidade só encontra os clientes que ela mesma atendeu. Pode mudar a qualquer momento, sem perda.
   share_customers boolean not null default true,
   active boolean not null default true,
@@ -344,9 +346,23 @@ begin
 end $$;
 
 -- Lado do cliente. Não há contexto de equipe: estas funções são a única porta e nunca recebem a empresa de fora.
-create function core.open_access_link(p_token_hash bytea) returns jsonb
+-- Uso interno dos módulos. A API não pode chamar direto.
+create function core.session_customer(p_session_hash bytea)
+returns table (organization_id uuid, customer_id uuid, link_id uuid)
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('organization', o.name)
+  select l.organization_id, l.customer_id, l.id
+  from core.access_sessions s
+  join core.access_links l on l.organization_id = s.organization_id and l.id = s.link_id
+  join core.organizations o on o.id = l.organization_id
+  where s.token_hash = p_session_hash and s.expires_at > now()
+    and l.revoked_at is null and l.expires_at > now() and o.active
+$$;
+
+-- Com a sessão de um link anterior do mesmo cliente, ele não precisa confirmar o nome de novo.
+create function core.open_access_link(p_token_hash bytea, p_session_hash bytea default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('organization', o.name, 'brand_color', o.brand_color, 'confirmed', exists (
+    select 1 from core.session_customer(p_session_hash) s where s.organization_id = l.organization_id and s.customer_id = l.customer_id))
   from core.access_links l join core.organizations o on o.id = l.organization_id
   where l.token_hash = p_token_hash and l.revoked_at is null and l.expires_at > now() and l.failed_attempts < 5 and o.active
 $$;
@@ -377,18 +393,6 @@ begin
   insert into core.access_events (organization_id, link_id, event) values (link.organization_id, link.id, 'confirmed');
   return true;
 end $$;
-
--- Uso interno dos módulos. A API não pode chamar direto.
-create function core.session_customer(p_session_hash bytea)
-returns table (organization_id uuid, customer_id uuid, link_id uuid)
-language sql stable security definer set search_path = '' as $$
-  select l.organization_id, l.customer_id, l.id
-  from core.access_sessions s
-  join core.access_links l on l.organization_id = s.organization_id and l.id = s.link_id
-  join core.organizations o on o.id = l.organization_id
-  where s.token_hash = p_session_hash and s.expires_at > now()
-    and l.revoked_at is null and l.expires_at > now() and o.active
-$$;
 
 do $$
 declare t record;
@@ -425,4 +429,4 @@ grant execute on function core.current_organization(), core.current_staff(), cor
   core.require_permission(text), core.staff_units(), core.shares_customers(), core.customers_in_unit(uuid), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
   core.resolve_customer(uuid, text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
   core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer), core.revoke_access_links(uuid),
-  core.open_access_link(bytea), core.confirm_access_link(bytea, text, bytea) to fluy_api;
+  core.open_access_link(bytea, bytea), core.confirm_access_link(bytea, text, bytea) to fluy_api;

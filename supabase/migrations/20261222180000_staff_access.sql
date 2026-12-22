@@ -1,7 +1,4 @@
--- Cor da empresa nas telas dela e a lista de empresas de quem acabou de entrar.
-alter table core.organizations add column brand_color text check (brand_color ~ '^#[0-9a-f]{6}$');
-
--- Chamada antes de haver empresa escolhida, por isso não passa pela RLS. Só devolve as empresas da própria pessoa.
+-- Lista de empresas de quem acabou de entrar. Chamada antes de haver empresa escolhida, por isso não passa pela RLS. Só devolve as empresas da própria pessoa.
 create function core.staff_organizations(p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(

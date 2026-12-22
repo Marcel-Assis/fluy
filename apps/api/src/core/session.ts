@@ -8,7 +8,7 @@ import type { Queryable, Services } from './services.ts';
 const accessCookie = '__Host-fluy-access';
 const refreshCookie = '__Host-fluy-refresh';
 
-function readCookie(request: Request, name: string): string | undefined {
+export function readCookie(request: Request, name: string): string | undefined {
   for (const part of (request.headers.get('cookie') ?? '').split(';')) {
     const [key, value] = part.trim().split('=', 2);
     if (key === name && value) return value;
@@ -16,11 +16,13 @@ function readCookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
+export function writeCookie(response: Response, name: string, value: string | undefined, days: number): void {
+  response.headers.append('set-cookie', `${name}=${value ?? ''}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${value ? 60 * 60 * 24 * days : 0}`);
+}
+
 // O JavaScript da página não lê os códigos de sessão. Tokens do Supabase só têm caracteres válidos em cookie.
 function writeCookies(response: Response, tokens: Tokens | null): Response {
-  for (const [name, value] of [[accessCookie, tokens?.access], [refreshCookie, tokens?.refresh]] as const) {
-    response.headers.append('set-cookie', `${name}=${value ?? ''}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${value ? 60 * 60 * 24 * 7 : 0}`);
-  }
+  for (const [name, value] of [[accessCookie, tokens?.access], [refreshCookie, tokens?.refresh]] as const) writeCookie(response, name, value, 7);
   return response;
 }
 

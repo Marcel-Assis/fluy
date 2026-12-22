@@ -1,7 +1,8 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, download, messageOf } from '../../api.ts';
+import { api, ApiError, messageOf } from '../../api.ts';
+import { useFiles } from './files.ts';
 import { longDate } from './format.ts';
 
 interface Props {
@@ -99,47 +100,15 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
 }
 
 /** Mostra o que foi publicado e permite substituir ou retirar. */
-export function PublishedResult({ organization, exam, onSignedOut, onClose, onDone, onReplace }: Props & { onReplace: () => void }) {
+export function PublishedResult({ organization, exam, onSignedOut, onClose, onDone, onReplace, onLink }: Props & { onReplace: () => void; onLink: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [report, setReport] = useState('');
-  const [images, setImages] = useState<string[]>([]);
+  const { report, images, error: failure } = useFiles('/api/exams/files', exam.reportId, exam.imageIds, onSignedOut, organization.id);
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => { dialog.current?.showModal(); }, []);
-  useEffect(() => {
-    let current = true;
-    const urls: string[] = [];
-    const open = async (id: string) => {
-      const url = URL.createObjectURL(await download(`/api/exams/files?id=${id}`, organization.id));
-      if (current) urls.push(url);
-      else URL.revokeObjectURL(url);
-      return url;
-    };
-    void (async () => {
-      try {
-        const file = await open(exam.reportId!);
-        if (current) setReport(file);
-        for (const id of exam.imageIds) {
-          if (!current) return;
-          const image = await open(id);
-          if (current) setImages((list) => [...list, image]);
-        }
-      } catch (failure) {
-        if (!current) return;
-        if (failure instanceof ApiError && failure.code === 'signed_out') onSignedOut();
-        else setError(messageOf(failure));
-      }
-    })();
-    return () => {
-      current = false;
-      setImages([]);
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [exam, organization.id, onSignedOut]);
-
   async function withdraw(event: FormEvent) {
     event.preventDefault();
     if (!reason.trim()) return setError('Informe o motivo.');
@@ -148,9 +117,9 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
     try {
       await api('POST', '/api/exams/withdraw', { id: exam.id, version: exam.version, reason: reason.trim() }, organization.id);
       onDone(`Resultado de ${exam.pet} retirado. O exame voltou para a revisão.`);
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
-      setError(messageOf(failure));
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.code === 'signed_out') return onSignedOut();
+      setError(messageOf(caught));
       setBusy(false);
     }
   }
@@ -161,14 +130,15 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
         <button type="button" className="link" onClick={() => dialog.current?.close()}>Fechar</button>
         <h1 id="result-title">Resultado publicado</h1>
         <Who exam={exam} />
-        {report ? <a className="button secondary" href={report} target="_blank" rel="noreferrer">Abrir laudo</a> : !error && <p className="hint">Carregando o laudo</p>}
+        {report ? <a className="button secondary" href={report} target="_blank" rel="noreferrer">Abrir laudo</a> : !failure && <p className="hint">Carregando o laudo</p>}
         {exam.imageIds.length > 0 && (
           <ul className="images" aria-label="Imagens do exame">
             {images.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Imagem ${index + 1} de ${exam.imageIds.length}`} /></a></li>)}
           </ul>
         )}
+        {organization.permissions.includes('core.links') && !withdrawing && <button type="button" className="primary" onClick={onLink}>Avisar tutor</button>}
         {withdrawing && <label>Motivo da retirada<input autoFocus value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} /></label>}
-        {error && <p className="error" role="alert">{error}</p>}
+        {(error || failure) && <p className="error" role="alert">{error || failure}</p>}
         {organization.permissions.includes('exams.publish') && (withdrawing
           ? <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>
           : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}>Substituir</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}>Retirar</button></div>)}

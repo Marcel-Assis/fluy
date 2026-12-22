@@ -3,6 +3,7 @@ import { normalizePhone } from '@fluy/contracts/phone';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { longDate } from './format.ts';
+import type { Contact } from './LinkDialog.tsx';
 
 interface Props {
   organization: Organization;
@@ -11,7 +12,7 @@ interface Props {
   unitId: string;
   onSignedOut: () => void;
   onClose: () => void;
-  onRegistered: (message: string) => void;
+  onRegistered: (message: string, contact: Contact) => void;
 }
 
 const another = 'another';
@@ -99,10 +100,10 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     setBusy(true);
     setError('');
     try {
-      const result = await api<{ exams: { due_on: string | null }[] }>('POST', '/api/exams', { key: request.current.key, ...input }, organization.id);
+      const result = await api<{ exams: { id: string; due_on: string | null }[] }>('POST', '/api/exams', { key: request.current.key, ...input }, organization.id);
       const pet = typingPet ? petName.trim() : customer!.pets.find((item) => item.id === petId)!.name;
       const due = result.exams.map((exam) => exam.due_on).filter((day) => day !== null).sort()[0];
-      onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` Primeiro prazo: ${longDate(due)}.` : ''}`);
+      onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` Primeiro prazo: ${longDate(due)}.` : ''}`, { examId: result.exams[0]!.id, phone: validPhone, ready: false });
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
       if (failure instanceof ApiError && failure.code === 'repeated_exam') setRepeated(true);
