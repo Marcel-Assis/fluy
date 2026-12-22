@@ -1,0 +1,39 @@
+import type { ExamStage } from './exams.ts';
+
+/** Formatos trocados entre a interface e a API. */
+export interface Organization { id: string; name: string; brandColor: string | null; person: string; units: Option[]; permissions: string[] }
+export interface Session { organizations: Organization[] }
+
+export interface PanelExam {
+  id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
+  responsible: string; mine: boolean; stage: ExamStage; performedOn: string | null; dueOn: string | null;
+}
+export interface Option { id: string; name: string }
+export interface Panel {
+  /** Data de hoje no fuso da empresa. */
+  today: string;
+  exams: PanelExam[];
+  types: Option[];
+  professionals: (Option & { mine: boolean })[];
+  laboratories: Option[];
+}
+export interface KnownCustomer { id: string; name: string | null; pets: Option[] }
+
+export interface RegisterInput {
+  unit_id: string;
+  phone: string;
+  customer_id?: string;
+  new_customer?: boolean;
+  customer_name?: string;
+  beneficiary_id?: string;
+  beneficiary_name?: string;
+  type_ids: string[];
+  professional_id?: string;
+  laboratory_id?: string;
+  performed: boolean;
+  confirm_repeated?: boolean;
+}
+export type ExamCommand = { kind: 'stage'; stage: ExamStage } | { kind: 'perform'; date: string };
+
+/** Erros que a tela trata de forma própria. */
+export type ErrorCode = 'choose_customer' | 'repeated_exam' | 'stale' | 'key_reused' | 'denied' | 'invalid' | 'signed_out';

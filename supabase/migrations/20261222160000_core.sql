@@ -23,11 +23,22 @@ create table core.organization_modules (
   enabled_at timestamptz not null default now(),
   primary key (organization_id, module)
 );
+-- Unidades da mesma empresa compartilham clientes e pets. Empresas diferentes não compartilham nada.
+create table core.units (
+  organization_id uuid not null references core.organizations(id),
+  id uuid not null default gen_random_uuid(),
+  name text not null check (length(trim(name)) between 1 and 80),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  primary key (organization_id, id)
+);
 create table core.memberships (
   organization_id uuid not null references core.organizations(id),
   user_id uuid not null references auth.users(id),
   display_name text not null check (length(trim(display_name)) between 1 and 120),
   active boolean not null default true,
+  -- Verdadeiro para quem acompanha a empresa inteira, inclusive unidades criadas depois.
+  all_units boolean not null default false,
   created_at timestamptz not null default now(),
   primary key (organization_id, user_id)
 );
@@ -39,6 +50,17 @@ create table core.membership_permissions (
   primary key (organization_id, user_id, permission),
   foreign key (organization_id, user_id) references core.memberships (organization_id, user_id) on delete cascade
 );
+
+-- As permissões da pessoa valem somente nas unidades em que ela está.
+create table core.membership_units (
+  organization_id uuid not null,
+  user_id uuid not null,
+  unit_id uuid not null,
+  primary key (organization_id, user_id, unit_id),
+  foreign key (organization_id, user_id) references core.memberships (organization_id, user_id) on delete cascade,
+  foreign key (organization_id, unit_id) references core.units (organization_id, id)
+);
+create index membership_units_unit_idx on core.membership_units (organization_id, unit_id);
 
 -- O mesmo celular pode pertencer a mais de um cliente (D020), por isso não é único.
 create table core.customers (
@@ -169,6 +191,14 @@ begin
   end if;
   return staff;
 end $$;
+
+-- Unidades que a pessoa atual enxerga. As desativadas continuam aqui, para o histórico não sumir.
+create function core.staff_units() returns setof uuid language sql stable set search_path = '' as $$
+  select u.id from core.units u
+  join core.memberships m on m.organization_id = u.organization_id and m.user_id = core.current_staff() and m.active
+  where u.organization_id = core.current_organization() and (m.all_units or exists (
+    select 1 from core.membership_units x where x.organization_id = u.organization_id and x.user_id = m.user_id and x.unit_id = u.id))
+$$;
 
 create function core.audit(p_type text, p_id uuid, p_action text, p_reason text default null, p_metadata jsonb default '{}')
 returns void language sql set search_path = '' as $$
@@ -350,7 +380,7 @@ end $$;
 revoke all on all tables in schema core from public;
 revoke all on all functions in schema core from public;
 grant usage on schema core to fluy_api;
-grant select on core.organizations, core.organization_modules, core.memberships, core.membership_permissions,
+grant select on core.organizations, core.organization_modules, core.units, core.memberships, core.membership_units, core.membership_permissions,
   core.customers, core.beneficiaries, core.access_events, core.audit_events, core.idempotency_keys to fluy_api;
 grant select (organization_id, id, customer_id, created_by, created_at, expires_at, revoked_at, failed_attempts)
   on core.access_links to fluy_api;
@@ -359,7 +389,7 @@ grant update (phone, name, version, updated_at) on core.customers to fluy_api;
 grant update (revoked_at) on core.access_links to fluy_api;
 grant update (response) on core.idempotency_keys to fluy_api;
 grant execute on function core.current_organization(), core.current_staff(), core.set_staff_context(uuid, uuid),
-  core.require_permission(text), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
+  core.require_permission(text), core.staff_units(), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
   core.resolve_customer(text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
   core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer), core.revoke_access_links(uuid),
   core.open_access_link(bytea), core.confirm_access_link(bytea, text, bytea) to fluy_api;

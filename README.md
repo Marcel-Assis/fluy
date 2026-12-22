@@ -14,7 +14,14 @@ npm ci
 npm run dev     # interface local
 npm run check   # fronteiras, tipos, testes e build
 ```
-Hoje há a base do repositório e o [banco](supabase/README.md), testado só localmente: ainda sem login, telas ou publicação. Usar somente dados fictícios.
+Hoje há a base do repositório e o [banco](supabase/README.md), testado só localmente: com login da equipe, registro de exames e painel de prazos. Ainda sem envio de laudos, portal do tutor ou publicação.
+
+Para ver funcionando neste computador, com dados fictícios e um Postgres local descartável:
+```sh
+npm run build
+FLUY_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run demo
+```
+A variável `BRAND="#00a99d"` troca a cor da clínica na demonstração. Usar somente dados fictícios.
 
 ## Comece aqui
 - [AGENTS.md](AGENTS.md): regras permanentes para colaboradores e IAs.

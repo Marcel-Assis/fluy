@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dueDate } from '../../packages/contracts/src/exams.ts';
-import { asApi, createClinic, createDatabase, register, stageReport, type Clinic } from './database.ts';
+import { allPermissions, asApi, createClinic, createDatabase, register, stageReport, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let pool: pg.Pool;
@@ -24,7 +24,7 @@ async function confirm(token: string, pet: string) {
 }
 async function portal(session: string) {
   const { rows } = await asApi(pool, null, (db) => db.query('select exams.portal_exams($1) as r', [hash(session)]));
-  return rows[0].r as { id: string; pet: string; stage: string; report_id: string | null; image_ids: string[] }[];
+  return rows[0].r as { id: string; pet: string; unit: string; stage: string; report_id: string | null; image_ids: string[] }[];
 }
 const publish = (clinic: Clinic, exam: string, version: number, report: string, reason: string | null = null) =>
   asApi(pool, clinic, (db) => db.query('select exams.publish_report($1, $2, $3, $4)', [exam, version, report, reason]));
@@ -59,6 +59,7 @@ test('operações com registros de outra empresa são recusadas', async () => {
   const theirs = await register(pool, b);
   await expect(asApi(pool, { org: b.org, user: a.user }, async () => {})).rejects.toMatchObject(denied);
   await expect(register(pool, a, { professional_id: b.professional })).rejects.toMatchObject({ code: '22023' });
+  await expect(register(pool, a, { unit_id: b.unit })).rejects.toMatchObject(denied);
   await expect(register(pool, a, { type_ids: [b.radiography] })).rejects.toMatchObject({ code: '22023' });
   await expect(register(pool, a, { customer_id: theirs.customer_id })).rejects.toMatchObject(denied);
   await expect(change(a, theirs.exams[0]!.id, 1, { kind: 'cancel', reason: 'teste' })).rejects.toMatchObject(denied);
@@ -80,6 +81,41 @@ test('permissões da recepção, pessoa desativada e módulo desligado', async (
   await expect(register(pool, desk, { beneficiary_name: 'Luna' })).rejects.toMatchObject(denied);
   await pool.query('update core.memberships set active = false where organization_id = $1', [desk.org]);
   await expect(asApi(pool, desk, async () => {})).rejects.toMatchObject(denied);
+});
+
+test('unidades da mesma clínica dividem tutores e pets, mas não os exames', async () => {
+  const clinic = await createClinic(pool);
+  const [north, colleague, manager] = [randomUUID(), randomUUID(), randomUUID()];
+  await pool.query("insert into core.units (organization_id, id, name) values ($1, $2, 'Unidade Norte')", [clinic.org, north]);
+  await pool.query('insert into auth.users values ($1), ($2)', [colleague, manager]);
+  await pool.query(`insert into core.memberships (organization_id, user_id, display_name, all_units)
+    values ($1, $2, 'Colega Exemplo', false), ($1, $3, 'Gerência Exemplo', true)`, [clinic.org, colleague, manager]);
+  await pool.query('insert into core.membership_units values ($1, $2, $3)', [clinic.org, colleague, north]);
+  await pool.query('insert into core.membership_permissions select $1, u, p from unnest($2::uuid[]) u, unnest($3::text[]) p', [clinic.org, [colleague, manager], allPermissions]);
+  const inNorth = { ...clinic, user: colleague, unit: north };
+  const inAll = { ...clinic, user: manager };
+
+  const center = await register(pool, clinic);
+  const norte = await register(pool, inNorth, { type_ids: [clinic.bloodTest] });
+  expect([norte.customer_id, norte.beneficiary_id]).toEqual([center.customer_id, center.beneficiary_id]);
+  await stageReport(pool, clinic, center.exams[0]!.id);
+  const seen = async (staff: Clinic) => asApi(pool, staff, async (db) => [
+    (await db.query('select id from exams.exams')).rows.map((row) => row.id).sort(),
+    (await db.query('select id from exams.report_versions')).rowCount, (await db.query('select id from exams.attachments')).rowCount]);
+  expect(await seen(clinic)).toEqual([[center.exams[0]!.id], 1, 1]);
+  expect(await seen(inNorth)).toEqual([[norte.exams[0]!.id], 0, 0]);
+  expect(await seen(inAll)).toEqual([[center.exams[0]!.id, norte.exams[0]!.id].sort(), 1, 1]);
+
+  await expect(change(inNorth, center.exams[0]!.id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject(denied);
+  await expect(register(pool, inNorth, { unit_id: clinic.unit, confirm_repeated: true })).rejects.toMatchObject(denied);
+  await expect(register(pool, clinic, { unit_id: null })).rejects.toMatchObject({ code: '22023' });
+  await change(inAll, center.exams[0]!.id, 1, { kind: 'stage', stage: 'review' });
+  await pool.query('update core.units set active = false where id = $1', [north]);
+  await expect(register(pool, inNorth, { beneficiary_name: 'Luna' })).rejects.toMatchObject(denied);
+  expect(await seen(inNorth)).toEqual([[norte.exams[0]!.id], 0, 0]);
+  // O tutor recebe um link só e vê os exames das duas unidades.
+  const session = (await confirm(await issueLink(clinic, center.customer_id), 'Thor'))!;
+  expect((await portal(session)).map((exam) => exam.unit).sort()).toEqual(['Unidade Centro', 'Unidade Norte']);
 });
 
 test('celular reaproveita tutor e pet, e pede escolha quando há dúvida', async () => {

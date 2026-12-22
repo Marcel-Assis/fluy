@@ -1,0 +1,64 @@
+// Sobe o sistema neste computador com banco descartável, login de mentira e dados fictícios.
+// Uso: npm run build && FLUY_TEST_DATABASE_URL=... npm run demo
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
+import { handle } from '../apps/api/src/app.ts';
+import type { Services } from '../apps/api/src/core/services.ts';
+import { createClinic, createDatabase, fakeAuth, register } from '../supabase/tests/database.ts';
+
+const port = Number(process.env.PORT ?? 8788);
+const brand = process.env.BRAND?.toLowerCase() ?? null;
+const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const { pool, drop } = await createDatabase();
+const clinic = await createClinic(pool);
+await pool.query('update core.organizations set brand_color = $2 where id = $1', [clinic.org, brand]);
+await pool.query("update core.memberships set display_name = 'Dra. Camila' where organization_id = $1", [clinic.org]);
+await pool.query("update exams.professionals set name = 'Dra. Camila' where organization_id = $1", [clinic.org]);
+const north = randomUUID();
+await pool.query("insert into core.units (organization_id, id, name) values ($1, $2, 'Unidade Norte')", [clinic.org, north]);
+await pool.query('update core.memberships set all_units = true where organization_id = $1', [clinic.org]);
+const colleague = randomUUID();
+await pool.query("insert into exams.professionals (organization_id, id, name) values ($1, $2, 'Dr. Lucas')", [clinic.org, colleague]);
+const samples = [['Thor', 'Maria Oliveira', '11955550101', -4, 'review'], ['Pipoca', 'João Mendes', '11955550102', -1, 'processing'],
+  ['Nina', 'Carlos Santos', '11955550103', 0, 'review'], ['Bento', 'Paula Reis', '11955550104', 1, 'processing'], ['Amora', null, '11955550105', 6, 'processing']] as const;
+for (const [pet, tutor, phone, days, stage] of samples) {
+  const { exams } = await register(pool, clinic, { beneficiary_name: pet, customer_name: tutor ?? '', phone, unit_id: days > 0 ? north : clinic.unit });
+  await pool.query(`update exams.exams set requested_on = requested_on - 10, performed_on = performed_on - 10, stage = $2,
+    due_on = performed_on + $3::int, original_due_on = performed_on + $3::int where id = $1`, [exams[0]!.id, stage, days]);
+}
+await register(pool, clinic, { beneficiary_name: 'Luna', phone: '11955550101', type_ids: [clinic.bloodTest], performed: false });
+await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });
+
+const services: Services = {
+  auth: fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }),
+  allowLogin: async () => true,
+  async connect() {
+    const client = await pool.connect();
+    return { query: (sql, values) => client.query(sql, values), end: async () => client.release() };
+  },
+};
+async function assets(request: Request): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  const file = /^\/assets\/[\w.-]+$/.test(pathname) ? pathname : '/index.html';
+  try {
+    return new Response(await readFile(new URL(`../apps/web/dist${file}`, import.meta.url)), { headers: { 'content-type': types[extname(file)] ?? 'application/octet-stream' } });
+  } catch {
+    return new Response('Rode npm run build antes.', { status: 404 });
+  }
+}
+
+const server = createServer(async (incoming, outgoing) => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of incoming) chunks.push(chunk as Buffer);
+  const request = new Request(`http://localhost:${port}${incoming.url}`, {
+    method: incoming.method ?? 'GET', headers: Object.entries(incoming.headers).map(([name, value]) => [name, String(value)] as [string, string]),
+    ...(chunks.length && { body: Buffer.concat(chunks) }),
+  });
+  const response = await handle(request, services, assets);
+  for (const [name, value] of response.headers) if (name !== 'set-cookie') outgoing.setHeader(name, value);
+  outgoing.setHeader('set-cookie', response.headers.getSetCookie());
+  outgoing.writeHead(response.status).end(Buffer.from(await response.arrayBuffer()));
+}).listen(port, '127.0.0.1', () => console.log(`Demonstração em http://localhost:${port}  camila@exemplo.test / demonstracao`));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => server.close(() => void drop().then(() => process.exit(0))).closeAllConnections());

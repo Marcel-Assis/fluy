@@ -58,6 +58,7 @@ create table exams.holidays (
 create table exams.exams (
   organization_id uuid not null,
   id uuid not null default gen_random_uuid(),
+  unit_id uuid not null,
   customer_id uuid not null,
   beneficiary_id uuid not null,
   type_id uuid not null,
@@ -75,6 +76,7 @@ create table exams.exams (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (organization_id, id),
+  foreign key (organization_id, unit_id) references core.units (organization_id, id),
   foreign key (organization_id, beneficiary_id, customer_id) references core.beneficiaries (organization_id, id, customer_id),
   foreign key (organization_id, type_id) references exams.exam_types (organization_id, id),
   foreign key (organization_id, professional_id) references exams.professionals (organization_id, id),
@@ -86,6 +88,7 @@ create table exams.exams (
   check (stage not in ('processing', 'review', 'published') or performed_on is not null),
   check (stage not in ('requested', 'waiting') or performed_on is null)
 );
+create index exams_unit_idx on exams.exams (organization_id, unit_id, stage, due_on);
 create index exams_stage_due_idx on exams.exams (organization_id, stage, due_on);
 create index exams_professional_idx on exams.exams (organization_id, professional_id, due_on);
 create index exams_customer_idx on exams.exams (organization_id, customer_id, requested_on desc);
@@ -161,13 +164,13 @@ begin
   end if;
 end $$;
 
--- Registro com o mínimo: celular, pet, tipos e responsável. FL002: possível exame repetido, pede confirmação.
+-- Registro com o mínimo: unidade, celular, pet, tipos e responsável. FL002: possível exame repetido, pede confirmação.
 create function exams.register_exams(p_key text, p_input jsonb) returns jsonb
 language plpgsql set search_path = '' as $$
 declare
   org uuid := core.current_organization();
   staff uuid := core.require_permission('exams.register');
-  prof uuid; lab uuid; customer uuid; pet uuid; type_ids uuid[]; chosen uuid;
+  unit uuid; prof uuid; lab uuid; customer uuid; pet uuid; type_ids uuid[]; chosen uuid;
   pet_name text; performed boolean; confirmed boolean; repeated boolean;
   fingerprint bytea; saved core.idempotency_keys%rowtype;
   today date; due date; rule_days integer; rule_business boolean; label text; holidays jsonb;
@@ -176,7 +179,7 @@ begin
   if p_key is null or length(p_key) not between 1 and 128 or jsonb_typeof(p_input) is distinct from 'object' then
     raise exception using errcode = '22023', message = 'Dados inválidos';
   end if;
-  if exists (select 1 from jsonb_object_keys(p_input) k where k not in ('phone', 'customer_id', 'new_customer', 'customer_name',
+  if exists (select 1 from jsonb_object_keys(p_input) k where k not in ('unit_id', 'phone', 'customer_id', 'new_customer', 'customer_name',
     'beneficiary_id', 'beneficiary_name', 'type_ids', 'professional_id', 'laboratory_id', 'performed', 'confirm_repeated')) then
     raise exception using errcode = '22023', message = 'Campo inesperado';
   end if;
@@ -191,6 +194,7 @@ begin
 
   pet_name := nullif(trim(p_input->>'beneficiary_name'), '');
   pet := (p_input->>'beneficiary_id')::uuid;
+  unit := (p_input->>'unit_id')::uuid;
   prof := (p_input->>'professional_id')::uuid;
   lab := (p_input->>'laboratory_id')::uuid;
   performed := coalesce((p_input->>'performed')::boolean, true);
@@ -204,6 +208,10 @@ begin
   end if;
   if num_nonnulls(pet, pet_name) <> 1 then
     raise exception using errcode = '22023', message = 'Informe o pet';
+  end if;
+  if unit is null then raise exception using errcode = '22023', message = 'Escolha a unidade'; end if;
+  if not exists (select 1 from core.units u where u.organization_id = org and u.id = unit and u.active and u.id in (select core.staff_units())) then
+    raise exception using errcode = '42501', message = 'Unidade indisponível';
   end if;
   perform exams.check_responsible(prof, lab);
 
@@ -235,9 +243,9 @@ begin
       raise exception using errcode = 'FL002', message = 'Este pet já tem este exame registrado hoje';
     end if;
     due := case when performed then exams.compute_due(today, rule_days, rule_business, holidays) end;
-    insert into exams.exams (organization_id, customer_id, beneficiary_id, type_id, professional_id, laboratory_id, created_by,
+    insert into exams.exams (organization_id, unit_id, customer_id, beneficiary_id, type_id, professional_id, laboratory_id, created_by,
       requested_on, performed_on, original_due_on, due_on, rule_snapshot, stage)
-    values (org, customer, pet, chosen, prof, lab, staff, today, case when performed then today end, due, due,
+    values (org, unit, customer, pet, chosen, prof, lab, staff, today, case when performed then today end, due, due,
       jsonb_build_object('type_name', label, 'days', rule_days, 'business_days', rule_business, 'holidays', holidays),
       case when performed then 'processing' else 'requested' end) returning id into exam;
     perform core.audit('exam', exam, 'registered', case when repeated then 'Repetição confirmada' end);
@@ -373,13 +381,14 @@ begin
   insert into core.access_events (organization_id, link_id, event) values (s.organization_id, s.link_id, 'viewed');
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
-      'id', e.id, 'pet', b.name, 'type', e.rule_snapshot->>'type_name', 'stage', e.stage,
+      'id', e.id, 'pet', b.name, 'unit', u.name, 'type', e.rule_snapshot->>'type_name', 'stage', e.stage,
       'requested_on', e.requested_on, 'due_on', e.due_on, 'published_at', r.published_at, 'report_id', r.id,
       'image_ids', (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
         where a.organization_id = r.organization_id and a.report_version_id = r.id)
     ) order by e.requested_on desc, e.created_at desc), '[]')
     from exams.exams e
     join core.beneficiaries b on b.organization_id = e.organization_id and b.id = e.beneficiary_id
+    join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
     left join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
     where e.organization_id = s.organization_id and e.customer_id = s.customer_id and e.stage <> 'cancelled'
   );
@@ -394,6 +403,14 @@ begin
     execute format('create policy staff_organization on exams.%I to fluy_api using (organization_id = (select core.current_organization())) with check (organization_id = (select core.current_organization()))', t.tablename);
   end loop;
 end $$;
+
+-- Além da empresa, a unidade: quem não está nela não vê o exame, o laudo nem as imagens.
+create policy staff_unit on exams.exams as restrictive to fluy_api
+  using (unit_id in (select core.staff_units())) with check (unit_id in (select core.staff_units()));
+create policy staff_unit on exams.report_versions as restrictive to fluy_api
+  using (exam_id in (select e.id from exams.exams e)) with check (exam_id in (select e.id from exams.exams e));
+create policy staff_unit on exams.attachments as restrictive to fluy_api
+  using (report_version_id in (select r.id from exams.report_versions r)) with check (report_version_id in (select r.id from exams.report_versions r));
 
 revoke all on all tables in schema exams from public;
 revoke all on all functions in schema exams from public;
