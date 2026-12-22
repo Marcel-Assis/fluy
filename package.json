@@ -15,9 +15,12 @@
     "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p apps/api && tsc --noEmit -p packages/contracts",
     "test": "vitest run",
     "build": "npm run build --workspace @fluy/web && npm run build --workspace @fluy/api",
-    "check": "npm run boundaries && npm run typecheck && npm test && npm run build"
+    "check": "npm run boundaries && npm run typecheck && npm test && npm run build",
+    "test:db": "tsc -p supabase/tests && vitest run --config vitest.db.config.ts"
   },
   "devDependencies": {
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
