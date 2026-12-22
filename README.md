@@ -7,6 +7,15 @@ Plataforma brasileira de gestão e crescimento para microempreendedores, autôno
 ## Prioridade atual: central de exames (22/12/2026)
 O primeiro produto do Fluy ajuda clínicas a não perder prazos de exames e permite ao tutor acompanhar o andamento e ver laudo e imagens por um link no WhatsApp. [Escopo](docs/exames/README.md) · [Arquitetura dos módulos](docs/arquitetura-modulos.md) · [Plano de migração](docs/exames/migracao.md). A agenda, tratada abaixo como prioridade, passa a ser um módulo seguinte.
 
+## Executar
+Node.js 22.18 ou superior.
+```sh
+npm ci
+npm run dev     # interface local
+npm run check   # fronteiras, tipos, testes e build
+```
+Hoje há só a base do repositório: ainda sem login, banco ou publicação. Usar somente dados fictícios.
+
 ## Comece aqui
 - [AGENTS.md](AGENTS.md): regras permanentes para colaboradores e IAs.
 - [PROJECT_STATE.md](PROJECT_STATE.md): estado vivo, evidências, bloqueios e próximo lote.
@@ -20,7 +29,7 @@ WhatsApp oficial com Coexistence para número atual; agenda transacional sem sob
 Agenda e automação acessíveis com cadastro de clientes e handoff pelo WhatsApp Business/Web; CRM de conversas multiusuário e multissetorial exclusivo da oferta Business, com suporte individualizado. Mesma plataforma; preços e limites ainda em validação.
 
 ## Estado
-Pré-desenvolvimento. Documentação inicial publicada em 28/11/2026. Sem código, testes executados, conexão Meta ou deploy. Não ativar número principal da clínica antes dos gates documentados e da autorização da proprietária.
+Pré-desenvolvimento. Documentação inicial publicada em 28/11/2026. Base do código criada em 22/12/2026, sem conexão Meta, banco ou deploy. Não ativar número principal da clínica antes dos gates documentados e da autorização da proprietária.
 
 ## Visão D016
 Produtos e serviços combináveis na mesma organização, sem segmentação excludente. Agendamento WhatsApp atrai; gestão, métricas explicáveis, metas, orientação prática e automação sustentam crescimento. Emissão fiscal automatizada do assinante pós-lançamento. [Gestão e evolução](docs/19-gestao-evolucao.md).

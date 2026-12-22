@@ -1,0 +1,24 @@
+{
+  "name": "fluy",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @fluy/web",
+    "boundaries": "node scripts/check-boundaries.mjs",
+    "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p apps/api && tsc --noEmit -p packages/contracts",
+    "test": "vitest run",
+    "build": "npm run build --workspace @fluy/web && npm run build --workspace @fluy/api",
+    "check": "npm run boundaries && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

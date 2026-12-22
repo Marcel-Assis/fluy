@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | planejamento, sem código neste repositório**
+**Atualização 2026-12-22 | Central de exames | etapa 1 (base do repositório) em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -8,16 +8,21 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - D024: a central de exames passa a ser o primeiro produto; a agenda para estética fica para depois.
 - D025: o tutor entra por link enviado no WhatsApp; a equipe informa só o celular.
 - D026: a construção acontece neste repositório; o `central-exames` vira fonte do que aproveitar.
-- P025 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
+- P025: organização em núcleo e módulos aprovada pelo fundador.
+- P026 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
 
 ## Próximo passo
-Revisão destes documentos pelo fundador. Depois, etapa 1 do plano de migração (base do repositório).
+Etapa 2 do plano de migração: banco `core` e `exams`, testado localmente, sem banco remoto.
+
+## Etapa 1 — base do repositório
+Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.
 
 ## Aguardam o fundador
 Verificação de arquivos e seu custo (P029), visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
 
 ## Evidências
-Leitura dos dois repositórios em 22/12/2026. Alteração somente documental: nenhum código, banco, publicação ou teste executado neste repositório.
+Documentos: leitura dos dois repositórios em 22/12/2026.
+Etapa 1: `npm run check` executado localmente em 22/12/2026 com Node 22.24: fronteiras sem problemas, tipos corretos, 10 de 10 testes aprovados, build da interface e simulação de publicação da API (`wrangler deploy --dry-run`) concluídos; `npm audit` sem vulnerabilidades. Não executados: testes de navegador, banco e publicação.
 
 ---
 
