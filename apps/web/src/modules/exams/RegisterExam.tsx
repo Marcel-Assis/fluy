@@ -1,5 +1,6 @@
 import type { KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { longDate } from './format.ts';
@@ -123,7 +124,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   return (
     <dialog ref={dialog} className="register" aria-labelledby="register-title" onClose={onClose}>
       <form onSubmit={submit} noValidate>
-        <button type="button" className="link" onClick={() => dialog.current?.close()}>Cancelar</button>
+        <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Cancelar</button>
         <h1 id="register-title">Registrar exame</h1>
         {organization.units.length > 1 && (
           <label>Unidade

@@ -76,7 +76,7 @@ test('permissões da recepção, pessoa desativada e módulo desligado', async (
   const { exams: [exam] } = await register(pool, desk);
   const report = await stageReport(pool, desk, exam!.id);
   await expect(publish(desk, exam!.id, 1, report.id)).rejects.toMatchObject(denied);
-  await expect(change(desk, exam!.id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject(denied);
+  await expect(change(desk, exam!.id, 1, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })).rejects.toMatchObject(denied);
   await pool.query('delete from core.organization_modules where organization_id = $1', [desk.org]);
   await expect(register(pool, desk, { beneficiary_name: 'Luna' })).rejects.toMatchObject(denied);
   await pool.query('update core.memberships set active = false where organization_id = $1', [desk.org]);
@@ -106,10 +106,10 @@ test('unidades da mesma clínica dividem tutores e pets, mas não os exames', as
   expect(await seen(inNorth)).toEqual([[norte.exams[0]!.id], 0, 0]);
   expect(await seen(inAll)).toEqual([[center.exams[0]!.id, norte.exams[0]!.id].sort(), 1, 1]);
 
-  await expect(change(inNorth, center.exams[0]!.id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject(denied);
+  await expect(change(inNorth, center.exams[0]!.id, 1, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })).rejects.toMatchObject(denied);
   await expect(register(pool, inNorth, { unit_id: clinic.unit, confirm_repeated: true })).rejects.toMatchObject(denied);
   await expect(register(pool, clinic, { unit_id: null })).rejects.toMatchObject({ code: '22023' });
-  await change(inAll, center.exams[0]!.id, 1, { kind: 'stage', stage: 'review' });
+  await change(inAll, center.exams[0]!.id, 1, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' });
   await pool.query('update core.units set active = false where id = $1', [north]);
   await expect(register(pool, inNorth, { beneficiary_name: 'Luna' })).rejects.toMatchObject(denied);
   expect(await seen(inNorth)).toEqual([[norte.exams[0]!.id], 0, 0]);
@@ -234,17 +234,16 @@ test('etapas, remarcação com motivo e proteção contra edição simultânea',
   const { exams: [exam] } = await register(pool, clinic, { performed_on: null });
   const id = exam!.id;
   const { rows: [{ today }] } = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as today");
-  await expect(change(clinic, id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject({ code: '22023' });
-  await change(clinic, id, 1, { kind: 'stage', stage: 'waiting' });
-  await change(clinic, id, 2, { kind: 'perform', date: today });
-  await expect(change(clinic, id, 3, { kind: 'reschedule', date: '2030-01-10' })).rejects.toMatchObject({ code: '22023' });
-  const race = await Promise.allSettled([1, 2].map(() => change(clinic, id, 3, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })));
+  await expect(change(clinic, id, 1, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })).rejects.toMatchObject({ code: '22023' });
+  await change(clinic, id, 1, { kind: 'perform', date: today });
+  await expect(change(clinic, id, 2, { kind: 'reschedule', date: '2030-01-10' })).rejects.toMatchObject({ code: '22023' });
+  const race = await Promise.allSettled([1, 2].map(() => change(clinic, id, 2, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })));
   expect(race.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
   expect(race.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'FL003' } });
   const { rows } = await pool.query('select stage, due_on::text, original_due_on < due_on as kept from exams.exams where id = $1', [id]);
   expect(rows[0]).toEqual({ stage: 'processing', due_on: '2030-01-10', kept: true });
-  await change(clinic, id, 4, { kind: 'cancel', reason: 'Desistência' });
-  await expect(change(clinic, id, 5, { kind: 'stage', stage: 'review' })).rejects.toMatchObject({ code: '22023' });
+  await change(clinic, id, 3, { kind: 'cancel', reason: 'Desistência' });
+  await expect(change(clinic, id, 4, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })).rejects.toMatchObject({ code: '22023' });
 });
 
 test('tutor acompanha pelo link e só vê arquivos publicados, dos próprios pets', async () => {
@@ -266,7 +265,7 @@ test('tutor acompanha pelo link e só vê arquivos publicados, dos próprios pet
   await publish(clinic, exam, 2, second.id, 'Laudo corrigido');
   expect(await portal(session)).toMatchObject([{ report_id: second.id, image_ids: [second.image] }]);
   await asApi(pool, clinic, (db) => db.query("select exams.withdraw_report($1, 3, 'Laudo de outro pet')", [exam]));
-  expect(await portal(session)).toMatchObject([{ stage: 'review', report_id: null, image_ids: [] }]);
+  expect(await portal(session)).toMatchObject([{ stage: 'processing', report_id: null, image_ids: [] }]);
 });
 
 test('trocar o celular, cancelar ou vencer o link encerra também quem já entrou', async () => {

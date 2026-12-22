@@ -75,7 +75,7 @@ create table exams.exams (
   due_on date,
   -- Prazo, feriados e nome do tipo no momento do registro: mudar a regra depois não altera exames antigos.
   rule_snapshot jsonb not null check (jsonb_typeof(rule_snapshot) = 'object'),
-  stage text not null check (stage in ('requested', 'waiting', 'processing', 'review', 'published', 'cancelled')),
+  stage text not null check (stage in ('requested', 'processing', 'published', 'cancelled')),
   version bigint not null default 1 check (version > 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -92,8 +92,8 @@ create table exams.exams (
   check (num_nonnulls(performer_professional_id, performer_laboratory_id) = num_nonnulls(performed_on)),
   check (num_nonnulls(performed_on, original_due_on, due_on) in (0, 3)),
   check (performed_on is null or (performed_on >= requested_on and original_due_on >= performed_on and due_on >= performed_on)),
-  check (stage not in ('processing', 'review', 'published') or performed_on is not null),
-  check (stage not in ('requested', 'waiting') or performed_on is null)
+  check (stage not in ('processing', 'published') or performed_on is not null),
+  check (stage <> 'requested' or performed_on is null)
 );
 create index exams_unit_idx on exams.exams (organization_id, unit_id, stage, due_on);
 create index exams_stage_due_idx on exams.exams (organization_id, stage, due_on);
@@ -300,7 +300,6 @@ declare
   kind text := p_command->>'kind';
   why text := nullif(trim(p_command->>'reason'), '');
   d date := (p_command->>'date')::date;
-  next_stage text := p_command->>'stage';
   today date;
 begin
   perform core.require_permission('exams.manage');
@@ -328,11 +327,6 @@ begin
         e.performer_laboratory_id := e.laboratory_id;
       end if;
       e.stage := 'processing';
-    when 'stage' then
-      if (e.stage, next_stage) not in (('requested', 'waiting'), ('processing', 'review'), ('review', 'processing')) or next_stage is null then
-        raise exception using errcode = '22023', message = 'Mudança de etapa inválida';
-      end if;
-      e.stage := next_stage;
     when 'reschedule' then
       if e.performed_on is null or d is null or d < e.performed_on then
         raise exception using errcode = '22023', message = 'Prazo inválido';
@@ -362,7 +356,7 @@ declare
 begin
   perform core.require_permission('exams.publish');
   e := exams.lock_exam(p_exam, p_expected);
-  if e.stage not in ('processing', 'review', 'published') then
+  if e.stage not in ('processing', 'published') then
     raise exception using errcode = '22023', message = 'O exame ainda não pode ser publicado';
   end if;
   if e.stage = 'published' and why is null then
@@ -397,7 +391,7 @@ begin
   if e.stage <> 'published' then raise exception using errcode = '22023', message = 'Não há laudo publicado'; end if;
   update exams.report_versions set state = 'withdrawn', withdrawn_at = now()
   where organization_id = e.organization_id and exam_id = e.id and state = 'published';
-  update exams.exams set stage = 'review', version = version + 1, updated_at = now()
+  update exams.exams set stage = 'processing', version = version + 1, updated_at = now()
   where organization_id = e.organization_id and id = e.id;
   perform core.audit('exam', e.id, 'report_withdrawn', trim(p_reason));
   return e.version + 1;

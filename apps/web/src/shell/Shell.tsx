@@ -1,4 +1,5 @@
 import type { Session } from '@fluy/contracts/api';
+import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../api.ts';
 import { applyBrand } from '../brand.ts';
@@ -42,7 +43,7 @@ export function Shell() {
   }
   return (
     <div className="shell">
-      <header className="side">
+      <header className="top">
         <span className="logo">fluy</span>
         {session.organizations.length > 1 ? (
           <label className="organization">Clínica
@@ -51,7 +52,7 @@ export function Shell() {
             </select>
           </label>
         ) : <span className="organization">{organization.name}</span>}
-        <button className="sign-out" onClick={signOut}>Sair</button>
+        <button className="sign-out" onClick={signOut}><LogOut />Sair</button>
       </header>
       <main>
         {error && <p className="error" role="alert">{error}</p>}

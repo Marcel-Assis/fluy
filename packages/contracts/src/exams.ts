@@ -1,4 +1,4 @@
-export const examStages = ['requested', 'waiting', 'processing', 'review', 'published', 'cancelled'] as const;
+export const examStages = ['requested', 'processing', 'published', 'cancelled'] as const;
 export type ExamStage = (typeof examStages)[number];
 
 export interface DeadlineRule {

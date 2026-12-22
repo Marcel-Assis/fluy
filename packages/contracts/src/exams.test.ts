@@ -19,7 +19,7 @@ test('recusa datas e prazos inválidos', () => {
 test('urgência separa atrasado, hoje, no prazo e sem realização', () => {
   const today = '2026-12-22';
   expect(urgency({ stage: 'processing', dueOn: '2026-12-21' }, today)).toBe('late');
-  expect(urgency({ stage: 'review', dueOn: today }, today)).toBe('today');
+  expect(urgency({ stage: 'processing', dueOn: today }, today)).toBe('today');
   expect(urgency({ stage: 'processing', dueOn: '2026-12-23' }, today)).toBe('on_time');
   expect(urgency({ stage: 'requested', dueOn: null }, today)).toBe('waiting');
   expect(urgency({ stage: 'published', dueOn: '2026-12-01' }, today)).toBe('published');
