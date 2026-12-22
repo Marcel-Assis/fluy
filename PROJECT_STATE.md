@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapas 4 (laudo e imagens) e 5 (página do tutor) em revisão, visual novo em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapas 4 (laudo e imagens) e 5 (página do tutor) em revisão, visual novo e etapa 6 (administração) em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -52,6 +52,11 @@ Falta: saber se o tutor já viu o resultado.
 ## Visual e etapas do exame
 - Visual "Limpo", escolhido pelo fundador em 22/12/2026 entre três opções: fundo branco, linhas finas e a cor da empresa só em botões e destaques. Ícones Lucide (`lucide-react`), sempre junto do texto.
 - Etapas: a fazer, em andamento e pronto. O passo de revisão saiu do banco, da API e das telas. O tutor vê só "em andamento", com a data prevista, e "pronto".
+
+## Etapa 6 — administração da clínica
+- Em Configurações, para quem tem `core.manage`: equipe (convite, função, permissões e unidades), unidades, tipos de exame e prazos, profissionais, laboratórios, feriados, nome, cor e compartilhamento de cadastros entre unidades.
+- Convite e "Esqueci a senha" por e-mail, com a página `/senha`. Falta configurar os modelos de e-mail no Supabase.
+- Ninguém tira o próprio acesso de administração, e a clínica sempre tem uma unidade ativa.
 
 ## Aguardam o fundador
 Validade do link do tutor, visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
