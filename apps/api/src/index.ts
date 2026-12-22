@@ -22,8 +22,8 @@ export default {
     return handle(request, {
       auth: url && key ? supabaseAuth(url, key) : { signIn: unavailable, refresh: unavailable, user: unavailable, signOut: unavailable },
       files: url && secret ? supabaseFiles(url, secret, 'exams') : { put: unavailable, get: unavailable },
-      // Sem antivírus contratado (P029), o envio fica fechado em vez de aceitar arquivo sem verificação.
-      scan: () => { throw new Refusal(503, 'O envio de arquivos ainda não foi liberado.'); },
+      // Sem antivírus, por decisão do fundador (P029): valem só o login da equipe e a conferência de formato em receiveFile.
+      scan: async () => true,
       async connect() {
         if (!database) return unavailable();
         const client = new Client({ connectionString: database.connectionString, connectionTimeoutMillis: 5_000, query_timeout: 15_000 });

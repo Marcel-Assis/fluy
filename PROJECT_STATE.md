@@ -12,7 +12,7 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - P026 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
 
 ## Próximo passo
-Etapa 5 do plano de migração: página do tutor e mensagem pronta. Para liberar o envio de arquivos em produção, falta decidir o antivírus (P029).
+Etapa 5 do plano de migração: página do tutor e mensagem pronta.
 
 ## Etapa 1 — base do repositório
 Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.
@@ -35,21 +35,21 @@ Ainda faltam: tela para administrar equipe, unidades, compartilhamento de cadast
 
 ## Etapa 4 — laudo e imagens
 - Envio de um PDF de até 20 MB e até 30 imagens (JPG, PNG ou WebP) de até 15 MB cada, com conferência do pet antes de publicar.
-- O servidor reconhece o tipo pelo conteúdo, recusa PDF com conteúdo ativo visível e guarda o hash. Essa checagem não substitui o antivírus.
-- Na API publicada, o envio responde que ainda não foi liberado até existir antivírus (P029). Só testes e demonstração aceitam arquivos.
+- O servidor reconhece o tipo pelo conteúdo, recusa PDF com conteúdo ativo visível e guarda o hash. 
+- Sem antivírus, por decisão do fundador em 22/12/2026 (P029). Risco aceito: um PDF com vírus enviado pela equipe pode chegar ao tutor. A verificação pode ser ligada depois em `services.scan`.
 - Arquivos em balde privado, por uma interface trocável; a implementação pronta usa o Supabase Storage (balde `exams`, chave `SUPABASE_SECRET_KEY` só na API) e nunca foi testada contra um projeto real.
 - Substituir ou retirar exige motivo, que fica na auditoria. O histórico de versões é preservado.
 Falta: limpar arquivos de envios interrompidos, que ficam guardados sem aparecer para ninguém.
 
 ## Aguardam o fundador
-Verificação de arquivos e seu custo (P029), visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
+Visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
 
 ## Evidências
 Documentos: leitura dos dois repositórios em 22/12/2026.
 Etapa 1: `npm run check` executado localmente em 22/12/2026 com Node 22.24: fronteiras sem problemas, tipos corretos, 10 de 10 testes aprovados, build da interface e simulação de publicação da API (`wrangler deploy --dry-run`) concluídos; `npm audit` sem vulnerabilidades. Não executados: testes de navegador e publicação.
 Etapa 2: `npm run test:db` executado localmente em 22/12/2026 com Postgres 16: 14 de 14 testes aprovados, com isolamento entre empresas, permissões, registros simultâneos, publicação e link. Com o filtro de empresa removido de propósito, o teste de isolamento falhou, como esperado. Não executado em um projeto Supabase.
 Etapa 3: em 22/12/2026, localmente, `npm run test:db` com 21 de 21 testes aprovados e `npm run check` com todos os testes aprovados. No Chrome, em 1280 e 390 pixels, com login de mentira: entrada, senha errada, registro, aviso de exame repetido, mudança de etapa, filtros e saída. O login real do Supabase e a publicação na Cloudflare não foram testados.
-Etapa 4: em 22/12/2026, localmente, `npm run test:db` com 23 de 23 testes aprovados e `npm run check` aprovado. No Chrome, em 1280 e 390 pixels, com dados fictícios: arquivo recusado, publicação com imagens, abertura do laudo, substituição e retirada. Não testados: antivírus, Supabase Storage real e limites de memória do Worker.
+Etapa 4: em 22/12/2026, localmente, `npm run test:db` com 23 de 23 testes aprovados e `npm run check` aprovado. No Chrome, em 1280 e 390 pixels, com dados fictícios: arquivo recusado, publicação com imagens, abertura do laudo, substituição e retirada. Não testados: Supabase Storage real e limites de memória do Worker.
 
 ---
 

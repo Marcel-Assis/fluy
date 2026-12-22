@@ -33,7 +33,7 @@ Regras técnicas propostas (P026):
 ## Decisões em aberto
 | Tema | Quem decide | Situação |
 |---|---|---|
-| Antivírus dos arquivos | fundador (custo) | ver P029 em [decisões](../mvp/decisoes.md) |
+| Antivírus dos arquivos | fundador | decidido em 22/12/2026: só conferência de formato, ver P029 em [decisões](../mvp/decisoes.md) |
 | Repositórios públicos ou privados | fundador | ver P032 |
 | Validade do link e prazo de guarda dos exames | fundador e clínica | a definir |
 | Formatos de imagem, inclusive DICOM | clínica | levantar o que os aparelhos exportam |
