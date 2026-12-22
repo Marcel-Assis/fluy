@@ -16,6 +16,8 @@ export async function createDatabase() {
   await admin.connect();
   await admin.query(`create database ${name} template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'`);
   url.pathname = `/${name}`;
+  // Papéis valem para o servidor inteiro: dois arquivos de teste não podem criá-los ao mesmo tempo.
+  await admin.query('select pg_advisory_lock(715)');
   const pool = new pg.Pool({ connectionString: url.href });
   const setup = await pool.connect();
   await setup.query(await readFile(new URL('tests/bootstrap.sql', root), 'utf8'));
@@ -27,6 +29,7 @@ export async function createDatabase() {
     await setup.query('commit');
   }
   setup.release(true);
+  await admin.query('select pg_advisory_unlock(715)');
   return {
     pool,
     async drop() {
