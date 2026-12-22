@@ -1,5 +1,6 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
+import { FileText, MessageCircle, RefreshCw, Undo2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { useFiles } from './files.ts';
@@ -76,7 +77,7 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
   return (
     <dialog ref={dialog} className="register" aria-labelledby="send-title" onClose={onClose} onCancel={(event) => { if (progress) event.preventDefault(); }}>
       <form onSubmit={submit} noValidate>
-        <button type="button" className="link" disabled={!!progress} onClick={() => dialog.current?.close()}>Cancelar</button>
+        <button type="button" className="link" disabled={!!progress} onClick={() => dialog.current?.close()}><X />Cancelar</button>
         <h1 id="send-title">{replacing ? 'Substituir resultado' : 'Enviar resultado'}</h1>
         <Who exam={exam} />
         <fieldset disabled={!!progress}>
@@ -93,7 +94,7 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
         </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         <p role="status" className="hint">{progress}</p>
-        <button className="primary large" disabled={!!progress}>{progress ? 'Enviando' : replacing ? 'Substituir resultado' : 'Publicar resultado'}</button>
+        <button className="primary large" disabled={!!progress}><Upload />{progress ? 'Enviando' : replacing ? 'Substituir resultado' : 'Publicar resultado'}</button>
       </form>
     </dialog>
   );
@@ -127,21 +128,21 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
   return (
     <dialog ref={dialog} className="register" aria-labelledby="result-title" onClose={onClose}>
       <form onSubmit={withdraw} noValidate>
-        <button type="button" className="link" onClick={() => dialog.current?.close()}>Fechar</button>
+        <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Fechar</button>
         <h1 id="result-title">Resultado publicado</h1>
         <Who exam={exam} />
-        {report ? <a className="button secondary" href={report} target="_blank" rel="noreferrer">Abrir laudo</a> : !failure && <p className="hint">Carregando o laudo</p>}
+        {report ? <a className="button secondary" href={report} target="_blank" rel="noreferrer"><FileText />Abrir laudo</a> : !failure && <p className="hint">Carregando o laudo</p>}
         {exam.imageIds.length > 0 && (
           <ul className="images" aria-label="Imagens do exame">
             {images.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Imagem ${index + 1} de ${exam.imageIds.length}`} /></a></li>)}
           </ul>
         )}
-        {organization.permissions.includes('core.links') && !withdrawing && <button type="button" className="primary" onClick={onLink}>Avisar tutor</button>}
+        {organization.permissions.includes('core.links') && !withdrawing && <button type="button" className="primary" onClick={onLink}><MessageCircle />Avisar tutor</button>}
         {withdrawing && <label>Motivo da retirada<input autoFocus value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} /></label>}
         {(error || failure) && <p className="error" role="alert">{error || failure}</p>}
         {organization.permissions.includes('exams.publish') && (withdrawing
           ? <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>
-          : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}>Substituir</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}>Retirar</button></div>)}
+          : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}><RefreshCw />Substituir</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}><Undo2 />Retirar</button></div>)}
       </form>
     </dialog>
   );

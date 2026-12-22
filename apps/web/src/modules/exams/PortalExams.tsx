@@ -1,4 +1,5 @@
 import type { PortalExam, PortalHome } from '@fluy/contracts/api';
+import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
@@ -20,7 +21,7 @@ function Ongoing({ exam, today }: { exam: PortalExam; today: string }) {
       <h1>{exam.type} de {exam.pet}</h1>
       {exam.due_on && (
         <div className="forecast">
-          <span>{late ? 'A previsão era' : 'Resultado previsto'}</span>
+          <span className="label"><CalendarDays />{late ? 'A previsão era' : 'Resultado previsto'}</span>
           <strong>{mediumDate(exam.due_on)}</strong>
           <span>{weekday(exam.due_on)}</span>
         </div>
@@ -37,17 +38,17 @@ function Ready({ exam, onSignedOut }: { exam: PortalExam; onSignedOut: () => voi
   const total = exam.image_ids.length;
   return (
     <>
-      <div><h1>O resultado de {exam.pet} está pronto</h1><p className="muted">{exam.type}{exam.performed_on && `, exame feito em ${longDate(exam.performed_on)}`}</p></div>
+      <div><CircleCheck className="done" /><h1>O resultado de {exam.pet} está pronto</h1><p className="muted">{exam.type}{exam.performed_on && `, exame feito em ${longDate(exam.performed_on)}`}</p></div>
       {error && <p className="error" role="alert">{error}</p>}
       {report ? (
         <div className="stack">
-          <a className="button primary" href={report} target="_blank" rel="noreferrer">Abrir laudo</a>
-          <a className="button plain" href={report} download={`Laudo de ${exam.pet}.pdf`}>Baixar laudo</a>
+          <a className="button primary" href={report} target="_blank" rel="noreferrer"><FileText />Abrir laudo</a>
+          <a className="button plain" href={report} download={`Laudo de ${exam.pet}.pdf`}><Download />Baixar laudo</a>
         </div>
       ) : !error && <p className="muted">Carregando o laudo</p>}
       {total > 0 && (
         <section className="stack">
-          <h2>{total === 1 ? 'Imagem' : `${total} imagens`}</h2>
+          <h2><Images />{total === 1 ? 'Imagem' : `${total} imagens`}</h2>
           {images.map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Imagem ${index + 1} de ${total}`} /></a>)}
           {images.length < total && !error && <p className="muted">Carregando as imagens</p>}
         </section>
@@ -109,7 +110,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
               <li key={item.id}>
                 <button onClick={() => open(item.id)}>
                   <span><strong>{item.pet}</strong>{item.type}, {shortDate(item.performed_on ?? item.requested_on)}</span>
-                  <span className={item.report_id ? 'ready' : 'muted'}>{item.report_id ? 'Pronto' : 'Em andamento'}</span>
+                  <span className={item.report_id ? 'ready' : 'muted'}>{item.report_id ? <CircleCheck /> : <Hourglass />}{item.report_id ? 'Pronto' : 'Em andamento'}<ChevronRight /></span>
                 </button>
               </li>
             ))}

@@ -1,6 +1,7 @@
 import type { ExamCommand, Organization, Panel, PanelExam } from '@fluy/contracts/api';
 import { urgency, type Urgency } from '@fluy/contracts/exams';
 import { formatPhone } from '@fluy/contracts/phone';
+import { CalendarDays, Check, CircleAlert, CircleCheck, ClipboardList, Clock, Eye, Hourglass, MessageCircle, Plus, Search, Upload, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { dueText, greeting, matches, shortDate } from './format.ts';
@@ -8,7 +9,8 @@ import { LinkDialog, type Contact } from './LinkDialog.tsx';
 import { RegisterExam } from './RegisterExam.tsx';
 import { PublishedResult, SendResult } from './ResultDialog.tsx';
 
-const groups: [Urgency, string][] = [['late', 'Atrasados'], ['today', 'Hoje'], ['on_time', 'Próximos'], ['waiting', 'A fazer']];
+const groups: [Urgency, string, LucideIcon][] = [['late', 'Atrasados', CircleAlert], ['today', 'Hoje', Clock], ['on_time', 'Próximos', CalendarDays], ['waiting', 'A fazer', ClipboardList]];
+
 export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState('');
@@ -96,10 +98,10 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           ? <div className="due"><strong>Publicado</strong><span>em {new Date(exam.publishedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span></div>
           : <div className="due"><strong>{dueText(exam.dueOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `Com ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
         <div className="action">
-          {can('exams.publish') && exam.stage === 'processing' && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}>Enviar resultado</button>}
-          {exam.reportId && <button className="secondary" onClick={() => { setNotice(''); setOpened(exam); }} aria-label={`Ver resultado: ${exam.type} de ${exam.pet}`}>Ver resultado</button>}
-          {can('exams.manage') && exam.stage === 'requested' && <button className="secondary" disabled={busy === exam.id} onClick={() => markDone(exam, panel.today)} aria-label={`Marcar como feito: ${exam.type} de ${exam.pet}`}>Marcar como feito</button>}
-          {!exam.reportId && can('core.links') && <button className="link" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: false })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}>Avisar tutor</button>}
+          {can('exams.publish') && exam.stage === 'processing' && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}><Upload />Enviar resultado</button>}
+          {exam.reportId && <button className="secondary" onClick={() => { setNotice(''); setOpened(exam); }} aria-label={`Ver resultado: ${exam.type} de ${exam.pet}`}><Eye />Ver resultado</button>}
+          {can('exams.manage') && exam.stage === 'requested' && <button className="secondary" disabled={busy === exam.id} onClick={() => markDone(exam, panel.today)} aria-label={`Marcar como feito: ${exam.type} de ${exam.pet}`}><Check />Marcar como feito</button>}
+          {!exam.reportId && can('core.links') && <button className="link" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: false })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}><MessageCircle />Avisar tutor</button>}
         </div>
       </li>
     );
@@ -113,10 +115,10 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           <p className="muted">{greeting(organization.person, panel.today)}</p>
           <h1>{pending === 0 ? 'Nenhum resultado para enviar hoje' : pending === 1 ? '1 resultado para enviar hoje' : `${pending} resultados para enviar hoje`}</h1>
         </div>
-        {can('exams.register') && organization.units.length > 0 && <button className="primary large" onClick={() => { setNotice(''); setRegistering(true); }}>Registrar exame</button>}
+        {can('exams.register') && organization.units.length > 0 && <button className="primary large" onClick={() => { setNotice(''); setRegistering(true); }}><Plus />Registrar exame</button>}
       </div>
       <div className="filters">
-        <label className="search">Buscar<input type="search" placeholder="Pet, tutor ou celular" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <label className="search">Buscar<span className="with-icon"><Search /><input type="search" placeholder="Pet, tutor ou celular" value={search} onChange={(event) => setSearch(event.target.value)} /></span></label>
         {organization.units.length > 1 && (
           <label className="unit">Unidade
             <select value={unitId} onChange={(event) => setUnitId(event.target.value)}>
@@ -132,16 +134,16 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           </div>
         )}
         <div className="chips" role="group" aria-label="Situação dos exames">
-          <button aria-pressed={!showPublished} onClick={() => setShowPublished(false)}>Em andamento</button>
-          <button aria-pressed={showPublished} onClick={() => setShowPublished(true)}>Prontos</button>
+          <button aria-pressed={!showPublished} onClick={() => setShowPublished(false)}><Hourglass />Em andamento</button>
+          <button aria-pressed={showPublished} onClick={() => setShowPublished(true)}><CircleCheck />Prontos</button>
         </div>
       </div>
-      <div role="status">{notice && <div className="notice"><p>{notice}</p>{suggested && can('core.links') && <button className="primary" onClick={() => setContact(suggested)}>Avisar tutor</button>}</div>}</div>
+      <div role="status">{notice && <div className="notice"><p><CircleCheck />{notice}</p>{suggested && can('core.links') && <button className="primary" onClick={() => setContact(suggested)}><MessageCircle />Avisar tutor</button>}</div>}</div>
       {error && <p className="error" role="alert">{error}</p>}
       {!visible.length && <p className="empty">{search ? 'Nenhum exame encontrado.' : showPublished ? (published ? 'Nenhum resultado publicado.' : 'Carregando') : 'Nenhum exame em andamento.'}</p>}
-      {showPublished ? visible.length > 0 && <section className="group"><ul>{visible.map(row)}</ul></section> : groups.map(([kind, title]) => {
+      {showPublished ? visible.length > 0 && <section className="group"><ul>{visible.map(row)}</ul></section> : groups.map(([kind, title, Icon]) => {
         const exams = visible.filter((exam) => urgency(exam, panel.today) === kind);
-        return exams.length > 0 && <section key={kind} className={`group ${kind}`}><h2>{title}<span>{exams.length}</span></h2><ul>{exams.map(row)}</ul></section>;
+        return exams.length > 0 && <section key={kind} className={`group ${kind}`}><h2><Icon />{title}<span>{exams.length}</span></h2><ul>{exams.map(row)}</ul></section>;
       })}
       {opened && (
         <PublishedResult organization={organization} exam={opened} onSignedOut={onSignedOut} onClose={() => setOpened(undefined)} onDone={finished}

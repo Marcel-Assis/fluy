@@ -50,7 +50,7 @@ Falta: limpar arquivos de envios interrompidos, que ficam guardados sem aparecer
 Falta: saber se o tutor já viu o resultado.
 
 ## Visual e etapas do exame
-- Visual "Limpo", escolhido pelo fundador em 22/12/2026 entre três opções: fundo branco, linhas finas e a cor da empresa só em botões e destaques.
+- Visual "Limpo", escolhido pelo fundador em 22/12/2026 entre três opções: fundo branco, linhas finas e a cor da empresa só em botões e destaques. Ícones Lucide (`lucide-react`), sempre junto do texto.
 - Etapas: a fazer, em andamento e pronto. O passo de revisão saiu do banco, da API e das telas. O tutor vê só "em andamento", com a data prevista, e "pronto".
 
 ## Aguardam o fundador
