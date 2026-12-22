@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 a 6 na main, acompanhamento dos exames antes do piloto em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 a 7 na main, preparação do ambiente de teste em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -9,10 +9,11 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - D025: o tutor entra por link enviado no WhatsApp; a equipe informa só o celular.
 - D026: a construção acontece neste repositório; o `central-exames` vira fonte do que aproveitar.
 - P025: organização em núcleo e módulos aprovada pelo fundador.
-- P026 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
+- P029, P031 e P032 já têm resposta do fundador; P026, P027, P028 e P030 seguem como propostas técnicas.
+- Nenhum plano pago por enquanto, por decisão do fundador.
 
 ## Próximo passo
-Revisar o acompanhamento dos exames, ligar o projeto Supabase de teste e publicar um endereço de teste, só com dados fictícios.
+[Publicar o ambiente de teste](docs/publicacao-teste.md), só com dados fictícios. O banco de teste já existe no Supabase, com as migrações até `20261222230000`; a partir daí, só migração nova.
 
 ## Etapa 1 — base do repositório
 Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.
@@ -63,7 +64,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - O aviso de exame repetido no mesmo dia continua aparecendo quando o outro registro é de um colega, sem mostrar de quem é.
 
 ## Aguardam o fundador
-Validade do link do tutor, visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
+Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 
 ## Evidências
 Documentos: leitura dos dois repositórios em 22/12/2026.
