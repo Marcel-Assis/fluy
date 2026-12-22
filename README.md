@@ -4,6 +4,9 @@
 
 Plataforma brasileira de gestão e crescimento para microempreendedores, autônomos e pequenas empresas de serviços e comércio, extensível a operações maiores. Pedidos e vendas via WhatsApp são a segunda porta de entrada proposta, após validação do núcleo de agendamento. Agendamento automático pelo WhatsApp é a porta de entrada; organização, finanças, automações e crescimento sustentam o valor recorrente. Piloto inicial em estética, expansão posterior para veterinária e outros serviços. [Visão e posicionamento](docs/17-visao-posicionamento.md) · [Expansão comércio](docs/18-comercio-produtos.md).
 
+## Prioridade atual: central de exames (22/12/2026)
+O primeiro produto do Fluy ajuda clínicas a não perder prazos de exames e permite ao tutor acompanhar o andamento e ver laudo e imagens por um link no WhatsApp. [Escopo](docs/exames/README.md) · [Arquitetura dos módulos](docs/arquitetura-modulos.md) · [Plano de migração](docs/exames/migracao.md). A agenda, tratada abaixo como prioridade, passa a ser um módulo seguinte.
+
 ## Comece aqui
 - [AGENTS.md](AGENTS.md): regras permanentes para colaboradores e IAs.
 - [PROJECT_STATE.md](PROJECT_STATE.md): estado vivo, evidências, bloqueios e próximo lote.
@@ -22,7 +25,7 @@ Pré-desenvolvimento. Documentação inicial publicada em 28/11/2026. Sem códig
 ## Visão D016
 Produtos e serviços combináveis na mesma organização, sem segmentação excludente. Agendamento WhatsApp atrai; gestão, métricas explicáveis, metas, orientação prática e automação sustentam crescimento. Emissão fiscal automatizada do assinante pós-lançamento. [Gestão e evolução](docs/19-gestao-evolucao.md).
 
-## MVP 0.1 — prioridade vigente (02/12/2026)
+## Agenda 0.1 — prioridade até 22/12/2026, hoje módulo futuro
 [Especificação do piloto](docs/mvp/README.md) · [Requisitos](docs/mvp/requisitos.md) · [Arquitetura](docs/mvp/arquitetura.md) · [Meta e operação](docs/mvp/meta-operacao.md) · [Plano de execução](docs/mvp/execucao.md) · [Decisões](docs/mvp/decisoes.md).
 O primeiro piloto é agenda + WhatsApp Flows, sem IA e sem inbox própria. Visão comercial anterior mantida para fases futuras. Repositório temporariamente público; somente dados sintéticos, sem credenciais ou dados privados. Estado atual em PROJECT_STATE.md. Nenhuma implementação comprovada nesta fase documental.
 

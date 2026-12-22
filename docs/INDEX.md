@@ -1,4 +1,12 @@
 # Índice das curadorias — Fluy
+
+## Vigente — central de exames (22/12/2026)
+- [Escopo da central de exames](exames/README.md)
+- [Arquitetura do repositório e dos módulos](arquitetura-modulos.md) (proposta)
+- [Migração do central-exames](exames/migracao.md) (proposta)
+- [Registro de decisões](mvp/decisoes.md): D024 a D026 e P025 a P032
+
+## Curadorias anteriores
 Atualizado 2026-11-28. Os documentos abaixo são versões iniciais, não curadorias encerradas.
 - [Mercado e concorrência](01-mercado.md): evidência inicial e matriz de pesquisa.
 - [Produto e experiência](02-produto-ux.md): inventário priorizado, jornadas, metas e exceções.
@@ -38,7 +46,7 @@ Cada curadoria deve ser aprofundada por fonte primária, comparativos verificáv
 
 - [Jornadas, identidade e pendências](23-jornadas-identidade-pendencias.md): D020, configuração assistida, fluxo consumidor, liderança, ficha 360 e acompanhamento persistente.
 
-## Especificação vigente do MVP 0.1 — 02/12/2026
+## Especificação da agenda 0.1 — 02/12/2026 (módulo futuro)
 - [Índice e precedência do MVP](mvp/README.md)
 - [Requisitos funcionais e UX](mvp/requisitos.md)
 - [Arquitetura, contratos e segurança](mvp/arquitetura.md)

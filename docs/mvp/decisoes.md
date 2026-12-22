@@ -24,3 +24,24 @@ Registrar data, autor/solicitante (papel, sem dados privados), ID novo, contexto
 
 ## D023 — decisão aprovada (03/12/2026)
 Fundador solicita aprovação pelo profissional de nova solicitação de agendamento via WhatsApp Flows; se recusar, devolver para cliente escolher outro horário/dia. Substitui confirmação imediata do D021 no piloto. Alocação provisória, prazo proposto de 30 min, painel de pendências, botões em WhatsApp individual autorizado, tratamento de expiração, remarcação com aprovação e estimativa adicional são propostas técnicas/operacionais a validar, não políticas confirmadas pelo fundador. Sem autoaceite ou CRM novo. [Especificação](aprovacao-profissional.md), [visão completa](../VISAO-FLUY.md).
+
+## D024 a D026 — decisões do fundador (22/12/2026)
+| ID | Decisão | Substitui |
+|---|---|---|
+| D024 | Começar por uma única ferramenta: a central de exames para clínicas, com piloto em uma clínica veterinária. | D003 (estética antes de veterinária) e a prioridade de D021/D023, que ficam para o módulo de agenda |
+| D025 | O tutor entra por link enviado no WhatsApp; a equipe informa só o celular. Até o WhatsApp do Fluy existir, a recepção envia a mensagem pronta. | no `central-exames`, a entrada por CPF e senha sem telefone (lote 13D) |
+| D026 | Construir a partir deste repositório. O `central-exames` é fonte do que vale aproveitar. | desenvolvimento separado no `central-exames` |
+
+O fundador também pediu que a arquitetura do repositório considere vários módulos; a resposta é a proposta P025.
+
+## P025 a P032 — propostas e pendências (22/12/2026)
+| ID | Estado | Proposta |
+|---|---|---|
+| P025 | Proposta técnica | Núcleo comum e módulos em um só produto. [Detalhes](../arquitetura-modulos.md). |
+| P026 | Proposta técnica | Celular como contato principal, CPF opcional e nunca usado como senha, conforme D020. Regras do link em [exames](../exames/README.md#acesso-do-tutor-por-link-d025). |
+| P027 | Proposta técnica | Trazer só o que serve e reescrever o banco em uma versão inicial limpa. [Plano](../exames/migracao.md). |
+| P028 | Proposta técnica | Imagens como anexos do exame, separadas do laudo, que continua com uma versão vigente. |
+| P029 | **Pendente do fundador (custo)** | Na origem, o envio de laudos está bloqueado na Cloudflare porque o antivírus não roda no Worker. Recomendação: executá-lo em Cloudflare Containers, que exige o plano Workers Paid, a partir de US$ 5/mês mais uso excedente ([preços](https://developers.cloudflare.com/containers/platform/pricing/), consultado em 22/12/2026). Falta testar tempo e memória. Alternativa sem esse custo: aceitar arquivos só da equipe autenticada, com checagem de formato e sem antivírus, assumindo o risco. Nada será contratado sem autorização. |
+| P030 | Proposta de uso | Manter a sessão da equipe em aparelho confiável, com verificação em duas etapas. Na origem, recarregar a página exige senha e código de novo. |
+| P031 | Proposta de uso | Resumo diário ao médico com exames atrasados e que vencem no dia. Canal a definir. |
+| P032 | **Pendente do fundador** | Tornar privados os dois repositórios, hoje públicos (D022). Expõem estratégia e detalhes de segurança. Antes, conferir o efeito nos minutos de CI. Tornar privado não apaga cópias já feitas. |

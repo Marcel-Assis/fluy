@@ -1,10 +1,33 @@
 # Estado vivo do Fluy — seção vigente
+**Atualização 2026-12-22 | Central de exames | planejamento, sem código neste repositório**
+
+## Retomada rápida
+Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
+
+## O que mudou em 22/12
+- D024: a central de exames passa a ser o primeiro produto; a agenda para estética fica para depois.
+- D025: o tutor entra por link enviado no WhatsApp; a equipe informa só o celular.
+- D026: a construção acontece neste repositório; o `central-exames` vira fonte do que aproveitar.
+- P025 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
+
+## Próximo passo
+Revisão destes documentos pelo fundador. Depois, etapa 1 do plano de migração (base do repositório).
+
+## Aguardam o fundador
+Verificação de arquivos e seu custo (P029), visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
+
+## Evidências
+Leitura dos dois repositórios em 22/12/2026. Alteração somente documental: nenhum código, banco, publicação ou teste executado neste repositório.
+
+---
+
+## Agenda 0.1 — estado em 03/12/2026 (adiada por D024)
 **Atualização 2026-12-03 | MVP 0.1 | L00 em andamento (documentação)**
 
-## Retomada rápida para qualquer IA
-Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confirme branch/HEAD e PRs abertos. Este arquivo é o único registro vivo de execução; histórico abaixo é somente referência. Em caso de divergência de prioridades prevalecem D021/D022/D023 e docs/mvp; não apagar decisões anteriores. Não depender de chats.
+### Retomada da agenda
+Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confirme branch/HEAD e PRs abertos. Texto preservado de 03/12; a prioridade atual está na seção vigente, acima. Em caso de divergência de prioridades prevalecem D021/D022/D023 e docs/mvp; não apagar decisões anteriores. Não depender de chats.
 
-## O que ocorreu
+### O que ocorreu
 - 28/11: curadorias D001–D020, visão ampla; sem código comprovado.
 - 02/12: fundador aprovou piloto reduzido de agenda integrada + WhatsApp Flows sem IA, preservando CRM Business futuro. Documentação técnica consolidada em docs/mvp (6 arquivos); repositório Marcel-Assis/fluy confirmado público, main com documentação anterior. Base anterior à consolidação: 484e9e49249121ae072ad98e41496d972c4d7890. Atualização exclusivamente documental; evidência é o diff Git desta alteração. Não houve configuração Meta, deploy, migração, código de aplicação, teste de engenharia ou habilitação comercial.
 
@@ -12,7 +35,7 @@ Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confi
 
 - 03/12: D023 aprovado pelo fundador: solicitações Flow aguardam aceite profissional; recusa libera horário e oferece nova escolha. Visão integral consolidada em docs/VISAO-FLUY.md; especificação D023 em docs/mvp/aprovacao-profissional.md; requisitos, arquitetura, operação, estimativas, roadmap, AGENTS e governança atualizados. Somente documentação, sem implementação/testes. Prazo 30 min e canal alternativo são propostas.
 
-## O que ocorre (L00)
+### O que ocorre (L00)
 | ID | Tarefa | Estado | Evidência / dependência |
 |---|---|---|---|
 | L00.1 | Localizar repositório existente | Concluído | Marcel-Assis/fluy, main, público; metadados GitHub 02/12 |
@@ -24,16 +47,16 @@ Leia AGENTS.md, README.md, ROADMAP.md, docs/INDEX.md e docs/mvp/README.md; confi
 | L00.7 | Validar rota comercial e diagnóstico | Pendente externo | elegibilidade, documentação empresarial, parceiro e regras reais |
 | L00.8 | Provar aprovação profissional e alternativa | Pendente | número autorizado de teste, template/botões, callback correlacionado, recusa/expiração, Flow reaberto |
 
-## O que vai ocorrer
+### O que vai ocorrer
 Próxima ação: checar recursos existentes e caminhos de sandbox sem criar cobrança; orientar fundador nas etapas manuais da Meta, preparar prova de conceito mínima, registrar evidências e reestimar esforço. L01 fundação -> L02 agenda -> L03 WhatsApp -> L04 automações -> L05 qualidade -> L06 implantação. Frentes independentes podem avançar por contratos; produção depende dos gates em docs/mvp/execucao.md. Estimativa revisada D023: 88–135h engenharia, 7–14h manual, 3–6 semanas anteriores como referência favorável a reavaliar após spike, não compromisso.
 
-## Bloqueios / ações humanas
+### Bloqueios / ações humanas
 Meta: rota própria sem CNPJ não comprovada, Coexistence do número principal, versão Embedded Signup e tarifas a revalidar. Infra: quotas, credenciais e autorização de eventuais custos. Clínica: catálogo, equipe, expediente, recursos, política, compromissos futuros, consentimento e treinamento; política de prazo de aprovação, contatos individuais dos profissionais, fallback de recepção e testes de recusa. Não registrar dados reais/segredos no repositório público. Nenhuma autorização para conectar número principal, disparar mensagens reais ou contratar serviços.
 
-## Evidências de qualidade
+### Evidências de qualidade
 Somente leitura de metadados/arquivos e revisão documental nesta rodada. Nenhum teste funcional, de segurança, concorrência, integração, CI ou homologação executado. Próximos lotes devem registrar comando, ambiente, referência de commit/PR, resultado e limitações. Atualizar esta seção vigente e acrescentar log curto; não duplicar status em outros documentos.
 
-## Modelo obrigatório de atualização por lote
+### Modelo obrigatório de atualização por lote
 Data | lote | branch/PR/commit verificável | entregas | arquivos/decisões afetados | testes executados e não executados | falhas e riscos | ações humanas | próximo passo | estimativa revisada. Se estratégia mudou, registrar ID e impacto em docs/mvp/decisoes.md; atualizar requisitos/roadmap na mesma alteração. Não atribuir SHA inexistente ao próprio commit. Registrar evidências de aprovação externa apenas quando comprovadas.
  
 ---
