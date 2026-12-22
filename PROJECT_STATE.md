@@ -8,10 +8,11 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - D024: a central de exames passa a ser o primeiro produto; a agenda para estética fica para depois.
 - D025: o tutor entra por link enviado no WhatsApp; a equipe informa só o celular.
 - D026: a construção acontece neste repositório; o `central-exames` vira fonte do que aproveitar.
-- P025 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
+- P025: organização em núcleo e módulos aprovada pelo fundador.
+- P026 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
 
 ## Próximo passo
-Revisão do fundador. Depois, etapa 2 do plano de migração: banco `core` e `exams`, testado localmente, sem banco remoto.
+Etapa 2 do plano de migração: banco `core` e `exams`, testado localmente, sem banco remoto.
 
 ## Etapa 1 — base do repositório
 Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.

@@ -37,7 +37,7 @@ O fundador também pediu que a arquitetura do repositório considere vários mó
 ## P025 a P032 — propostas e pendências (22/12/2026)
 | ID | Estado | Proposta |
 |---|---|---|
-| P025 | Proposta técnica | Núcleo comum e módulos em um só produto. [Detalhes](../arquitetura-modulos.md). |
+| P025 | Aprovada pelo fundador em 22/12/2026 | Núcleo comum e módulos em um só produto. [Detalhes](../arquitetura-modulos.md). |
 | P026 | Proposta técnica | Celular como contato principal, CPF opcional e nunca usado como senha, conforme D020. Regras do link em [exames](../exames/README.md#acesso-do-tutor-por-link-d025). |
 | P027 | Proposta técnica | Trazer só o que serve e reescrever o banco em uma versão inicial limpa. [Plano](../exames/migracao.md). |
 | P028 | Proposta técnica | Imagens como anexos do exame, separadas do laudo, que continua com uma versão vigente. |

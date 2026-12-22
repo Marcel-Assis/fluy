@@ -1,5 +1,5 @@
 # Arquitetura do repositório e dos módulos
-22/12/2026. **Proposta P025, em revisão pelo fundador.** Nada aqui está implementado. A central de exames é o primeiro módulo (D024) e o código passa a ser construído neste repositório (D026).
+22/12/2026. **P025, aprovada pelo fundador em 22/12/2026.** O que já existe está em [PROJECT_STATE.md](../PROJECT_STATE.md). A central de exames é o primeiro módulo (D024) e o código passa a ser construído neste repositório (D026).
 
 ## Ideia central
 Um produto só, com um banco e uma publicação, dividido em um **núcleo comum** e **módulos**. O núcleo guarda o que todo módulo precisa: empresa, equipe, clientes, arquivos e avisos. Cada módulo cuida só da sua parte. Assim, quando a agenda chegar, ela usa os mesmos clientes e funcionários da central de exames, sem recadastrar nem migrar.
