@@ -2,6 +2,7 @@ import type { Session } from '@fluy/contracts/api';
 import { LogIn, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, messageOf } from '../api.ts';
+import { portalPath } from '../link.ts';
 
 export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
   const [error, setError] = useState('');
@@ -39,6 +40,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
         <button className="primary" disabled={busy}>{forgot ? <Mail /> : <LogIn />}{forgot ? (busy ? 'Enviando' : 'Enviar link') : busy ? 'Entrando' : 'Entrar'}</button>
       </form>}
       <button className="link" onClick={() => { setForgot(!forgot); setSent(false); setError(''); }}>{forgot ? 'Voltar para a entrada' : 'Esqueci a senha'}</button>
+      <a className="link" href={portalPath}>Sou tutor e quero ver os exames</a>
     </main>
   );
 }

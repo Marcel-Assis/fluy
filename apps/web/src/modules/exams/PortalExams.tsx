@@ -125,6 +125,15 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
     history.pushState({ exam: id }, '');
     setOpened(id);
   }
+  async function leave() {
+    try {
+      await api('DELETE', '/api/portal/session');
+      history.replaceState(null, '', location.pathname);
+      onSignedOut();
+    } catch (failure) {
+      setError(messageOf(failure));
+    }
+  }
   const main = home.exams.find((item) => item.id === opened) ?? firstExam(home.exams);
   const others = home.exams.filter((item) => item !== main);
   return (
@@ -149,7 +158,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
           </ul>
         </section>
       )}
-      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span>{home.privacy_notice && <Privacy organization={home.organization} text={home.privacy_notice} />}</footer>
+      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span>{home.privacy_notice && <Privacy organization={home.organization} text={home.privacy_notice} />}<button className="link" onClick={leave}>Sair</button></footer>
     </main>
   );
 }
