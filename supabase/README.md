@@ -1,5 +1,5 @@
 # Banco do Fluy
-`migrations/` é a sequência única do banco: `core` (núcleo) e `exams` (central de exames). As migrações até `20261222230000` já estão no projeto Supabase de teste: não editar as existentes, só criar novas.
+`migrations/` é a sequência única do banco: `core` (núcleo) e `exams` (central de exames). As migrações até `20261222233000` já estão no projeto Supabase de teste: não editar as existentes, só criar novas.
 
 ## Testar
 Precisa de um Postgres 16 ou mais novo, local e descartável. Os testes criam e apagam o próprio banco `fluy_test_*` e recusam servidor que não seja local.

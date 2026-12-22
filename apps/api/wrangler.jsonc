@@ -9,6 +9,8 @@
   // As variáveis ficam só no painel da Cloudflare; a publicação não pode apagá-las.
   "keep_vars": true,
   "assets": { "directory": "../web/dist", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
+  // Banco de teste, com o cache de consultas desligado (obrigatório: ele não distingue quem pede).
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "b43f77f14a6c4e27a1f5e37951317861" }],
   // Aviso diário às 7h de Brasília.
   "triggers": { "crons": ["0 10 * * *"] },
   // Dez tentativas de entrada por minuto em cada origem.
