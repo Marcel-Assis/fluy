@@ -172,4 +172,4 @@ Oito itens escolhidos pelo fundador em 22/12/2026 para entrar antes do piloto:
 - WhatsApp por unidade, no botão "Falar com a clínica" da página do tutor, inclusive em link vencido.
 - Feriados nacionais calculados no banco; a clínica inclui os locais e marca os nacionais em que trabalha. Carnaval e Corpus Christi não são feriados nacionais por lei e ficam por conta dela.
 - Aviso de privacidade no rodapé da página do tutor, com texto que a clínica aprova. Sem texto salvo, não aparece.
-- Aviso diário às 7h de Brasília: atrasados e vencimentos do dia para cada médico, atrasados da equipe para a administração. Nenhum e-mail sai sem `APP_URL`, `RESEND_API_KEY` e `MAIL_FROM`; o envio real nunca foi testado.
+- Aviso diário às 7h de Brasília: atrasados, vencimentos do dia, exames marcados sem confirmação e resultados sem aviso ao tutor, para cada médico; atrasados da equipe para a administração. Com laboratório responsável, vai para quem registrou. Nenhum e-mail sai sem `APP_URL`, `RESEND_API_KEY` e `MAIL_FROM`; o envio real nunca foi testado.

@@ -353,6 +353,14 @@ test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta d
   await call('POST', '/api/exams', input(clinic, { performed_on: past, customer_name: 'Maria Oliveira' }));
   await call('POST', '/api/exams', input(clinic, { performed_on: past, beneficiary_name: 'Luna', professional_id: colleague }));
   await call('POST', '/api/exams', input(clinic, { beneficiary_name: 'Fred' }));
+  // Laboratório é responsável: o aviso vai para quem registrou.
+  const lab = (await call('POST', '/api/exams/settings/laboratories', { name: 'Laboratório Exemplo' })).body.id;
+  await call('POST', '/api/exams', input(clinic, { performed_on: past, beneficiary_name: 'Mel', professional_id: undefined, laboratory_id: lab }));
+  const undone = (await call('POST', '/api/exams', input(clinic, { beneficiary_name: 'Nina', performed_on: null }))).body.exams[0].id;
+  await pool.query('update exams.exams set scheduled_on = $2 where id = $1', [undone, past]);
+  const ready = (await call('POST', '/api/exams', input(clinic, { beneficiary_name: 'Bento' }))).body.exams[0].id;
+  const report = (await call('POST', `/api/exams/reports?exam=${ready}`, '%PDF-1.4\n%%EOF')).body.id;
+  await call('POST', '/api/exams/publish', { id: ready, version: 1, report });
   const mails: { to: string; subject: string; text: string }[] = [];
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   expect(await sendDailyNotices(services, async () => { throw new Error('fora do ar'); }, 'https://fluy.test')).toBe(0);
@@ -360,8 +368,8 @@ test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta d
   expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(1);
   expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(0);
   expect(mails).toHaveLength(1);
-  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 1 resultado atrasado' });
-  expect(mails[0]!.text).toMatch(/Atrasados:\n- Thor.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
+  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 2 resultados atrasados, 1 exame para confirmar e 1 resultado para avisar' });
+  expect(mails[0]!.text).toMatch(/Atrasados:\n- Mel.*\n- Thor.*Já foi feito\?\n- Nina.*Falta avisar o tutor:\n- Bento.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
   expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred/);
   expect(idle.org).not.toBe(clinic.org);
 });

@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { api } from '../../api.ts';
 import { EditDialog } from '../../EditDialog.tsx';
 import { longDate } from './format.ts';
+import type { Contact } from './LinkDialog.tsx';
 
 export type Change = ExamCommand['kind'];
 interface Props {
   organization: Organization; panel: Panel; exam: PanelExam; start: Change;
-  onSignedOut: () => void; onClose: () => void; onDone: (message: string) => void;
+  onSignedOut: () => void; onClose: () => void; onDone: (message: string, contact?: Contact) => void;
 }
 
 const actions: Record<Change, [string, LucideIcon]> = {
@@ -29,7 +30,9 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
   function dateFor(change: Change): string {
     if (change === 'perform') return exam.scheduledOn && exam.scheduledOn < panel.today ? exam.scheduledOn : panel.today;
     if (change === 'schedule') return exam.scheduledOn && exam.scheduledOn >= panel.today ? exam.scheduledOn : panel.today;
-    return (change === 'correct' ? exam.performedOn : exam.dueOn) ?? '';
+    if (change === 'correct') return exam.performedOn ?? '';
+    // Previsão vencida não serve de ponto de partida.
+    return exam.dueOn && exam.dueOn >= panel.today ? exam.dueOn : '';
   }
   function choose(next: Change) {
     setKind(next);
@@ -54,7 +57,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
     correct: `Exame de ${pet.trim()} corrigido.`, cancel: `Exame de ${exam.pet} cancelado.`,
   };
   return (
-    <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} onSaved={() => onDone(messages[kind])}
+    <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} onSaved={() => onDone(messages[kind], kind === 'reschedule' || kind === 'schedule' ? { examId: exam.id, phone: exam.phone, ready: false } : undefined)}
       save={() => api('POST', '/api/exams/change', { id: exam.id, version: exam.version, command: command() }, organization.id)}>
       <div className="who"><strong>{exam.pet}</strong><span>{exam.type}, com {exam.responsible}</span></div>
       <div className="chips" role="group" aria-label="O que mudar">
@@ -66,7 +69,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
       {kind === 'perform' && <label>Quando foi feito<input type="date" required max={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
       {kind === 'schedule' && <label>Nova data marcada<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
       {kind === 'reschedule' && <>
-        <label>Nova previsão do resultado<input type="date" required min={exam.performedOn!} value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <label>Nova previsão do resultado<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>
         <p className="hint">O tutor vê a nova data na página dele.</p>
       </>}
       {kind === 'assign' && <label>Quem vai enviar o resultado

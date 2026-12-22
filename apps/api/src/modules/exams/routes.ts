@@ -20,11 +20,7 @@ const examsSql = `
       coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn", r.id as "reportId", r.published_at as "publishedAt",
       (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
         where a.organization_id = r.organization_id and a.report_version_id = r.id) as "imageIds", e.notified_at as "notifiedAt",
-      (select min(v.created_at) from core.access_links k join core.access_events v on v.organization_id = k.organization_id and v.link_id = k.id
-        where e.stage = 'published' and k.organization_id = e.organization_id and k.customer_id = e.customer_id and v.event = 'viewed' and v.created_at >= r.published_at
-          and (k.only_staff is null or k.only_staff = e.created_by
-            or e.professional_id in (select exams.professionals_of(e.organization_id, k.only_staff))
-            or e.performer_professional_id in (select exams.professionals_of(e.organization_id, k.only_staff)))) as "seenAt"
+      exams.seen_at(e, r.published_at) as "seenAt"
     from exams.exams e
     join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
     join core.beneficiaries b on b.organization_id = e.organization_id and b.id = e.beneficiary_id

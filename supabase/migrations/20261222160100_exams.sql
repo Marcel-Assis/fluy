@@ -391,8 +391,8 @@ begin
       end if;
       e.stage := 'processing';
     when 'reschedule' then
-      if e.performed_on is null or d is null or d < e.performed_on then
-        raise exception using errcode = '22023', message = 'Prazo inválido';
+      if e.performed_on is null or d is null or d < today then
+        raise exception using errcode = '22023', message = 'A nova previsão precisa ser de hoje em diante';
       end if;
       e.due_on := d;
     when 'schedule' then
@@ -504,6 +504,15 @@ begin
   perform core.audit('exam', e.id, 'report_withdrawn', trim(p_reason));
   return e.version + 1;
 end $$;
+
+-- Primeira vez que o tutor abriu, depois da publicação, uma página que mostra este exame.
+create function exams.seen_at(e exams.exams, p_published timestamptz) returns timestamptz language sql stable set search_path = '' as $$
+  select min(v.created_at) from core.access_links k join core.access_events v on v.organization_id = k.organization_id and v.link_id = k.id
+  where e.stage = 'published' and k.organization_id = e.organization_id and k.customer_id = e.customer_id and v.event = 'viewed' and v.created_at >= p_published
+    and (k.only_staff is null or k.only_staff = e.created_by
+      or e.professional_id in (select exams.professionals_of(e.organization_id, k.only_staff))
+      or e.performer_professional_id in (select exams.professionals_of(e.organization_id, k.only_staff)))
+$$;
 
 -- O link mostra tudo o que está pronto para o tutor, então um aviso vale para todos os resultados dele que a pessoa vê.
 create function exams.mark_notified(p_exam uuid) returns integer language plpgsql set search_path = '' as $$

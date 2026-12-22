@@ -284,6 +284,7 @@ test('etapas, remarcação, cancelamento com motivo e proteção contra edição
   await expect(change(clinic, id, 1, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })).rejects.toMatchObject({ code: '22023' });
   await change(clinic, id, 1, { kind: 'perform', date: today });
   await expect(change(clinic, id, 2, { kind: 'cancel' })).rejects.toMatchObject({ code: '22023' });
+  await expect(change(clinic, id, 2, { kind: 'reschedule', date: '2026-12-01' })).rejects.toMatchObject({ code: '22023' });
   const race = await Promise.allSettled([1, 2].map(() => change(clinic, id, 2, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })));
   expect(race.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
   expect(race.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'FL003' } });
