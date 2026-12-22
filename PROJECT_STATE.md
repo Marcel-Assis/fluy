@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 a 7 na main, preparação do ambiente de teste em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 a 7 na main, ambiente de teste publicado**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -13,7 +13,7 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - Nenhum plano pago por enquanto, por decisão do fundador.
 
 ## Próximo passo
-[Publicar o ambiente de teste](docs/publicacao-teste.md), só com dados fictícios. O banco de teste já existe no Supabase, com as migrações até `20261222230000`; a partir daí, só migração nova.
+Conferir o percurso completo no [ambiente de teste](docs/publicacao-teste.md), só com dados fictícios. O banco de teste tem as migrações até `20261222233000`; a partir daí, só migração nova.
 
 ## Etapa 1 — base do repositório
 Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.
