@@ -1,11 +1,13 @@
 {
-  // Sem rota, domínio ou workers.dev: a publicação depende de autorização do fundador.
-  "name": "fluy-api",
+  // Ambiente de teste, só com dados fictícios, autorizado pelo fundador em 22/12/2026. Ver docs/publicacao-teste.md.
+  "name": "fluy-teste",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
+  // As variáveis ficam só no painel da Cloudflare; a publicação não pode apagá-las.
+  "keep_vars": true,
   "assets": { "directory": "../web/dist", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
   // Aviso diário às 7h de Brasília.
   "triggers": { "crons": ["0 10 * * *"] },
