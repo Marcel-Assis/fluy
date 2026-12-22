@@ -1,0 +1,11 @@
+:root {
+  font: 16px/1.5 system-ui, -apple-system, sans-serif;
+  color: #1d3436;
+  background: #f4f7f7;
+  --accent: #12675d;
+  --line: #d9e4e3;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.top { padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--line); color: var(--accent); font-size: 20px; }
+main { max-width: 1160px; margin: auto; padding: 24px 20px; }
