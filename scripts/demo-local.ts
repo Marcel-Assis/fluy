@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { handle } from '../apps/api/src/app.ts';
 import type { Services } from '../apps/api/src/core/services.ts';
-import { createClinic, createDatabase, fakeAuth, register } from '../supabase/tests/database.ts';
+import { createClinic, createDatabase, fakeAuth, fakeFiles, register } from '../supabase/tests/database.ts';
 
 const port = Number(process.env.PORT ?? 8788);
 const brand = process.env.BRAND?.toLowerCase() ?? null;
@@ -33,6 +33,9 @@ await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', p
 
 const services: Services = {
   auth: fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }),
+  files: fakeFiles(),
+  // Só o formato é conferido aqui; antivírus não roda na demonstração.
+  scan: async () => true,
   allowLogin: async () => true,
   async connect() {
     const client = await pool.connect();

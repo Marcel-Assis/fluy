@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
 import type { Panel, Session } from '../../packages/contracts/src/api.ts';
-import { createClinic, createDatabase, fakeAuth, type Clinic } from './database.ts';
+import { createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let pool: pg.Pool;
@@ -12,19 +12,19 @@ beforeAll(async () => { database = await createDatabase(); pool = database.pool;
 afterAll(() => database?.drop());
 
 /** Navegador mínimo: guarda cookies e manda a origem. */
-function browser(clinic: Clinic, organization = clinic.org) {
+function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles()) {
   const auth = fakeAuth({ 'equipe@exemplo.test': { user: clinic.user, password: 'senha-ficticia' } });
   const services: Services = {
-    auth, allowLogin: async () => true,
+    auth, files, scan: async (bytes) => !new TextDecoder().decode(bytes).includes('VIRUS'), allowLogin: async () => true,
     async connect() {
       const client = await pool.connect();
       return { query: (sql, values) => client.query(sql, values), end: async () => client.release() };
     },
   };
   const cookies = new Map<string, string>();
-  const call = async (method: string, path: string, body?: object) => {
+  const call = async (method: string, path: string, body?: object | string) => {
     const response = await handle(new Request(`https://fluy.test${path}`, {
-      method, body: body && JSON.stringify(body),
+      method, body: typeof body === 'string' ? Uint8Array.from(body, (c) => c.charCodeAt(0)) : body && JSON.stringify(body),
       headers: {
         origin: 'https://fluy.test', 'content-type': 'application/json', 'x-fluy-organization': organization,
         cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
@@ -35,10 +35,10 @@ function browser(clinic: Clinic, organization = clinic.org) {
       const [name, value] = line.split(';')[0]!.split('=') as [string, string];
       if (value) cookies.set(name, value); else cookies.delete(name);
     }
-    return { status: response.status, body: await response.json() as any };
+    return { status: response.status, body: response.headers.get('content-type')?.startsWith('application/json') ? await response.json() as any : await response.text() };
   };
   const signIn = (password = 'senha-ficticia') => call('POST', '/api/session', { email: 'equipe@exemplo.test', password });
-  return { auth, call, signIn, cookies };
+  return { auth, call, signIn, cookies, files };
 }
 const input = (clinic: Clinic, extra: object = {}) => ({
   key: randomUUID(), unit_id: clinic.unit, phone: '(11) 95555-0101', beneficiary_name: 'Thor', type_ids: [clinic.radiography], professional_id: clinic.professional, ...extra,
@@ -98,4 +98,54 @@ test('empresa de outro cliente, permissão ausente e entrada inválida são recu
   expect((await mine.call('POST', '/api/exams/change', { id: randomUUID(), version: 1, command: { kind: 'cancel', reason: 'x' } })).status).toBe(400);
   await pool.query('update core.memberships set active = false where user_id = $1', [clinic.user]);
   expect((await mine.call('GET', '/api/exams')).status).toBe(403);
+});
+
+test('envia laudo e imagem, publica, substitui e retira', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool), desk = await createClinic(pool, ['exams.view', 'exams.register']);
+  const { call, signIn, files } = browser(clinic);
+  await signIn();
+  const pdf = (text: string) => `%PDF-1.7 ${text} %%EOF`;
+  const image = '\x89PNG\r\n\x1a\nimagem';
+  const id = (await call('POST', '/api/exams', input(clinic))).body.exams[0].id as string;
+  for (const body of ['texto', pdf('VIRUS')]) expect((await call('POST', `/api/exams/reports?exam=${id}`, body)).status).toBe(400);
+  expect(files.stored.size).toBe(0);
+  const first = (await call('POST', `/api/exams/reports?exam=${id}`, pdf('um'))).body.id;
+  const picture = (await call('POST', `/api/exams/images?report=${first}`, image)).body.id;
+  expect((await call('GET', '/api/exams/published')).body).toEqual([]);
+  expect((await call('POST', '/api/exams/publish', { id, version: 1, report: first })).body).toEqual({ version: 2 });
+  expect((await call('GET', '/api/exams')).body.exams).toEqual([]);
+  expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ id, reportId: first, imageIds: [picture], version: 2 }]);
+  expect((await call('GET', `/api/exams/files?id=${first}`)).body).toBe(pdf('um'));
+  expect((await call('GET', `/api/exams/files?id=${picture}`)).status).toBe(200);
+  // Imagem não entra em laudo já publicado.
+  expect((await call('POST', `/api/exams/images?report=${first}`, image)).status).toBe(403);
+
+  const second = (await call('POST', `/api/exams/reports?exam=${id}`, pdf('dois'))).body.id;
+  expect((await call('POST', '/api/exams/publish', { id, version: 2, report: second })).status).toBe(400);
+  expect((await call('POST', '/api/exams/publish', { id, version: 2, report: second, reason: 'Laudo corrigido' })).status).toBe(200);
+  expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ reportId: second, imageIds: [] }]);
+  expect((await call('POST', '/api/exams/withdraw', { id, version: 3, reason: 'Pet errado' })).status).toBe(200);
+  expect((await call('GET', '/api/exams')).body.exams).toMatchObject([{ id, stage: 'review' }]);
+
+  const outsider = browser(other, other.org, files);
+  await outsider.signIn();
+  expect((await outsider.call('GET', `/api/exams/files?id=${first}`)).status).toBe(404);
+  expect((await outsider.call('POST', `/api/exams/reports?exam=${id}`, pdf('x'))).status).toBe(403);
+  const reception = browser(desk);
+  await reception.signIn();
+  const theirs = (await reception.call('POST', '/api/exams', input(desk))).body.exams[0].id;
+  expect((await reception.call('POST', `/api/exams/reports?exam=${theirs}`, pdf('x'))).status).toBe(403);
+});
+
+test('falha ao guardar o arquivo não deixa laudo registrado', async () => {
+  const clinic = await createClinic(pool);
+  const files = fakeFiles();
+  files.put = async () => { throw new Error('fora do ar'); };
+  const { call, signIn } = browser(clinic, clinic.org, files);
+  await signIn();
+  const id = (await call('POST', '/api/exams', input(clinic))).body.exams[0].id;
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect((await call('POST', `/api/exams/reports?exam=${id}`, '%PDF-1.7 %%EOF')).status).toBe(500);
+  log.mockRestore();
+  expect((await pool.query('select 1 from exams.report_versions where exam_id = $1', [id])).rowCount).toBe(0);
 });
