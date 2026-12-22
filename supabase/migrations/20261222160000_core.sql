@@ -109,12 +109,15 @@ create table core.access_links (
   customer_id uuid not null,
   token_hash bytea not null unique check (octet_length(token_hash) = 32),
   created_by uuid not null,
+  -- Preenchido quando quem enviou não vê tudo: o link mostra só o que é dessa pessoa, para não virar um atalho.
+  only_staff uuid,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   revoked_at timestamptz,
   primary key (organization_id, id),
   foreign key (organization_id, customer_id) references core.customers (organization_id, id),
   foreign key (organization_id, created_by) references core.memberships (organization_id, user_id),
+  check (only_staff = created_by),
   check (expires_at > created_at)
 );
 create index access_links_customer_idx on core.access_links (organization_id, customer_id);
@@ -309,7 +312,7 @@ end $$;
 create trigger customers_phone_changed after update of phone on core.customers
 for each row when (old.phone is distinct from new.phone) execute function core.revoke_links_on_phone_change();
 
-create function core.issue_access_link(p_customer uuid, p_token_hash bytea, p_days integer) returns uuid
+create function core.issue_access_link(p_customer uuid, p_token_hash bytea, p_days integer, p_only_staff uuid) returns uuid
 language plpgsql set search_path = '' as $$
 declare
   org uuid := core.current_organization();
@@ -322,8 +325,8 @@ begin
   -- Trava o cliente para não emitir um link durante a troca do celular.
   perform 1 from core.customers where organization_id = org and id = p_customer for update;
   if not found then raise exception using errcode = '42501', message = 'Cliente indisponível'; end if;
-  insert into core.access_links (organization_id, customer_id, token_hash, created_by, expires_at)
-  values (org, p_customer, p_token_hash, staff, now() + make_interval(days => p_days)) returning id into result;
+  insert into core.access_links (organization_id, customer_id, token_hash, created_by, only_staff, expires_at)
+  values (org, p_customer, p_token_hash, staff, p_only_staff, now() + make_interval(days => p_days)) returning id into result;
   perform core.audit('customer', p_customer, 'link_issued', null, jsonb_build_object('link_id', result));
   return result;
 end $$;
@@ -347,9 +350,9 @@ end $$;
 -- Lado do cliente. Não há contexto de equipe: estas funções são a única porta e nunca recebem a empresa de fora.
 -- Uso interno dos módulos. A API não pode chamar direto.
 create function core.session_customer(p_session_hash bytea)
-returns table (organization_id uuid, customer_id uuid, link_id uuid)
+returns table (organization_id uuid, customer_id uuid, link_id uuid, only_staff uuid)
 language sql stable security definer set search_path = '' as $$
-  select l.organization_id, l.customer_id, l.id
+  select l.organization_id, l.customer_id, l.id, l.only_staff
   from core.access_sessions s
   join core.access_links l on l.organization_id = s.organization_id and l.id = s.link_id
   join core.organizations o on o.id = l.organization_id
@@ -357,7 +360,8 @@ language sql stable security definer set search_path = '' as $$
     and l.revoked_at is null and l.expires_at > now() and o.active
 $$;
 
--- O link basta para entrar, por decisão do fundador. Abrir de novo no mesmo aparelho aproveita a sessão que ainda vale.
+-- O link basta para entrar, por decisão do fundador. Abrir de novo no mesmo aparelho aproveita a sessão que ainda vale,
+-- a menos que o link novo mostre mais do que ela.
 -- Nulo se o link não existe, venceu ou foi cancelado.
 create function core.open_access_link(p_token_hash bytea, p_current_session bytea, p_new_session bytea) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -365,12 +369,13 @@ declare
   link record;
   reused boolean;
 begin
-  select l.organization_id, l.id, l.customer_id, l.expires_at, o.name, o.brand_color into link
+  select l.organization_id, l.id, l.customer_id, l.only_staff, l.expires_at, o.name, o.brand_color into link
   from core.access_links l join core.organizations o on o.id = l.organization_id
   where l.token_hash = p_token_hash and l.revoked_at is null and l.expires_at > now() and o.active;
   if not found then return null; end if;
   reused := exists (select 1 from core.session_customer(p_current_session) s
-    where s.organization_id = link.organization_id and s.customer_id = link.customer_id);
+    where s.organization_id = link.organization_id and s.customer_id = link.customer_id
+      and (s.only_staff is null or s.only_staff = link.only_staff));
   if not reused then
     insert into core.access_sessions (organization_id, link_id, token_hash, expires_at)
     values (link.organization_id, link.id, p_new_session, least(link.expires_at, now() + interval '30 days'));
@@ -404,7 +409,7 @@ revoke all on all functions in schema core from public;
 grant usage on schema core to fluy_api;
 grant select on core.organizations, core.organization_modules, core.units, core.memberships, core.membership_units, core.membership_permissions,
   core.customers, core.customer_units, core.beneficiaries, core.access_events, core.audit_events, core.idempotency_keys to fluy_api;
-grant select (organization_id, id, customer_id, created_by, created_at, expires_at, revoked_at)
+grant select (organization_id, id, customer_id, created_by, only_staff, created_at, expires_at, revoked_at)
   on core.access_links to fluy_api;
 grant insert on core.customers, core.customer_units, core.beneficiaries, core.access_links, core.audit_events, core.idempotency_keys to fluy_api;
 grant update (phone, name, version, updated_at) on core.customers to fluy_api;
@@ -413,5 +418,5 @@ grant update (response) on core.idempotency_keys to fluy_api;
 grant execute on function core.current_organization(), core.current_staff(), core.set_staff_context(uuid, uuid),
   core.require_permission(text), core.staff_units(), core.shares_customers(), core.customers_in_unit(uuid), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
   core.resolve_customer(uuid, text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
-  core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer), core.revoke_access_links(uuid),
+  core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer, uuid), core.revoke_access_links(uuid),
   core.open_access_link(bytea, bytea, bytea) to fluy_api;

@@ -58,6 +58,10 @@ Falta: saber se o tutor já viu o resultado.
 - Convite e "Esqueci a senha" por e-mail, com a página `/senha`. Falta configurar os modelos de e-mail no Supabase.
 - Ninguém tira o próprio acesso de administração, e a clínica sempre tem uma unidade ativa.
 
+## Quem vê cada exame
+- Regra do fundador em 22/12/2026: o médico vê só os próprios exames; recepção e administração veem todos. Vale no banco, para painel, laudos, imagens e links.
+- O aviso de exame repetido no mesmo dia continua aparecendo quando o outro registro é de um colega, sem mostrar de quem é.
+
 ## Aguardam o fundador
 Validade do link do tutor, visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
 

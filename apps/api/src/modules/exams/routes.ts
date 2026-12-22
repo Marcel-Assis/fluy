@@ -112,7 +112,7 @@ export const examRoutes: readonly Route[] = [
     const { rows } = await db.query('select customer_id from exams.exams where id = $1', [id]);
     if (!rows[0]) throw new Refusal(404, 'Exame não encontrado.');
     const code = createCode();
-    await db.query('select core.issue_access_link($1, $2, $3)', [rows[0].customer_id, await hashCode(code), linkDays]);
+    await db.query('select core.issue_access_link($1, $2, $3, exams.limited_staff())', [rows[0].customer_id, await hashCode(code), linkDays]);
     return { code };
   }),
   // Trocar o celular cancela os links já enviados, inclusive para quem já abriu.

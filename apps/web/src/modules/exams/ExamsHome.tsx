@@ -85,8 +85,9 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   if (!organization.units.length) return <p>Sua conta ainda não foi ligada a uma unidade. Fale com a administração da clínica.</p>;
   if (!panel) return error ? <><p className="error" role="alert">{error}</p><button className="primary" onClick={load}>Tentar de novo</button></> : <p>Carregando</p>;
 
-  const isDoctor = panel.professionals.some((item) => item.mine);
-  const inScope = (exam: PanelExam) => (!isDoctor || !onlyMine || exam.mine) && (!unitId || exam.unitId === unitId);
+  // Quem não vê os exames dos colegas não precisa do filtro.
+  const canFilterMine = can('exams.view_all') && panel.professionals.some((item) => item.mine);
+  const inScope = (exam: PanelExam) => (!canFilterMine || !onlyMine || exam.mine) && (!unitId || exam.unitId === unitId);
   const scoped = panel.exams.filter(inScope);
   const visible = (showPublished ? published ?? [] : scoped).filter((exam) => inScope(exam) && matches(exam, search));
   const row = (exam: PanelExam) => {
@@ -127,7 +128,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
             </select>
           </label>
         )}
-        {isDoctor && (
+        {canFilterMine && (
           <div className="chips" role="group" aria-label="Quais exames mostrar">
             <button aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>Meus exames</button>
             <button aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>Todos</button>
