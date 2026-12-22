@@ -41,4 +41,12 @@ export interface RegisterInput {
 export type ExamCommand = { kind: 'stage'; stage: ExamStage } | { kind: 'perform'; date: string };
 
 /** Erros que a tela trata de forma própria. */
+export interface PortalExam {
+  id: string; pet: string; unit: string; type: string; stage: Exclude<ExamStage, 'cancelled'>; requested_on: string; performed_on: string | null;
+  due_on: string | null; published_at: string | null; report_id: string | null; image_ids: string[];
+}
+/** O que o tutor vê pelo link. */
+export interface PortalHome { organization: string; brand_color: string | null; today: string; exams: PortalExam[] }
+export interface PortalEntry { organization: string; brand_color: string | null }
+
 export type ErrorCode = 'choose_customer' | 'repeated_exam' | 'stale' | 'key_reused' | 'denied' | 'invalid' | 'signed_out';

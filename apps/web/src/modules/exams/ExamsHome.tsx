@@ -4,6 +4,7 @@ import { formatPhone } from '@fluy/contracts/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { dueText, greeting, matches, shortDate } from './format.ts';
+import { LinkDialog, type Contact } from './LinkDialog.tsx';
 import { RegisterExam } from './RegisterExam.tsx';
 import { PublishedResult, SendResult } from './ResultDialog.tsx';
 
@@ -22,7 +23,9 @@ type View = 'board' | 'list' | 'published';
 export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNoticeText] = useState('');
+  const [suggested, setSuggested] = useState<Contact>();
+  const [contact, setContact] = useState<Contact>();
   const [search, setSearch] = useState('');
   const [unitId, setUnitId] = useState('');
   const [onlyMine, setOnlyMine] = useState(true);
@@ -64,10 +67,15 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     // Ao voltar outro dia, a tela abre nos exames em andamento.
     if (next !== 'published') localStorage.setItem(viewKey, next);
   }
-  function finished(message: string) {
+  /** Aviso no topo, com a opção de avisar o tutor quando fizer sentido. */
+  function setNotice(message: string, next?: Contact) {
+    setNoticeText(message);
+    setSuggested(next);
+  }
+  function finished(message: string, next?: Contact) {
     setSending(undefined);
     setOpened(undefined);
-    setNotice(message);
+    setNotice(message, next);
     void load();
   }
 
@@ -111,6 +119,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           {ready && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}>Enviar resultado</button>}
           {exam.reportId && <button className="secondary" onClick={() => { setNotice(''); setOpened(exam); }} aria-label={`Ver resultado: ${exam.type} de ${exam.pet}`}>Ver resultado</button>}
           {next && <button className="secondary" disabled={busy === exam.id} onClick={() => advance(exam, next.command)} aria-label={`${next.label}: ${exam.type} de ${exam.pet}`}>{next.label}</button>}
+          {!exam.reportId && can('core.links') && <button className="link" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: false })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}>Avisar tutor</button>}
         </div>
       </li>
     );
@@ -148,7 +157,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           <button aria-pressed={view === 'published'} onClick={() => show('published')}>Publicados</button>
         </div>
       </div>
-      <div role="status">{notice && <p className="notice">{notice}</p>}</div>
+      <div role="status">{notice && <div className="notice"><p>{notice}</p>{suggested && can('core.links') && <button className="primary" onClick={() => setContact(suggested)}>Avisar tutor</button>}</div>}</div>
       {error && <p className="error" role="alert">{error}</p>}
       {!visible.length && <p className="empty">{search ? 'Nenhum exame encontrado.' : view === 'published' ? (published ? 'Nenhum resultado publicado.' : 'Carregando') : 'Nenhum exame em andamento.'}</p>}
       <div className={board ? 'board' : 'list'}>
@@ -166,12 +175,16 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
       </div>
       {opened && (
         <PublishedResult organization={organization} exam={opened} onSignedOut={onSignedOut} onClose={() => setOpened(undefined)} onDone={finished}
-          onReplace={() => { setSending(opened); setOpened(undefined); }} />
+          onReplace={() => { setSending(opened); setOpened(undefined); }}
+          onLink={() => { setContact({ examId: opened.id, phone: opened.phone, ready: true }); setOpened(undefined); }} />
       )}
-      {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut} onClose={() => setSending(undefined)} onDone={finished} />}
+      {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut} onClose={() => setSending(undefined)}
+        onDone={(message) => finished(message, { examId: sending.id, phone: sending.phone, ready: true })} />}
+      {contact && <LinkDialog organization={organization} contact={contact} onSignedOut={onSignedOut} onClose={() => setContact(undefined)}
+        onPhoneChanged={(changed) => { setContact(changed); setSuggested(undefined); void load(); }} />}
       {registering && (
         <RegisterExam organization={organization} panel={panel} unitId={unitId} onSignedOut={onSignedOut} onClose={() => setRegistering(false)}
-          onRegistered={(message) => { setRegistering(false); setNotice(message); void load(); }} />
+          onRegistered={(message, next) => { setRegistering(false); finished(message, next); }} />
       )}
     </>
   );

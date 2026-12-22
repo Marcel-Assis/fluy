@@ -1,8 +1,9 @@
 import type { ExamCommand, KnownCustomer, Panel } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
-import { receiveFile, type Upload } from '../../core/files.ts';
+import { receiveFile, type FileStore, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
 import type { Route } from '../../core/router.ts';
+import { createCode, hashCode, portalRoute } from '../../core/portal.ts';
 import { staffRoute } from '../../core/session.ts';
 
 function phoneOf(value: unknown): string {
@@ -37,6 +38,15 @@ select (select day::text from today) as today,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
     from exams.professionals where active) as professionals,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.laboratories where active) as laboratories`;
+
+/** Validade do link do tutor, em dias. Proposta a confirmar com o fundador e a clínica. */
+const linkDays = 90;
+
+async function fileResponse(files: FileStore, file?: Record<string, unknown>): Promise<Response> {
+  const body = file ? await files.get(file.object_key as string) : null;
+  if (!body) throw new Refusal(404, 'Arquivo não encontrado.');
+  return new Response(body, { headers: { 'content-type': file!.media_type as string, 'content-disposition': 'attachment', 'cache-control': 'no-store' } });
+}
 
 const query = (request: Request, name: string) => new URL(request.url).searchParams.get(name);
 
@@ -84,9 +94,7 @@ export const examRoutes: readonly Route[] = [
   staffRoute('GET', '/api/exams/files', 'exams.view', async (db, request, _staff, { files }) => {
     const { rows } = await db.query(`select object_key, 'application/pdf' as media_type from exams.report_versions where id = $1
       union all select object_key, media_type from exams.attachments where id = $1`, [query(request, 'id')]);
-    const body = rows[0] ? await files.get(rows[0].object_key as string) : null;
-    if (!body) throw new Refusal(404, 'Arquivo não encontrado.');
-    return new Response(body, { headers: { 'content-type': rows[0]!.media_type as string, 'content-disposition': 'attachment', 'cache-control': 'no-store' } });
+    return fileResponse(files, rows[0]);
   }),
   staffRoute('POST', '/api/exams/publish', 'exams.publish', async (db, request) => {
     const { id, version, report, reason } = await readJson(request);
@@ -97,5 +105,27 @@ export const examRoutes: readonly Route[] = [
     const { id, version, reason } = await readJson(request);
     const { rows } = await db.query('select exams.withdraw_report($1, $2, $3) as version', [id, version, reason]);
     return { version: Number(rows[0]!.version) };
+  }),
+  // Cada envio gera um link novo, porque o banco não guarda o código dos anteriores. Os antigos continuam valendo.
+  staffRoute('POST', '/api/exams/link', 'core.links', async (db, request) => {
+    const { id } = await readJson(request);
+    const { rows } = await db.query('select customer_id from exams.exams where id = $1', [id]);
+    if (!rows[0]) throw new Refusal(404, 'Exame não encontrado.');
+    const code = createCode();
+    await db.query('select core.issue_access_link($1, $2, $3)', [rows[0].customer_id, await hashCode(code), linkDays]);
+    return { code };
+  }),
+  // Trocar o celular cancela os links já enviados, inclusive para quem já abriu.
+  staffRoute('POST', '/api/exams/phone', 'core.customers', async (db, request) => {
+    const { id, phone } = await readJson(request);
+    const { rows } = await db.query('select c.id, c.version from exams.exams e join core.customers c on c.organization_id = e.organization_id and c.id = e.customer_id where e.id = $1', [id]);
+    if (!rows[0]) throw new Refusal(404, 'Exame não encontrado.');
+    await db.query('select core.change_customer_phone($1, $2, $3)', [rows[0].id, rows[0].version, normalizePhone(String(phone))]);
+    return { ok: true };
+  }),
+  portalRoute('/api/portal/exams', async (db, session) => (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home),
+  portalRoute('/api/portal/files', async (db, session, request, { files }) => {
+    const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, query(request, 'id')]);
+    return fileResponse(files, rows[0]);
   }),
 ];

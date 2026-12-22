@@ -19,7 +19,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 ## Como o acesso funciona
 - O navegador não acessa o banco. A API entra com o papel `fluy_api`, que respeita RLS e não apaga nada.
 - Equipe: a API valida o login e chama `core.set_staff_context(empresa, usuário)` no início de cada transação. Sem isso, nenhuma linha aparece.
-- Tutor: a API usa só `core.open_access_link`, `core.confirm_access_link` e `exams.portal_exams`. A empresa vem do link, nunca do pedido.
+- Tutor: a API usa só `core.open_access_link`, `exams.portal_exams` e `exams.portal_file`. A empresa vem do link, nunca do pedido.
 - Do link e da sessão, o banco guarda apenas o hash.
 - Arquivos: `exams.add_report` e `exams.add_image` definem o caminho no armazenamento. A API só as chama depois de verificar o arquivo e desfaz o registro se ele não for guardado.
 

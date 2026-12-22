@@ -14,6 +14,8 @@ create table core.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 120),
   timezone text not null default 'America/Sao_Paulo',
+  -- Cor da empresa nas telas dela; nula usa a do Fluy.
+  brand_color text check (brand_color ~ '^#[0-9a-f]{6}$'),
   -- Falso: cada unidade só encontra os clientes que ela mesma atendeu. Pode mudar a qualquer momento, sem perda.
   share_customers boolean not null default true,
   active boolean not null default true,
@@ -110,7 +112,6 @@ create table core.access_links (
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   revoked_at timestamptz,
-  failed_attempts integer not null default 0 check (failed_attempts between 0 and 5),
   primary key (organization_id, id),
   foreign key (organization_id, customer_id) references core.customers (organization_id, id),
   foreign key (organization_id, created_by) references core.memberships (organization_id, user_id),
@@ -130,7 +131,7 @@ create table core.access_events (
   organization_id uuid not null,
   id uuid not null default gen_random_uuid(),
   link_id uuid not null,
-  event text not null check (event in ('confirmed', 'rejected', 'blocked', 'viewed')),
+  event text not null check (event in ('opened', 'viewed')),
   created_at timestamptz not null default now(),
   primary key (organization_id, id),
   foreign key (organization_id, link_id) references core.access_links (organization_id, id)
@@ -344,40 +345,6 @@ begin
 end $$;
 
 -- Lado do cliente. Não há contexto de equipe: estas funções são a única porta e nunca recebem a empresa de fora.
-create function core.open_access_link(p_token_hash bytea) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('organization', o.name)
-  from core.access_links l join core.organizations o on o.id = l.organization_id
-  where l.token_hash = p_token_hash and l.revoked_at is null and l.expires_at > now() and l.failed_attempts < 5 and o.active
-$$;
-
--- Devolve falso em vez de erro, porque um erro desfaria a contagem de tentativas.
-create function core.confirm_access_link(p_token_hash bytea, p_name text, p_session_hash bytea) returns boolean
-language plpgsql security definer set search_path = '' as $$
-declare
-  link core.access_links%rowtype;
-begin
-  select l.* into link from core.access_links l join core.organizations o on o.id = l.organization_id
-  where l.token_hash = p_token_hash and l.revoked_at is null and l.expires_at > now() and l.failed_attempts < 5 and o.active
-  for update of l;
-  if not found then return false; end if;
-  if not exists (
-    select 1 from core.beneficiaries b where b.organization_id = link.organization_id
-      and b.customer_id = link.customer_id and core.name_key(b.name) = core.name_key(p_name)
-  ) then
-    update core.access_links set failed_attempts = failed_attempts + 1
-    where organization_id = link.organization_id and id = link.id;
-    insert into core.access_events (organization_id, link_id, event)
-    values (link.organization_id, link.id, case when link.failed_attempts = 4 then 'blocked' else 'rejected' end);
-    return false;
-  end if;
-  update core.access_links set failed_attempts = 0 where organization_id = link.organization_id and id = link.id;
-  insert into core.access_sessions (organization_id, link_id, token_hash, expires_at)
-  values (link.organization_id, link.id, p_session_hash, least(link.expires_at, now() + interval '30 days'));
-  insert into core.access_events (organization_id, link_id, event) values (link.organization_id, link.id, 'confirmed');
-  return true;
-end $$;
-
 -- Uso interno dos módulos. A API não pode chamar direto.
 create function core.session_customer(p_session_hash bytea)
 returns table (organization_id uuid, customer_id uuid, link_id uuid)
@@ -389,6 +356,28 @@ language sql stable security definer set search_path = '' as $$
   where s.token_hash = p_session_hash and s.expires_at > now()
     and l.revoked_at is null and l.expires_at > now() and o.active
 $$;
+
+-- O link basta para entrar, por decisão do fundador. Abrir de novo no mesmo aparelho aproveita a sessão que ainda vale.
+-- Nulo se o link não existe, venceu ou foi cancelado.
+create function core.open_access_link(p_token_hash bytea, p_current_session bytea, p_new_session bytea) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  link record;
+  reused boolean;
+begin
+  select l.organization_id, l.id, l.customer_id, l.expires_at, o.name, o.brand_color into link
+  from core.access_links l join core.organizations o on o.id = l.organization_id
+  where l.token_hash = p_token_hash and l.revoked_at is null and l.expires_at > now() and o.active;
+  if not found then return null; end if;
+  reused := exists (select 1 from core.session_customer(p_current_session) s
+    where s.organization_id = link.organization_id and s.customer_id = link.customer_id);
+  if not reused then
+    insert into core.access_sessions (organization_id, link_id, token_hash, expires_at)
+    values (link.organization_id, link.id, p_new_session, least(link.expires_at, now() + interval '30 days'));
+    insert into core.access_events (organization_id, link_id, event) values (link.organization_id, link.id, 'opened');
+  end if;
+  return jsonb_build_object('organization', link.name, 'brand_color', link.brand_color, 'reused', reused);
+end $$;
 
 do $$
 declare t record;
@@ -415,7 +404,7 @@ revoke all on all functions in schema core from public;
 grant usage on schema core to fluy_api;
 grant select on core.organizations, core.organization_modules, core.units, core.memberships, core.membership_units, core.membership_permissions,
   core.customers, core.customer_units, core.beneficiaries, core.access_events, core.audit_events, core.idempotency_keys to fluy_api;
-grant select (organization_id, id, customer_id, created_by, created_at, expires_at, revoked_at, failed_attempts)
+grant select (organization_id, id, customer_id, created_by, created_at, expires_at, revoked_at)
   on core.access_links to fluy_api;
 grant insert on core.customers, core.customer_units, core.beneficiaries, core.access_links, core.audit_events, core.idempotency_keys to fluy_api;
 grant update (phone, name, version, updated_at) on core.customers to fluy_api;
@@ -425,4 +414,4 @@ grant execute on function core.current_organization(), core.current_staff(), cor
   core.require_permission(text), core.staff_units(), core.shares_customers(), core.customers_in_unit(uuid), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
   core.resolve_customer(uuid, text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
   core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer), core.revoke_access_links(uuid),
-  core.open_access_link(bytea), core.confirm_access_link(bytea, text, bytea) to fluy_api;
+  core.open_access_link(bytea, bytea, bytea) to fluy_api;

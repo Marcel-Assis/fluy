@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapa 4 (laudo e imagens) em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapas 4 (laudo e imagens) e 5 (página do tutor) em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -12,7 +12,7 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - P026 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
 
 ## Próximo passo
-Etapa 5 do plano de migração: página do tutor e mensagem pronta.
+Tela de administração da clínica (equipe, unidades, tipos de exame, feriados e cor). Depois, criar o projeto Supabase com autorização do fundador e testar tudo nele.
 
 ## Etapa 1 — base do repositório
 Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.
@@ -21,7 +21,7 @@ Pastas da arquitetura proposta, interface e API mínimas (só página inicial e 
 Esquemas `core` e `exams` em `supabase/migrations`, reescritos a partir do `central-exames` (`e8b03c9`). [Como funciona](supabase/README.md). Diferenças em relação ao plano e à origem:
 - `core.notifications` ficou para a etapa 6, porque o aviso diário (P031) não foi decidido.
 - Solicitante e executor do exame saíram, para o registro pedir só celular, pet, tipo e responsável.
-- O tutor confirma o nome de um pet ao abrir o link; cinco erros bloqueiam o link.
+- O link abre direto, sem confirmação, por decisão do fundador em 22/12/2026.
 - Imagens pertencem a uma versão do laudo e entram e saem do ar junto com ela.
 Validade do link é informada pela API a cada emissão; o valor padrão ainda é decisão do fundador e da clínica.
 
@@ -41,8 +41,16 @@ Ainda faltam: tela para administrar equipe, unidades, compartilhamento de cadast
 - Substituir ou retirar exige motivo, que fica na auditoria. O histórico de versões é preservado.
 Falta: limpar arquivos de envios interrompidos, que ficam guardados sem aparecer para ninguém.
 
+## Etapa 5 — página do tutor
+- "Avisar tutor" gera um link e a mensagem pronta; a equipe confere o número e envia pelo próprio WhatsApp. A mensagem não cita pet nem exame.
+- O link abre direto em andamento, laudo e imagens, sem login nem confirmação: decisão do fundador em 22/12/2026. Quem tiver o link vê os exames.
+- Número errado: a equipe corrige em "Avisar tutor", e os links enviados antes param de funcionar.
+- O código fica depois do `#` do endereço, então não chega ao servidor no pedido da página nem aos registros dele.
+- Validade do link: 90 dias (`linkDays`), proposta a confirmar com o fundador e a clínica.
+Falta: saber se o tutor já viu o resultado.
+
 ## Aguardam o fundador
-Visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
+Validade do link do tutor, visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
 
 ## Evidências
 Documentos: leitura dos dois repositórios em 22/12/2026.
@@ -50,6 +58,7 @@ Etapa 1: `npm run check` executado localmente em 22/12/2026 com Node 22.24: fron
 Etapa 2: `npm run test:db` executado localmente em 22/12/2026 com Postgres 16: 14 de 14 testes aprovados, com isolamento entre empresas, permissões, registros simultâneos, publicação e link. Com o filtro de empresa removido de propósito, o teste de isolamento falhou, como esperado. Não executado em um projeto Supabase.
 Etapa 3: em 22/12/2026, localmente, `npm run test:db` com 21 de 21 testes aprovados e `npm run check` com todos os testes aprovados. No Chrome, em 1280 e 390 pixels, com login de mentira: entrada, senha errada, registro, aviso de exame repetido, mudança de etapa, filtros e saída. O login real do Supabase e a publicação na Cloudflare não foram testados.
 Etapa 4: em 22/12/2026, localmente, `npm run test:db` com 23 de 23 testes aprovados e `npm run check` aprovado. No Chrome, em 1280 e 390 pixels, com dados fictícios: arquivo recusado, publicação com imagens, abertura do laudo, substituição e retirada. Não testados: Supabase Storage real e limites de memória do Worker.
+Etapa 5: em 22/12/2026, localmente, `npm run test:db` com 24 de 24 testes aprovados e `npm run check` aprovado. No Chrome, com dados fictícios, de ponta a ponta entre equipe e tutor em 390 pixels: link inválido, entrada direta, andamento, correção do número, resultado, download e volta. Não testados: celular real, Safari e envio de verdade pelo WhatsApp.
 
 ---
 

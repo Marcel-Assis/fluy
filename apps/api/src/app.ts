@@ -1,4 +1,5 @@
 import { json, secure } from './core/http.ts';
+import { portalRoutes } from './core/portal.ts';
 import { dispatch, type Route } from './core/router.ts';
 import type { Services } from './core/services.ts';
 import { sessionRoutes } from './core/session.ts';
@@ -7,6 +8,7 @@ import { examRoutes } from './modules/exams/routes.ts';
 const routes: readonly Route[] = [
   { method: 'GET', path: '/api/health', handle: () => json({ status: 'ok' }) },
   ...sessionRoutes,
+  ...portalRoutes,
   ...examRoutes,
 ];
 

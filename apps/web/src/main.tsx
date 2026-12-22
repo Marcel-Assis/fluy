@@ -1,9 +1,13 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Shell } from './shell/Shell.tsx';
+import { portalPath } from './link.ts';
 import '@fontsource-variable/onest';
 import './style.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento raiz ausente.');
-createRoot(root).render(<StrictMode><Shell /></StrictMode>);
+// Cada página carrega só o próprio código: o tutor não baixa as telas da equipe.
+const Page = location.pathname === portalPath
+  ? lazy(async () => ({ default: (await import('./portal/Portal.tsx')).Portal }))
+  : lazy(async () => ({ default: (await import('./shell/Shell.tsx')).Shell }));
+createRoot(root).render(<StrictMode><Suspense><Page /></Suspense></StrictMode>);
