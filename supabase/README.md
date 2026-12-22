@@ -8,6 +8,14 @@ FLUY_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:
 ```
 Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstrap.sql` imita só o que o Supabase já traz (`auth.users` e um dono com BYPASSRLS); ainda falta testar em um projeto Supabase.
 
+## Clínicas e unidades
+- Cada clínica é uma empresa (`core.organizations`). Clínicas diferentes não compartilham nada.
+- Uma clínica tem uma ou mais unidades (`core.units`), que compartilham tutores e pets.
+- Cada exame pertence a uma unidade. A pessoa da equipe só vê exames, laudos e imagens das unidades em que está (`core.membership_units`), ou de todas, com `all_units`.
+- As permissões são da pessoa e valem em todas as unidades dela.
+- O tutor recebe um link só e vê os exames dele em todas as unidades.
+- A cor da clínica fica em `core.organizations.brand_color`; as telas ajustam o contraste.
+
 ## Como o acesso funciona
 - O navegador não acessa o banco. A API entra com o papel `fluy_api`, que respeita RLS e não apaga nada.
 - Equipe: a API valida o login e chama `core.set_staff_context(empresa, usuário)` no início de cada transação. Sem isso, nenhuma linha aparece.

@@ -3,5 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "exports": { "./phone": "./src/phone.ts", "./exams": "./src/exams.ts" }
+  "exports": {
+    "./phone": "./src/phone.ts",
+    "./exams": "./src/exams.ts",
+    "./brand": "./src/brand.ts",
+    "./api": "./src/api.ts"
+  }
 }

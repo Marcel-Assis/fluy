@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { dispatch } from './core/router.ts';
+import type { Services } from './core/services.ts';
 import worker from './index.ts';
 
 const env = { ASSETS: { fetch: async () => new Response('<html></html>') } };
@@ -27,8 +28,14 @@ test('rota desconhecida não cai na página do site', async () => {
 test('falha interna não expõe a mensagem do erro', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const route = { method: 'GET', path: '/api/x', handle: () => { throw new Error('celular 11955550101'); } } as const;
-  const response = await dispatch([route], new Request('https://fluy.test/api/x'));
+  const response = await dispatch([route], new Request('https://fluy.test/api/x'), {} as Services);
   expect(response.status).toBe(500);
   expect(await response.text()).not.toContain('11955550101');
   expect(JSON.stringify(log.mock.calls)).not.toContain('11955550101');
+});
+
+test('sem configuração, o login responde indisponível; outro site é recusado', async () => {
+  const init = { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', origin: 'https://fluy.test' } };
+  expect((await call('/api/session', init)).status).toBe(503);
+  expect((await call('/api/session', { ...init, headers: { ...init.headers, origin: 'https://outro.test' } })).status).toBe(403);
 });

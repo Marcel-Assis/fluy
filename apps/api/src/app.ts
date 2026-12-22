@@ -1,0 +1,16 @@
+import { json, secure } from './core/http.ts';
+import { dispatch, type Route } from './core/router.ts';
+import type { Services } from './core/services.ts';
+import { sessionRoutes } from './core/session.ts';
+import { examRoutes } from './modules/exams/routes.ts';
+
+const routes: readonly Route[] = [
+  { method: 'GET', path: '/api/health', handle: () => json({ status: 'ok' }) },
+  ...sessionRoutes,
+  ...examRoutes,
+];
+
+export async function handle(request: Request, services: Services, assets: (request: Request) => Promise<Response>): Promise<Response> {
+  const isApi = new URL(request.url).pathname.startsWith('/api/');
+  return secure(await (isApi ? dispatch(routes, request, services) : assets(request)));
+}

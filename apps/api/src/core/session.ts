@@ -1,0 +1,104 @@
+import type { Session } from '@fluy/contracts/api';
+import type { Tokens } from './auth.ts';
+import { transaction } from './database.ts';
+import { json, readJson, Refusal } from './http.ts';
+import type { Route } from './router.ts';
+import type { Queryable, Services } from './services.ts';
+
+const accessCookie = '__Host-fluy-access';
+const refreshCookie = '__Host-fluy-refresh';
+
+function readCookie(request: Request, name: string): string | undefined {
+  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
+    const [key, value] = part.trim().split('=', 2);
+    if (key === name && value) return value;
+  }
+  return undefined;
+}
+
+// O JavaScript da página não lê os códigos de sessão. Tokens do Supabase só têm caracteres válidos em cookie.
+function writeCookies(response: Response, tokens: Tokens | null): Response {
+  for (const [name, value] of [[accessCookie, tokens?.access], [refreshCookie, tokens?.refresh]] as const) {
+    response.headers.append('set-cookie', `${name}=${value ?? ''}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${value ? 60 * 60 * 24 * 7 : 0}`);
+  }
+  return response;
+}
+
+async function authenticate(request: Request, services: Services): Promise<{ user: string; renewed: Tokens | null }> {
+  const access = readCookie(request, accessCookie);
+  const current = access && (await services.auth.user(access));
+  if (current) return { user: current, renewed: null };
+  const refresh = readCookie(request, refreshCookie);
+  const renewed = refresh ? await services.auth.refresh(refresh) : null;
+  const user = renewed && (await services.auth.user(renewed.access));
+  if (!user) throw new Refusal(401, 'Entre de novo para continuar.', 'signed_out');
+  return { user, renewed };
+}
+
+/** Rota de equipe: confere login, empresa e permissão antes de qualquer consulta. */
+export function staffRoute(
+  method: Route['method'], path: string, permission: string,
+  work: (db: Queryable, request: Request, staff: { user: string; organization: string }) => Promise<unknown>,
+): Route {
+  return {
+    method, path,
+    async handle(request, services) {
+      const { user, renewed } = await authenticate(request, services);
+      const organization = request.headers.get('x-fluy-organization') ?? '';
+      const respond = async () => json(await transaction(services, async (db) => {
+        await db.query('select core.set_staff_context($1, $2)', [organization, user]);
+        await db.query('select core.require_permission($1)', [permission]);
+        return work(db, request, { user, organization });
+      }));
+      if (!renewed) return respond();
+      // A sessão renovada precisa chegar ao navegador mesmo se a operação for recusada: o código antigo já foi gasto.
+      try {
+        return writeCookies(await respond(), renewed);
+      } catch (error) {
+        if (error instanceof Refusal) return writeCookies(json({ error: error.message, code: error.code }, error.status), renewed);
+        throw error;
+      }
+    },
+  };
+}
+
+async function sessionOf(services: Services, user: string): Promise<Session> {
+  const { rows } = await transaction(services, (db) => db.query('select core.staff_organizations($1) as list', [user]));
+  return { organizations: rows[0]!.list as Session['organizations'] };
+}
+
+export const sessionRoutes: readonly Route[] = [
+  {
+    method: 'GET', path: '/api/session',
+    async handle(request, services) {
+      const { user, renewed } = await authenticate(request, services);
+      const response = json(await sessionOf(services, user));
+      return renewed ? writeCookies(response, renewed) : response;
+    },
+  },
+  {
+    method: 'POST', path: '/api/session',
+    async handle(request, services) {
+      if (!(await services.allowLogin(request.headers.get('cf-connecting-ip') ?? 'desconhecido'))) {
+        throw new Refusal(429, 'Muitas tentativas. Aguarde um minuto.');
+      }
+      const { email, password } = await readJson(request);
+      if (typeof email !== 'string' || typeof password !== 'string' || !email || !password || email.length > 254 || password.length > 256) {
+        throw new Refusal(400, 'Informe e-mail e senha.', 'invalid');
+      }
+      const tokens = await services.auth.signIn(email.trim(), password);
+      const user = tokens && (await services.auth.user(tokens.access));
+      if (!user) throw new Refusal(401, 'E-mail ou senha incorretos.', 'signed_out');
+      return writeCookies(json(await sessionOf(services, user)), tokens);
+    },
+  },
+  {
+    method: 'DELETE', path: '/api/session',
+    async handle(request, services) {
+      const access = readCookie(request, accessCookie);
+      // A saída neste aparelho vale mesmo se o servidor de login não responder.
+      if (access) await services.auth.signOut(access).catch(() => {});
+      return writeCookies(json({ ok: true }), null);
+    },
+  },
+];

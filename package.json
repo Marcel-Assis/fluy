@@ -16,7 +16,8 @@
     "test": "vitest run",
     "build": "npm run build --workspace @fluy/web && npm run build --workspace @fluy/api",
     "check": "npm run boundaries && npm run typecheck && npm test && npm run build",
-    "test:db": "tsc -p supabase/tests && vitest run --config vitest.db.config.ts"
+    "test:db": "tsc -p supabase/tests && vitest run --config vitest.db.config.ts",
+    "demo": "node scripts/demo-local.ts"
   },
   "devDependencies": {
     "@types/pg": "8.23.1",

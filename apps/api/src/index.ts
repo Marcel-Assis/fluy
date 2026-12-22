@@ -1,19 +1,31 @@
-import { json, secure } from './core/http.ts';
-import { dispatch, type Route } from './core/router.ts';
-import { examRoutes } from './modules/exams/routes.ts';
+import { Client } from 'pg';
+import { handle } from './app.ts';
+import { supabaseAuth } from './core/auth.ts';
+import { Refusal } from './core/http.ts';
 
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  // Ausentes até existir um projeto Supabase do Fluy; sem elas, só a página e /api/health respondem.
+  HYPERDRIVE?: { connectionString: string };
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  LOGIN_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
-const routes: readonly Route[] = [
-  { method: 'GET', path: '/api/health', handle: () => json({ status: 'ok' }) },
-  ...examRoutes,
-];
+const unavailable = () => { throw new Refusal(503, 'O sistema ainda não foi configurado.'); };
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const isApi = new URL(request.url).pathname.startsWith('/api/');
-    return secure(await (isApi ? dispatch(routes, request) : env.ASSETS.fetch(request)));
+  fetch(request: Request, env: Env): Promise<Response> {
+    const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, HYPERDRIVE: database, LOGIN_LIMIT: limiter } = env;
+    return handle(request, {
+      auth: url && key ? supabaseAuth(url, key) : { signIn: unavailable, refresh: unavailable, user: unavailable, signOut: unavailable },
+      async connect() {
+        if (!database) return unavailable();
+        const client = new Client({ connectionString: database.connectionString, connectionTimeoutMillis: 5_000, query_timeout: 15_000 });
+        await client.connect();
+        return client;
+      },
+      allowLogin: async (id) => (limiter ? (await limiter.limit({ key: id })).success : unavailable()),
+    }, (asset) => env.ASSETS.fetch(asset));
   },
 };
