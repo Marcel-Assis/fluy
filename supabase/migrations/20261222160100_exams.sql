@@ -142,6 +142,22 @@ create table exams.attachments (
 );
 
 -- Mesma regra de dueDate em packages/contracts; um teste compara as duas.
+-- Nulo para quem tem exams.view_all; para os demais, a própria pessoa, que só vê os exames dela.
+create function exams.limited_staff() returns uuid language sql stable set search_path = '' as $$
+  select core.current_staff() where not exists (select 1 from core.membership_permissions p
+    where p.organization_id = core.current_organization() and p.user_id = core.current_staff() and p.permission = 'exams.view_all')
+$$;
+-- O exame é de quem o registrou, de quem o fez e de quem vai enviar o resultado.
+create function exams.professionals_of(p_organization uuid, p_user uuid) returns setof uuid language sql stable set search_path = '' as $$
+  select p.id from exams.professionals p where p.organization_id = p_organization and p.user_id = p_user
+$$;
+-- Avisa do exame repetido mesmo quando ele é de um colega; não diz mais nada sobre ele.
+create function exams.already_registered(p_pet uuid, p_type uuid, p_day date) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from exams.exams e where e.organization_id = core.current_organization() and e.beneficiary_id = p_pet
+    and e.type_id = p_type and coalesce(e.performed_on, e.requested_on) = p_day and e.stage <> 'cancelled')
+$$;
+
 create function exams.compute_due(p_start date, p_days integer, p_business boolean, p_holidays jsonb) returns date
 language plpgsql immutable set search_path = '' as $$
 declare
@@ -260,8 +276,7 @@ begin
       and r.professional_id is not distinct from prof and r.laboratory_id is not distinct from lab
     where t.organization_id = org and t.id = chosen and t.active;
     if not found then raise exception using errcode = '22023', message = 'Tipo de exame indisponível'; end if;
-    repeated := exists (select 1 from exams.exams e where e.organization_id = org and e.beneficiary_id = pet
-      and e.type_id = chosen and coalesce(e.performed_on, e.requested_on) = coalesce(performed, today) and e.stage <> 'cancelled');
+    repeated := exams.already_registered(pet, chosen, coalesce(performed, today));
     if repeated and not confirmed then
       raise exception using errcode = 'FL002', message = 'Este pet já tem este exame registrado nesta data';
     end if;
@@ -420,6 +435,9 @@ begin
     join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
     left join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
     where e.organization_id = s.organization_id and e.customer_id = s.customer_id and e.stage <> 'cancelled'
+      and (s.only_staff is null or e.created_by = s.only_staff
+        or e.professional_id in (select exams.professionals_of(s.organization_id, s.only_staff))
+        or e.performer_professional_id in (select exams.professionals_of(s.organization_id, s.only_staff)))
   ));
 end $$;
 
@@ -430,6 +448,9 @@ language sql stable security definer set search_path = '' as $$
     select r.organization_id, r.id, r.object_key
     from core.session_customer(p_session_hash) s
     join exams.exams e on e.organization_id = s.organization_id and e.customer_id = s.customer_id and e.stage = 'published'
+      and (s.only_staff is null or e.created_by = s.only_staff
+        or e.professional_id in (select exams.professionals_of(s.organization_id, s.only_staff))
+        or e.performer_professional_id in (select exams.professionals_of(s.organization_id, s.only_staff)))
     join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
   )
   select p.object_key, 'application/pdf' from published p where p.id = p_file
@@ -451,6 +472,12 @@ end $$;
 -- Além da empresa, a unidade: quem não está nela não vê o exame, o laudo nem as imagens.
 create policy staff_unit on exams.exams as restrictive to fluy_api
   using (unit_id in (select core.staff_units())) with check (unit_id in (select core.staff_units()));
+-- E a pessoa: sem exams.view_all, só os próprios exames. O laudo e as imagens seguem o exame.
+create policy staff_own on exams.exams as restrictive to fluy_api
+  using ((select exams.limited_staff()) is null or created_by = (select core.current_staff())
+    or professional_id in (select exams.professionals_of(core.current_organization(), core.current_staff()))
+    or performer_professional_id in (select exams.professionals_of(core.current_organization(), core.current_staff())))
+  with check (true);
 create policy staff_unit on exams.report_versions as restrictive to fluy_api
   using (exam_id in (select e.id from exams.exams e)) with check (exam_id in (select e.id from exams.exams e));
 create policy staff_unit on exams.attachments as restrictive to fluy_api

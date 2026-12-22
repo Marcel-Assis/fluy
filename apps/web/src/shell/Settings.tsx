@@ -9,13 +9,13 @@ import { ExamSettings } from '../modules/exams/ExamSettings.tsx';
 import { Records } from '../Records.tsx';
 
 const access: [Permission, string][] = [
-  ['exams.view', 'Ver os exames'], ['exams.register', 'Registrar exames'], ['exams.manage', 'Marcar exames como feitos'],
+  ['exams.view', 'Ver os próprios exames'], ['exams.view_all', 'Ver os exames de todos os médicos'], ['exams.register', 'Registrar exames'], ['exams.manage', 'Marcar exames como feitos'],
   ['exams.publish', 'Enviar, substituir e retirar resultados'], ['core.links', 'Avisar o tutor pelo WhatsApp'],
   ['core.customers', 'Corrigir o WhatsApp do tutor'], ['core.manage', 'Administrar a clínica: equipe, unidades e prazos'],
 ];
 const all = access.map(([permission]) => permission);
 const doctor: Permission[] = ['exams.view', 'exams.register', 'exams.manage', 'exams.publish', 'core.links'];
-const roles: [string, Permission[]][] = [['Médico', doctor], ['Recepção', [...doctor, 'core.customers']], ['Administração', all]];
+const roles: [string, Permission[]][] = [['Médico', doctor], ['Recepção', [...doctor, 'exams.view_all', 'core.customers']], ['Administração', all]];
 const sameAccess = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));
 const roleOf = (permissions: readonly string[]) => roles.find(([, items]) => sameAccess(items, permissions))?.[0] ?? 'Acesso personalizado';
 

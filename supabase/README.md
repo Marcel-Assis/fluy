@@ -12,6 +12,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 - Cada clínica é uma empresa (`core.organizations`). Clínicas diferentes não compartilham nada.
 - Uma clínica tem uma ou mais unidades (`core.units`), que compartilham tutores e pets. A clínica pode desligar isso (`core.organizations.share_customers`): cada unidade passa a encontrar só quem ela atendeu, e religar não perde nada.
 - Cada exame pertence a uma unidade. A pessoa da equipe só vê exames, laudos e imagens das unidades em que está (`core.membership_units`), ou de todas, com `all_units`.
+- Dentro da unidade, cada médico vê só os exames que registrou, fez ou vai enviar. Recepção e administração veem todos, com `exams.view_all`. O link enviado por um médico também mostra ao tutor só os exames desse médico; o enviado por quem vê todos mostra todos (`core.access_links.only_staff`).
 - As permissões são da pessoa e valem em todas as unidades dela.
 - O tutor recebe um link só e vê os exames dele em todas as unidades.
 - A cor da clínica fica em `core.organizations.brand_color`; as telas ajustam o contraste.
@@ -46,7 +47,7 @@ with clinic as (insert into core.organizations (name) values ('Clínica Exemplo'
 select * from person;
 insert into core.membership_permissions (organization_id, user_id, permission)
 select m.organization_id, m.user_id, p from core.memberships m join auth.users u on u.id = m.user_id,
-  unnest(array['exams.view','exams.register','exams.manage','exams.publish','core.links','core.customers','core.manage']) p
+  unnest(array['exams.view','exams.view_all','exams.register','exams.manage','exams.publish','core.links','core.customers','core.manage']) p
 where u.email = 'pessoa@exemplo.test' on conflict do nothing;
 commit;
 ```

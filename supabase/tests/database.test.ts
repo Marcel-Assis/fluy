@@ -14,7 +14,7 @@ const denied = { code: '42501' };
 
 async function issueLink(clinic: Clinic, customer: string) {
   const token = randomBytes(32).toString('base64url');
-  await asApi(pool, clinic, (db) => db.query('select core.issue_access_link($1, $2, 90)', [customer, hash(token)]));
+  await asApi(pool, clinic, (db) => db.query('select core.issue_access_link($1, $2, 90, exams.limited_staff())', [customer, hash(token)]));
   return token;
 }
 async function enter(token: string) {
@@ -227,6 +227,53 @@ test('regra do profissional vale no lugar da regra do tipo', async () => {
   const { exams: [exam] } = await register(pool, clinic);
   const { rows } = await pool.query('select due_on - performed_on as days from exams.exams where id = $1', [exam!.id]);
   expect(rows[0].days).toBe(10);
+});
+
+test('médico vê só os próprios exames; quem tem acesso a todos vê os dos colegas', async () => {
+  const clinic = await createClinic(pool);
+  const team = async (name: string, permissions: string[], doctor: boolean) => {
+    const user = randomUUID(), professional = randomUUID();
+    await pool.query('insert into auth.users values ($1)', [user]);
+    await pool.query('insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, $3)', [clinic.org, user, name]);
+    await pool.query('insert into core.membership_units values ($1, $2, $3)', [clinic.org, user, clinic.unit]);
+    await pool.query('insert into core.membership_permissions select $1, $2, p from unnest($3::text[]) p', [clinic.org, user, permissions]);
+    if (doctor) await pool.query('insert into exams.professionals (organization_id, id, name, user_id) values ($1, $2, $3, $4)', [clinic.org, professional, name, user]);
+    return { ...clinic, user, professional };
+  };
+  const limited = allPermissions.filter((permission) => !['exams.view_all', 'core.manage', 'core.customers'].includes(permission));
+  const ana = await team('Dra. Ana', limited, true), bruno = await team('Dr. Bruno', limited, true);
+  const desk = await team('Recepção', [...limited, 'exams.view_all'], false);
+  const { customer_id: tutor, exams: [ofAna] } = await register(pool, ana);
+  const { exams: [ofBruno] } = await register(pool, desk, { type_ids: [clinic.bloodTest], professional_id: bruno.professional });
+  // Bruno fez o exame, mas quem envia é a Ana: os dois veem.
+  const { exams: [shared] } = await register(pool, desk, { beneficiary_name: 'Luna', professional_id: ana.professional, performer_professional_id: bruno.professional });
+  const visible = async (staff: Clinic, table = 'exams') => (await asApi(pool, staff, (db) => db.query(`select id from exams.${table}`))).rows.map((row) => row.id).sort();
+  const report = await stageReport(pool, ana, ofAna!.id);
+  await publish(ana, ofAna!.id, 1, report.id);
+
+  expect(await visible(ana)).toEqual([ofAna!.id, shared!.id].sort());
+  expect(await visible(bruno)).toEqual([ofBruno!.id, shared!.id].sort());
+  expect(await visible(desk)).toEqual([ofAna!.id, ofBruno!.id, shared!.id].sort());
+  expect([await visible(bruno, 'report_versions'), await visible(bruno, 'attachments')]).toEqual([[], []]);
+  expect(await visible(desk, 'report_versions')).toEqual([report.id]);
+  await expect(change(bruno, ofAna!.id, 2, { kind: 'cancel', reason: 'Teste' })).rejects.toMatchObject(denied);
+  await expect(asApi(pool, bruno, (db) => db.query("select exams.withdraw_report($1, 2, 'Teste')", [ofAna!.id]))).rejects.toMatchObject(denied);
+  await expect(asApi(pool, bruno, (db) => db.query('select * from exams.add_report($1, $2, 10)', [ofAna!.id, hash('x')]))).rejects.toMatchObject(denied);
+  // Avisa da repetição sem mostrar o exame do colega.
+  await expect(register(pool, bruno)).rejects.toMatchObject({ code: 'FL002' });
+
+  // O link do Bruno não pode servir para ele abrir o laudo da Ana.
+  const fromBruno = (await enter(await issueLink(bruno, tutor)))!, fromDesk = (await enter(await issueLink(desk, tutor)))!;
+  expect((await portal(fromBruno)).map((exam) => exam.id).sort()).toEqual([ofBruno!.id, shared!.id].sort());
+  expect(await portal(fromDesk)).toHaveLength(3);
+  const file = async (session: string) => (await asApi(pool, null, (db) => db.query('select * from exams.portal_file($1, $2)', [hash(session), report.id]))).rowCount;
+  expect([await file(fromBruno), await file(fromDesk)]).toEqual([0, 1]);
+  // No mesmo aparelho, um link que mostra mais troca a sessão; um que mostra menos mantém a que já existe.
+  const reopen = async (staff: Clinic, session: string) => {
+    const token = await issueLink(staff, tutor);
+    return (await asApi(pool, null, (db) => db.query('select core.open_access_link($1, $2, $3) as r', [hash(token), hash(session), randomBytes(32)]))).rows[0].r.reused;
+  };
+  expect([await reopen(desk, fromBruno), await reopen(bruno, fromDesk), await reopen(ana, fromBruno)]).toEqual([false, true, false]);
 });
 
 test('etapas, remarcação com motivo e proteção contra edição simultânea', async () => {

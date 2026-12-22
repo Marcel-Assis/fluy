@@ -61,7 +61,7 @@ export async function asApi<T>(pool: pg.Pool, staff: Staff | null, work: (db: pg
   }
 }
 
-export const allPermissions = ['exams.view', 'core.customers', 'core.links', 'exams.register', 'exams.manage', 'exams.publish', 'core.manage'];
+export const allPermissions = ['exams.view', 'exams.view_all', 'core.customers', 'core.links', 'exams.register', 'exams.manage', 'exams.publish', 'core.manage'];
 
 /** Empresa fictícia com uma pessoa na equipe, uma unidade, um profissional e dois tipos de exame. */
 export async function createClinic(pool: pg.Pool, permissions = allPermissions) {
