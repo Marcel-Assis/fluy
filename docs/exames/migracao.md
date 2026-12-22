@@ -50,7 +50,7 @@ O projeto Supabase citado na origem não aparece na conta conectada ao projeto. 
 1. **Base:** pastas, build, CI, verificação de fronteiras entre módulos. Sem banco remoto.
 2. **Banco:** `core` e `exams`, com testes de isolamento entre duas empresas fictícias.
 3. **Equipe:** login, permissões, registro de exame e painel de prazos.
-4. **Arquivos:** laudo e imagens com verificação. Depende de P029.
+4. **Arquivos:** laudo e imagens com verificação. Só conferência de formato, sem antivírus (P029).
 5. **Tutor:** link, acompanhamento, laudo e imagens; mensagem pronta para a recepção.
 6. **Avisos e piloto:** resumo diário, ensaio de restauração e critérios de [antes de usar dados reais](README.md#antes-de-usar-dados-reais).
 

@@ -54,6 +54,25 @@ test('todas as tabelas têm RLS forçada e uma empresa nunca vê a outra', async
   expect(links.rowCount).toBe(0);
 });
 
+test('o papel de entrada da API não lê nada antes de assumir fluy_api', async () => {
+  const clinic = await createClinic(pool);
+  await register(pool, clinic);
+  const db = await pool.connect();
+  try {
+    await db.query('set session authorization fluy_login');
+    await expect(db.query('select 1 from exams.exams')).rejects.toMatchObject({ code: '42501' });
+    await db.query('begin');
+    await db.query('set local role fluy_api');
+    expect((await db.query('select 1 from exams.exams')).rowCount).toBe(0);
+    await db.query('select core.set_staff_context($1, $2)', [clinic.org, clinic.user]);
+    expect((await db.query('select 1 from exams.exams')).rowCount).toBe(1);
+    await db.query('commit');
+    await expect(db.query('select 1 from exams.exams')).rejects.toMatchObject({ code: '42501' });
+  } finally {
+    db.release(true);
+  }
+});
+
 test('operações com registros de outra empresa são recusadas', async () => {
   const a = await createClinic(pool), b = await createClinic(pool);
   const theirs = await register(pool, b);

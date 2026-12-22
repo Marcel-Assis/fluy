@@ -1,5 +1,5 @@
 # Banco do Fluy
-`migrations/` é a sequência única do banco: `core` (núcleo) e `exams` (central de exames). Nada foi aplicado em um projeto remoto.
+`migrations/` é a sequência única do banco: `core` (núcleo) e `exams` (central de exames). As migrações até `20261222230000` já estão no projeto Supabase de teste: não editar as existentes, só criar novas.
 
 ## Testar
 Precisa de um Postgres 16 ou mais novo, local e descartável. Os testes criam e apagam o próprio banco `fluy_test_*` e recusam servidor que não seja local.
@@ -18,7 +18,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 - A cor da clínica fica em `core.organizations.brand_color`; as telas ajustam o contraste.
 
 ## Como o acesso funciona
-- O navegador não acessa o banco. A API entra com o papel `fluy_api`, que respeita RLS e não apaga nada.
+- O navegador não acessa o banco. A API entra como `fluy_login`, que sozinho não lê nada, e em cada transação assume `fluy_api`, que respeita RLS e não apaga nada.
 - Equipe: a API valida o login e chama `core.set_staff_context(empresa, usuário)` no início de cada transação. Sem isso, nenhuma linha aparece.
 - Tutor: a API usa só `core.open_access_link`, `exams.portal_exams` e `exams.portal_file`. A empresa vem do link, nunca do pedido.
 - Do link e da sessão, o banco guarda apenas o hash.
@@ -34,7 +34,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 | `22023` | dado inválido |
 
 ## Ligar em um projeto Supabase
-Ainda não foi feito nem testado; o que segue é o que o código espera.
+As tabelas e regras foram criadas e conferidas no projeto de teste; login, arquivos e API ainda não foram testados nele. Passo a passo em [publicar o ambiente de teste](../docs/publicacao-teste.md). O que o código espera:
 - E-mail de nova senha: o link do modelo precisa ser `{{ .SiteURL }}/senha#recovery:{{ .TokenHash }}`. O convite não sai por e-mail: a administração copia o link. O cadastro aberto fica desligado: só entra quem foi convidado.
 - Primeira pessoa de cada clínica: criar a conta no painel do Supabase e rodar, como dono do banco, o SQL abaixo. As demais são convidadas em Configurações.
 ```sql
