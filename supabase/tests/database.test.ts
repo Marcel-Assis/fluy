@@ -118,6 +118,37 @@ test('unidades da mesma clínica dividem tutores e pets, mas não os exames', as
   expect((await portal(session)).map((exam) => exam.unit).sort()).toEqual(['Unidade Centro', 'Unidade Norte']);
 });
 
+test('clínica pode separar o cadastro por unidade e voltar atrás sem perder nada', async () => {
+  const clinic = await createClinic(pool);
+  const [north, colleague] = [randomUUID(), randomUUID()];
+  await pool.query("insert into core.units (organization_id, id, name) values ($1, $2, 'Unidade Norte')", [clinic.org, north]);
+  await pool.query('insert into auth.users values ($1)', [colleague]);
+  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Colega Exemplo')", [clinic.org, colleague]);
+  await pool.query('insert into core.membership_units values ($1, $2, $3)', [clinic.org, colleague, north]);
+  await pool.query('insert into core.membership_permissions select $1, $2, p from unnest($3::text[]) p', [clinic.org, colleague, allPermissions]);
+  const inNorth = { ...clinic, user: colleague, unit: north };
+  const share = (on: boolean) => pool.query('update core.organizations set share_customers = $2 where id = $1', [clinic.org, on]);
+  const count = async (staff: Clinic) => asApi(pool, staff, async (db) => [
+    (await db.query('select id from core.customers')).rowCount, (await db.query('select id from core.beneficiaries')).rowCount]);
+
+  const thor = await register(pool, clinic);
+  expect(await count(inNorth)).toEqual([1, 1]);
+  await share(false);
+  expect(await count(inNorth)).toEqual([0, 0]);
+  await expect(register(pool, inNorth, { customer_id: thor.customer_id })).rejects.toMatchObject(denied);
+  const separate = await register(pool, inNorth);
+  expect(separate.customer_id).not.toBe(thor.customer_id);
+  expect(separate.beneficiary_id).not.toBe(thor.beneficiary_id);
+  expect([await count(clinic), await count(inNorth)]).toEqual([[1, 1], [1, 1]]);
+  // Quem está nas duas unidades continua usando o cadastro da unidade escolhida.
+  await pool.query('update core.memberships set all_units = true where organization_id = $1 and user_id = $2', [clinic.org, clinic.user]);
+  const again = await register(pool, { ...clinic, unit: north }, { type_ids: [clinic.bloodTest] });
+  expect(again.customer_id).toBe(separate.customer_id);
+  await share(true);
+  expect(await count(inNorth)).toEqual([2, 2]);
+  await expect(register(pool, inNorth, { beneficiary_name: 'Luna' })).rejects.toMatchObject({ code: 'FL001' });
+});
+
 test('celular reaproveita tutor e pet, e pede escolha quando há dúvida', async () => {
   const clinic = await createClinic(pool);
   const first = await register(pool, clinic, { customer_name: 'Maria Oliveira' });
@@ -160,6 +191,36 @@ test('prazo no banco é igual ao do código compartilhado', async () => {
   }
 });
 
+test('prazo conta da data do exame, que pode ser anterior ao registro', async () => {
+  const clinic = await createClinic(pool);
+  const { rows: [d] } = await pool.query(`select (t - 5)::text as past, (t - 2)::text as due, (t + 1)::text as future, (t - 400)::text as old
+    from (select (now() at time zone 'America/Sao_Paulo')::date as t) x`);
+  const { exams: [exam] } = await register(pool, clinic, { performed_on: d.past, type_ids: [clinic.bloodTest] });
+  expect(exam!.due_on).toBe(d.due);
+  await expect(register(pool, clinic, { performed_on: d.past, type_ids: [clinic.bloodTest] })).rejects.toMatchObject({ code: 'FL002' });
+  await register(pool, clinic, { type_ids: [clinic.bloodTest] });
+  for (const performed_on of [d.future, d.old]) await expect(register(pool, clinic, { performed_on })).rejects.toMatchObject({ code: '22023' });
+});
+
+test('quem fez o exame pode ser diferente de quem envia o resultado', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const [lab, colleague] = [randomUUID(), randomUUID()];
+  await pool.query("insert into exams.laboratories (organization_id, id, name) values ($1, $2, 'Laboratório Exemplo')", [clinic.org, lab]);
+  await pool.query("insert into exams.professionals (organization_id, id, name) values ($1, $2, 'Dr. Exemplo')", [clinic.org, colleague]);
+  const people = async (id: string) => (await pool.query('select professional_id, laboratory_id, performer_professional_id as by_professional, performer_laboratory_id as by_laboratory from exams.exams where id = $1', [id])).rows[0];
+  const same = await register(pool, clinic);
+  expect(await people(same.exams[0]!.id)).toMatchObject({ professional_id: clinic.professional, by_professional: clinic.professional });
+  const outside = await register(pool, clinic, { type_ids: [clinic.bloodTest], performer_laboratory_id: lab });
+  expect(await people(outside.exams[0]!.id)).toEqual({ professional_id: clinic.professional, laboratory_id: null, by_professional: null, by_laboratory: lab });
+  await expect(register(pool, clinic, { beneficiary_name: 'Luna', performer_professional_id: other.professional })).rejects.toMatchObject({ code: '22023' });
+  // Marcado como feito depois: vale quem marcou, mesmo que outra pessoa envie.
+  const later = (await register(pool, clinic, { beneficiary_name: 'Nina', performed_on: null, professional_id: colleague })).exams[0]!.id;
+  expect(await people(later)).toMatchObject({ by_professional: null, by_laboratory: null });
+  const { rows: [{ today }] } = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as today");
+  await change(clinic, later, 1, { kind: 'perform', date: today });
+  expect(await people(later)).toMatchObject({ professional_id: colleague, by_professional: clinic.professional });
+});
+
 test('regra do profissional vale no lugar da regra do tipo', async () => {
   const clinic = await createClinic(pool);
   await pool.query('insert into exams.exam_rules (organization_id, type_id, professional_id, days) values ($1, $2, $3, 10)', [clinic.org, clinic.radiography, clinic.professional]);
@@ -170,7 +231,7 @@ test('regra do profissional vale no lugar da regra do tipo', async () => {
 
 test('etapas, remarcação com motivo e proteção contra edição simultânea', async () => {
   const clinic = await createClinic(pool);
-  const { exams: [exam] } = await register(pool, clinic, { performed: false });
+  const { exams: [exam] } = await register(pool, clinic, { performed_on: null });
   const id = exam!.id;
   const { rows: [{ today }] } = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as today");
   await expect(change(clinic, id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject({ code: '22023' });

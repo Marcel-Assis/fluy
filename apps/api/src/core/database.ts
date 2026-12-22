@@ -23,8 +23,8 @@ export async function transaction<T>(services: Services, work: (db: Queryable) =
   } catch (error) {
     await db.query('rollback').catch(() => {});
     const { code, message } = error as { code?: string; message: string };
-    // Identificador malformado vem do navegador, não é falha interna.
-    if (code === '22P02') throw new Refusal(400, 'Dados inválidos.', 'invalid');
+    // Identificador ou data malformada vem do navegador, não é falha interna.
+    if (code && ['22P02', '22007', '22008'].includes(code)) throw new Refusal(400, 'Dados inválidos.', 'invalid');
     const known = code ? refusals[code] : undefined;
     // Permissão de tabela também é 42501, em inglês; a mensagem própria evita expor nomes internos.
     if (known) throw new Refusal(known[0], known[1] === 'denied' ? 'Você não tem acesso a isso.' : `${message}.`, known[1]);

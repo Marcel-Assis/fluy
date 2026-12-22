@@ -62,8 +62,12 @@ create table exams.exams (
   customer_id uuid not null,
   beneficiary_id uuid not null,
   type_id uuid not null,
+  -- Responsável por enviar o resultado; o prazo é dele.
   professional_id uuid,
   laboratory_id uuid,
+  -- Quem fez o exame, conhecido só depois de feito.
+  performer_professional_id uuid,
+  performer_laboratory_id uuid,
   created_by uuid not null,
   requested_on date not null,
   performed_on date,
@@ -81,8 +85,11 @@ create table exams.exams (
   foreign key (organization_id, type_id) references exams.exam_types (organization_id, id),
   foreign key (organization_id, professional_id) references exams.professionals (organization_id, id),
   foreign key (organization_id, laboratory_id) references exams.laboratories (organization_id, id),
+  foreign key (organization_id, performer_professional_id) references exams.professionals (organization_id, id),
+  foreign key (organization_id, performer_laboratory_id) references exams.laboratories (organization_id, id),
   foreign key (organization_id, created_by) references core.memberships (organization_id, user_id),
   check (num_nonnulls(professional_id, laboratory_id) = 1),
+  check (num_nonnulls(performer_professional_id, performer_laboratory_id) = num_nonnulls(performed_on)),
   check (num_nonnulls(performed_on, original_due_on, due_on) in (0, 3)),
   check (performed_on is null or (performed_on >= requested_on and original_due_on >= performed_on and due_on >= performed_on)),
   check (stage not in ('processing', 'review', 'published') or performed_on is not null),
@@ -170,8 +177,8 @@ language plpgsql set search_path = '' as $$
 declare
   org uuid := core.current_organization();
   staff uuid := core.require_permission('exams.register');
-  unit uuid; prof uuid; lab uuid; customer uuid; pet uuid; type_ids uuid[]; chosen uuid;
-  pet_name text; performed boolean; confirmed boolean; repeated boolean;
+  unit uuid; prof uuid; lab uuid; by_prof uuid; by_lab uuid; customer uuid; pet uuid; type_ids uuid[]; chosen uuid;
+  pet_name text; performed date; confirmed boolean; repeated boolean;
   fingerprint bytea; saved core.idempotency_keys%rowtype;
   today date; due date; rule_days integer; rule_business boolean; label text; holidays jsonb;
   exam uuid; created jsonb := '[]'; result jsonb;
@@ -180,7 +187,8 @@ begin
     raise exception using errcode = '22023', message = 'Dados inválidos';
   end if;
   if exists (select 1 from jsonb_object_keys(p_input) k where k not in ('unit_id', 'phone', 'customer_id', 'new_customer', 'customer_name',
-    'beneficiary_id', 'beneficiary_name', 'type_ids', 'professional_id', 'laboratory_id', 'performed', 'confirm_repeated')) then
+    'beneficiary_id', 'beneficiary_name', 'type_ids', 'professional_id', 'laboratory_id', 'performed_on',
+    'performer_professional_id', 'performer_laboratory_id', 'confirm_repeated')) then
     raise exception using errcode = '22023', message = 'Campo inesperado';
   end if;
   fingerprint := sha256(convert_to(p_input::text, 'UTF8'));
@@ -197,7 +205,6 @@ begin
   unit := (p_input->>'unit_id')::uuid;
   prof := (p_input->>'professional_id')::uuid;
   lab := (p_input->>'laboratory_id')::uuid;
-  performed := coalesce((p_input->>'performed')::boolean, true);
   confirmed := coalesce((p_input->>'confirm_repeated')::boolean, false);
   if jsonb_typeof(p_input->'type_ids') is distinct from 'array' then
     raise exception using errcode = '22023', message = 'Escolha o tipo de exame';
@@ -215,7 +222,7 @@ begin
   end if;
   perform exams.check_responsible(prof, lab);
 
-  customer := core.resolve_customer(p_input->>'phone', p_input->>'customer_name', (p_input->>'customer_id')::uuid, (p_input->>'new_customer')::boolean);
+  customer := core.resolve_customer(unit, p_input->>'phone', p_input->>'customer_name', (p_input->>'customer_id')::uuid, (p_input->>'new_customer')::boolean);
   if pet is not null then
     perform 1 from core.beneficiaries where organization_id = org and id = pet and customer_id = customer;
     if not found then raise exception using errcode = '42501', message = 'Pet indisponível'; end if;
@@ -229,8 +236,24 @@ begin
   end if;
 
   select (now() at time zone o.timezone)::date into today from core.organizations o where o.id = org;
+  -- Sem a data, o exame foi feito hoje; com a data nula, ainda não foi feito.
+  performed := case when p_input ? 'performed_on' then (p_input->>'performed_on')::date else today end;
+  if performed > today or performed < today - 365 then
+    raise exception using errcode = '22023', message = 'A data do exame precisa ser de hoje ou do último ano';
+  end if;
+  -- Quem fez é o responsável, a menos que seja informada outra pessoa.
+  if performed is not null then
+    by_prof := (p_input->>'performer_professional_id')::uuid;
+    by_lab := (p_input->>'performer_laboratory_id')::uuid;
+    if num_nonnulls(by_prof, by_lab) = 0 then
+      by_prof := prof;
+      by_lab := lab;
+    else
+      perform exams.check_responsible(by_prof, by_lab);
+    end if;
+  end if;
   select coalesce(jsonb_agg(to_char(h.day, 'YYYY-MM-DD') order by h.day), '[]') into holidays
-  from exams.holidays h where h.organization_id = org and h.day >= today;
+  from exams.holidays h where h.organization_id = org and h.day >= coalesce(performed, today);
   foreach chosen in array type_ids loop
     select t.name, coalesce(r.days, t.days), coalesce(r.business_days, t.business_days) into label, rule_days, rule_business
     from exams.exam_types t left join exams.exam_rules r on r.organization_id = t.organization_id and r.type_id = t.id
@@ -238,16 +261,17 @@ begin
     where t.organization_id = org and t.id = chosen and t.active;
     if not found then raise exception using errcode = '22023', message = 'Tipo de exame indisponível'; end if;
     repeated := exists (select 1 from exams.exams e where e.organization_id = org and e.beneficiary_id = pet
-      and e.type_id = chosen and e.requested_on = today and e.stage <> 'cancelled');
+      and e.type_id = chosen and coalesce(e.performed_on, e.requested_on) = coalesce(performed, today) and e.stage <> 'cancelled');
     if repeated and not confirmed then
-      raise exception using errcode = 'FL002', message = 'Este pet já tem este exame registrado hoje';
+      raise exception using errcode = 'FL002', message = 'Este pet já tem este exame registrado nesta data';
     end if;
-    due := case when performed then exams.compute_due(today, rule_days, rule_business, holidays) end;
-    insert into exams.exams (organization_id, unit_id, customer_id, beneficiary_id, type_id, professional_id, laboratory_id, created_by,
+    due := case when performed is not null then exams.compute_due(performed, rule_days, rule_business, holidays) end;
+    insert into exams.exams (organization_id, unit_id, customer_id, beneficiary_id, type_id, professional_id, laboratory_id,
+      performer_professional_id, performer_laboratory_id, created_by,
       requested_on, performed_on, original_due_on, due_on, rule_snapshot, stage)
-    values (org, unit, customer, pet, chosen, prof, lab, staff, today, case when performed then today end, due, due,
+    values (org, unit, customer, pet, chosen, prof, lab, by_prof, by_lab, staff, least(performed, today), performed, due, due,
       jsonb_build_object('type_name', label, 'days', rule_days, 'business_days', rule_business, 'holidays', holidays),
-      case when performed then 'processing' else 'requested' end) returning id into exam;
+      case when performed is not null then 'processing' else 'requested' end) returning id into exam;
     perform core.audit('exam', exam, 'registered', case when repeated then 'Repetição confirmada' end);
     created := created || jsonb_build_object('id', exam, 'due_on', due, 'version', 1);
   end loop;
@@ -296,6 +320,13 @@ begin
       e.performed_on := d;
       e.due_on := exams.compute_due(d, (e.rule_snapshot->>'days')::integer, (e.rule_snapshot->>'business_days')::boolean, e.rule_snapshot->'holidays');
       e.original_due_on := e.due_on;
+      -- Quem marcou, se faz exames; senão, o responsável.
+      select p.id into e.performer_professional_id from exams.professionals p
+      where p.organization_id = e.organization_id and p.user_id = core.current_staff() and p.active order by p.name limit 1;
+      if e.performer_professional_id is null then
+        e.performer_professional_id := e.professional_id;
+        e.performer_laboratory_id := e.laboratory_id;
+      end if;
       e.stage := 'processing';
     when 'stage' then
       if (e.stage, next_stage) not in (('requested', 'waiting'), ('processing', 'review'), ('review', 'processing')) or next_stage is null then
@@ -315,7 +346,8 @@ begin
     else raise exception using errcode = '22023', message = 'Operação inválida';
   end case;
   update exams.exams set performed_on = e.performed_on, original_due_on = e.original_due_on, due_on = e.due_on, stage = e.stage,
-    professional_id = e.professional_id, laboratory_id = e.laboratory_id, version = version + 1, updated_at = now()
+    professional_id = e.professional_id, laboratory_id = e.laboratory_id,
+    performer_professional_id = e.performer_professional_id, performer_laboratory_id = e.performer_laboratory_id, version = version + 1, updated_at = now()
   where organization_id = e.organization_id and id = e.id;
   perform core.audit('exam', e.id, kind, why, jsonb_build_object('stage', e.stage, 'due_on', e.due_on));
   return e.version + 1;
@@ -417,6 +449,7 @@ revoke all on all functions in schema exams from public;
 grant usage on schema exams to fluy_api;
 grant select on all tables in schema exams to fluy_api;
 grant insert on exams.exams to fluy_api;
-grant update (performed_on, original_due_on, due_on, stage, professional_id, laboratory_id, version, updated_at) on exams.exams to fluy_api;
+grant update (performed_on, original_due_on, due_on, stage, professional_id, laboratory_id,
+  performer_professional_id, performer_laboratory_id, version, updated_at) on exams.exams to fluy_api;
 grant update (state, published_at, withdrawn_at) on exams.report_versions to fluy_api;
 grant execute on all functions in schema exams to fluy_api;

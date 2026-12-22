@@ -59,6 +59,20 @@ legend { padding: 0 0 8px; font-weight: 600; }
 .group .bar { display: flex; gap: 4px; margin-top: 6px; }
 .bar i { width: 26px; height: 6px; border-radius: 3px; background: var(--line); }
 .bar .done { background: var(--strong); }
+.tutor b { font-weight: 400; }
+.list { display: flex; flex-direction: column; gap: 26px; }
+
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.board .group { min-width: 0; padding: 16px; border-radius: 20px; background: #f5f6fa; }
+.board .late { background: var(--late-soft); }
+.board .late .count { background: #fff; }
+.board .group > p { margin-top: 12px; }
+.board ul { display: flex; flex-direction: column; gap: 10px; }
+.board li { padding: 14px; border: 0; border-radius: 14px; background: #fff; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.board li > .due { order: -1; }
+.board li > .action { align-items: stretch; }
+.board li button { padding-inline: 8px; font-size: 15px; }
+.board li > .action:empty, .board li > .step { display: none; }
 
 .register { width: min(560px, 100%); max-width: none; max-height: 100dvh; padding: 0; border: 0; border-radius: 24px; color: inherit; }
 .register::backdrop { background: rgb(16 26 74 / .55); }
@@ -68,14 +82,16 @@ legend { padding: 0 0 8px; font-weight: 600; }
 .check input { width: 22px; height: 22px; flex: none; accent-color: var(--strong); }
 
 @media (max-width: 1080px) {
-  .group li { grid-template-columns: minmax(0, 1fr) auto; }
-  .group li > .step { display: none; }
-  .group li > .action { grid-column: 1 / -1; align-items: stretch; }
-  .group li > .due { text-align: right; }
-  .group li > .tutor { grid-column: 1 / -1; grid-row: 2; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .list li > .step { display: none; }
+  .list li > .action { grid-column: 1 / -1; align-items: stretch; }
+  .list li > .due { text-align: right; }
+  .list li > .tutor { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (max-width: 720px) {
   .shell { display: block; }
+  .board { grid-template-columns: minmax(0, 1fr); }
   .side { padding: 16px 20px; flex-direction: row; align-items: center; gap: 16px; }
   .side .logo { font-size: 28px; }
   .organization { flex: 1; min-width: 0; }
