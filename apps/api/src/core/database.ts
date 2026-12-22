@@ -25,6 +25,8 @@ export async function transaction<T>(services: Services, work: (db: Queryable) =
     const { code, message } = error as { code?: string; message: string };
     // Identificador ou data malformada vem do navegador, não é falha interna.
     if (code && ['22P02', '22007', '22008'].includes(code)) throw new Refusal(400, 'Dados inválidos.', 'invalid');
+    if (code === '23505') throw new Refusal(409, 'Já existe um cadastro com este nome.', 'invalid');
+    if (code === '23514' || code === '23502' || code === '23503') throw new Refusal(400, 'Dados inválidos.', 'invalid');
     const known = code ? refusals[code] : undefined;
     // Permissão de tabela também é 42501, em inglês; a mensagem própria evita expor nomes internos.
     if (known) throw new Refusal(known[0], known[1] === 'denied' ? 'Você não tem acesso a isso.' : `${message}.`, known[1]);

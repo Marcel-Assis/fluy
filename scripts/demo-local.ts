@@ -32,7 +32,7 @@ await register(pool, clinic, { beneficiary_name: 'Luna', phone: '11955550101', t
 await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });
 
 const services: Services = {
-  auth: fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }),
+  auth: fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }, pool),
   files: fakeFiles(),
   // Só o formato é conferido aqui; antivírus não roda na demonstração.
   scan: async () => true,

@@ -45,6 +45,20 @@ export interface PortalExam {
   id: string; pet: string; unit: string; type: string; stage: Exclude<ExamStage, 'cancelled'>; requested_on: string; performed_on: string | null;
   due_on: string | null; published_at: string | null; report_id: string | null; image_ids: string[];
 }
+export interface UnitSettings { id: string; name: string; active: boolean }
+export interface PersonSettings {
+  id: string; name: string; email: string; active: boolean; allUnits: boolean; unitIds: string[]; permissions: string[];
+}
+export interface OrganizationSettings {
+  name: string; brandColor: string | null; shareCustomers: boolean; units: UnitSettings[]; people: PersonSettings[];
+}
+export interface TypeSettings { id: string; name: string; days: number; businessDays: boolean; active: boolean }
+export interface ProfessionalSettings { id: string; name: string; userId: string | null; active: boolean }
+export interface LaboratorySettings { id: string; name: string; active: boolean }
+export interface ExamSettings {
+  types: TypeSettings[]; professionals: ProfessionalSettings[]; laboratories: LaboratorySettings[]; holidays: { day: string; description: string }[];
+}
+
 /** O que o tutor vê pelo link. */
 export interface PortalHome { organization: string; brand_color: string | null; today: string; exams: PortalExam[] }
 export interface PortalEntry { organization: string; brand_color: string | null; confirmed: boolean }

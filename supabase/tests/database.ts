@@ -61,12 +61,12 @@ export async function asApi<T>(pool: pg.Pool, staff: Staff | null, work: (db: pg
   }
 }
 
-export const allPermissions = ['exams.view', 'core.customers', 'core.links', 'exams.register', 'exams.manage', 'exams.publish'];
+export const allPermissions = ['exams.view', 'core.customers', 'core.links', 'exams.register', 'exams.manage', 'exams.publish', 'core.manage'];
 
 /** Empresa fictícia com uma pessoa na equipe, uma unidade, um profissional e dois tipos de exame. */
 export async function createClinic(pool: pg.Pool, permissions = allPermissions) {
   const org = randomUUID(), user = randomUUID(), professional = randomUUID(), unit = randomUUID(), radiography = randomUUID(), bloodTest = randomUUID();
-  await pool.query('insert into auth.users values ($1)', [user]);
+  await pool.query('insert into auth.users values ($1, $2)', [user, `${user}@exemplo.test`]);
   await pool.query("insert into core.organizations (id, name) values ($1, 'Clínica Exemplo')", [org]);
   await pool.query("insert into core.organization_modules (organization_id, module) values ($1, 'exams')", [org]);
   await pool.query("insert into core.units (organization_id, id, name) values ($1, $2, 'Unidade Centro')", [org, unit]);
@@ -95,9 +95,9 @@ export async function stageReport(pool: pg.Pool, clinic: Clinic, exam: string, n
   return { id, image };
 }
 
-/** Login de mentira: cada pessoa entra com o próprio id como e-mail. O código de acesso vence quando o teste manda. */
-export function fakeAuth(people: Record<string, { user: string; password: string }>): AuthClient & { expire(): void } {
-  const access = new Map<string, string>(), refresh = new Map<string, string>();
+/** Login de mentira. Os códigos de acesso vencem quando o teste manda, e os e-mails ficam em `mailbox`. */
+export function fakeAuth(people: Record<string, { user: string; password: string }>, pool?: pg.Pool): AuthClient & { expire(): void; mailbox: Map<string, string> } {
+  const access = new Map<string, string>(), refresh = new Map<string, string>(), mailbox = new Map<string, string>();
   const issue = (user: string) => {
     const tokens = { access: randomUUID(), refresh: randomUUID() };
     access.set(tokens.access, user);
@@ -105,11 +105,28 @@ export function fakeAuth(people: Record<string, { user: string; password: string
     return tokens;
   };
   return {
-    async signIn(email, password) { const person = people[email]; return person?.password === password ? issue(person.user) : null; },
+    async signIn(email, password) { const person = people[email]; return person && person.password === password ? issue(person.user) : null; },
     async refresh(token) { const user = refresh.get(token); refresh.delete(token); return user ? issue(user) : null; },
     async user(token) { return access.get(token) ?? null; },
     async signOut(token) { access.delete(token); },
+    async invite(email) {
+      if (people[email]?.password) return null;
+      const user = people[email]?.user ?? randomUUID();
+      if (!people[email]) await pool!.query('insert into auth.users values ($1, $2)', [user, email]);
+      people[email] = { user, password: '' };
+      mailbox.set(email, randomUUID());
+      return user;
+    },
+    async recover(email) { if (people[email]) mailbox.set(email, randomUUID()); },
+    async setPassword(_kind, code, password) {
+      const email = [...mailbox].find(([, sent]) => sent === code)?.[0];
+      if (!email) return null;
+      mailbox.delete(email);
+      people[email]!.password = password;
+      return issue(people[email]!.user);
+    },
     expire: () => access.clear(),
+    mailbox,
   };
 }
 
