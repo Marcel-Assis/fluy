@@ -42,7 +42,7 @@ export function Shell() {
   }
   return (
     <div className="shell">
-      <header className="side">
+      <header className="top">
         <span className="logo">fluy</span>
         {session.organizations.length > 1 ? (
           <label className="organization">Clínica

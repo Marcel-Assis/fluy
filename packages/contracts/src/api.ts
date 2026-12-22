@@ -38,7 +38,7 @@ export interface RegisterInput {
   performed_on: string | null;
   confirm_repeated?: boolean;
 }
-export type ExamCommand = { kind: 'stage'; stage: ExamStage } | { kind: 'perform'; date: string };
+export type ExamCommand = { kind: 'perform'; date: string };
 
 /** Erros que a tela trata de forma própria. */
 export interface PortalExam {

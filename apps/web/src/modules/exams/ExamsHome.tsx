@@ -8,18 +8,7 @@ import { LinkDialog, type Contact } from './LinkDialog.tsx';
 import { RegisterExam } from './RegisterExam.tsx';
 import { PublishedResult, SendResult } from './ResultDialog.tsx';
 
-const groups: [Urgency, string][] = [['late', 'Atrasados'], ['today', 'Vencem hoje'], ['on_time', 'No prazo'], ['waiting', 'A realizar']];
-const steps = { requested: ['Registrado', 1], waiting: ['Aguardando', 1], processing: ['Em análise', 2], review: ['Em revisão', 3], published: ['Pronto', 4], cancelled: ['Cancelado', 0] } as const;
-
-function nextStep(exam: PanelExam, today: string): { label: string; command: ExamCommand } | null {
-  if (exam.stage === 'processing') return { label: 'Passar para revisão', command: { kind: 'stage', stage: 'review' } };
-  if (exam.stage === 'requested' || exam.stage === 'waiting') return { label: 'Marcar como feito', command: { kind: 'perform', date: today } };
-  return null;
-}
-
-const viewKey = 'fluy-exams-view';
-type View = 'board' | 'list' | 'published';
-
+const groups: [Urgency, string][] = [['late', 'Atrasados'], ['today', 'Hoje'], ['on_time', 'Próximos'], ['waiting', 'A fazer']];
 export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState('');
@@ -29,7 +18,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const [search, setSearch] = useState('');
   const [unitId, setUnitId] = useState('');
   const [onlyMine, setOnlyMine] = useState(true);
-  const [view, setView] = useState<View>(() => (localStorage.getItem(viewKey) === 'list' ? 'list' : 'board'));
+  const [showPublished, setShowPublished] = useState(false);
   const [published, setPublished] = useState<PanelExam[]>();
   const [sending, setSending] = useState<PanelExam>();
   const [opened, setOpened] = useState<PanelExam>();
@@ -45,7 +34,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     try {
       const [current, sent] = await Promise.all([
         api<Panel>('GET', '/api/exams', undefined, organization.id),
-        view === 'published' ? api<PanelExam[]>('GET', '/api/exams/published', undefined, organization.id) : undefined,
+        showPublished ? api<PanelExam[]>('GET', '/api/exams/published', undefined, organization.id) : undefined,
       ]);
       setPanel(current);
       if (sent) setPublished(sent);
@@ -53,7 +42,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     } catch (failure) {
       failed(failure);
     }
-  }, [organization.id, view, failed]);
+  }, [organization.id, showPublished, failed]);
   useEffect(() => {
     void load();
     // Quem deixa a tela aberta o dia todo vê os prazos atualizados ao voltar para ela.
@@ -62,11 +51,6 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [load]);
 
-  function show(next: View) {
-    setView(next);
-    // Ao voltar outro dia, a tela abre nos exames em andamento.
-    if (next !== 'published') localStorage.setItem(viewKey, next);
-  }
   /** Aviso no topo, com a opção de avisar o tutor quando fizer sentido. */
   function setNotice(message: string, next?: Contact) {
     setNoticeText(message);
@@ -79,7 +63,8 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     void load();
   }
 
-  async function advance(exam: PanelExam, command: ExamCommand) {
+  async function markDone(exam: PanelExam, today: string) {
+    const command: ExamCommand = { kind: 'perform', date: today };
     setBusy(exam.id);
     setNotice('');
     try {
@@ -101,24 +86,19 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const isDoctor = panel.professionals.some((item) => item.mine);
   const inScope = (exam: PanelExam) => (!isDoctor || !onlyMine || exam.mine) && (!unitId || exam.unitId === unitId);
   const scoped = panel.exams.filter(inScope);
-  const board = view === 'board';
-  const visible = (view === 'published' ? published ?? [] : scoped).filter((exam) => inScope(exam) && matches(exam, search));
+  const visible = (showPublished ? published ?? [] : scoped).filter((exam) => inScope(exam) && matches(exam, search));
   const row = (exam: PanelExam) => {
-    const [label, step] = steps[exam.stage];
-    const next = can('exams.manage') ? nextStep(exam, panel.today) : null;
-    const ready = can('exams.publish') && (exam.stage === 'processing' || exam.stage === 'review');
     return (
       <li key={exam.id}>
         <div className="pet"><strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && !unitId && `, ${exam.unit}`}</span>{exam.performedOn && <span>Feito em {shortDate(exam.performedOn)} por {exam.performer}</span>}</div>
         <div className="tutor">{exam.tutor && <b>{exam.tutor}</b>}<span>{formatPhone(exam.phone)}</span></div>
-        <div className="step">{label}<span className="bar" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= step ? 'done' : ''} />)}</span></div>
         {exam.publishedAt
           ? <div className="due"><strong>Publicado</strong><span>em {new Date(exam.publishedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span></div>
           : <div className="due"><strong>{dueText(exam.dueOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `Com ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
         <div className="action">
-          {ready && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}>Enviar resultado</button>}
+          {can('exams.publish') && exam.stage === 'processing' && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}>Enviar resultado</button>}
           {exam.reportId && <button className="secondary" onClick={() => { setNotice(''); setOpened(exam); }} aria-label={`Ver resultado: ${exam.type} de ${exam.pet}`}>Ver resultado</button>}
-          {next && <button className="secondary" disabled={busy === exam.id} onClick={() => advance(exam, next.command)} aria-label={`${next.label}: ${exam.type} de ${exam.pet}`}>{next.label}</button>}
+          {can('exams.manage') && exam.stage === 'requested' && <button className="secondary" disabled={busy === exam.id} onClick={() => markDone(exam, panel.today)} aria-label={`Marcar como feito: ${exam.type} de ${exam.pet}`}>Marcar como feito</button>}
           {!exam.reportId && can('core.links') && <button className="link" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: false })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}>Avisar tutor</button>}
         </div>
       </li>
@@ -151,28 +131,18 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
             <button aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>Todos</button>
           </div>
         )}
-        <div className="chips" role="group" aria-label="Como mostrar">
-          <button aria-pressed={board} onClick={() => show('board')}>Quadro</button>
-          <button aria-pressed={view === 'list'} onClick={() => show('list')}>Lista</button>
-          <button aria-pressed={view === 'published'} onClick={() => show('published')}>Publicados</button>
+        <div className="chips" role="group" aria-label="Situação dos exames">
+          <button aria-pressed={!showPublished} onClick={() => setShowPublished(false)}>Em andamento</button>
+          <button aria-pressed={showPublished} onClick={() => setShowPublished(true)}>Prontos</button>
         </div>
       </div>
       <div role="status">{notice && <div className="notice"><p>{notice}</p>{suggested && can('core.links') && <button className="primary" onClick={() => setContact(suggested)}>Avisar tutor</button>}</div>}</div>
       {error && <p className="error" role="alert">{error}</p>}
-      {!visible.length && <p className="empty">{search ? 'Nenhum exame encontrado.' : view === 'published' ? (published ? 'Nenhum resultado publicado.' : 'Carregando') : 'Nenhum exame em andamento.'}</p>}
-      <div className={board ? 'board' : 'list'}>
-        {view === 'published' && visible.length > 0 && <section className="group"><h2>Publicados<span className="count">{visible.length}</span></h2><ul>{visible.map((exam) => row(exam))}</ul></section>}
-        {view !== 'published' && groups.map(([kind, title]) => {
-          const exams = visible.filter((exam) => urgency(exam, panel.today) === kind);
-          // O quadro mantém as colunas no lugar mesmo vazias; a lista só mostra o que tem exame.
-          return (board || exams.length > 0) && (
-            <section key={kind} className={`group ${kind}`}>
-              <h2>{title}<span className="count">{exams.length}</span></h2>
-              {exams.length > 0 ? <ul>{exams.map((exam) => row(exam))}</ul> : <p className="muted">Nenhum exame</p>}
-            </section>
-          );
-        })}
-      </div>
+      {!visible.length && <p className="empty">{search ? 'Nenhum exame encontrado.' : showPublished ? (published ? 'Nenhum resultado publicado.' : 'Carregando') : 'Nenhum exame em andamento.'}</p>}
+      {showPublished ? visible.length > 0 && <section className="group"><ul>{visible.map(row)}</ul></section> : groups.map(([kind, title]) => {
+        const exams = visible.filter((exam) => urgency(exam, panel.today) === kind);
+        return exams.length > 0 && <section key={kind} className={`group ${kind}`}><h2>{title}<span>{exams.length}</span></h2><ul>{exams.map(row)}</ul></section>;
+      })}
       {opened && (
         <PublishedResult organization={organization} exam={opened} onSignedOut={onSignedOut} onClose={() => setOpened(undefined)} onDone={finished}
           onReplace={() => { setSending(opened); setOpened(undefined); }}

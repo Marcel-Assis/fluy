@@ -56,13 +56,15 @@ test('entra, registra, vê no painel, avança etapa e sai', async () => {
   const known = await call('POST', '/api/exams/customers', { unit_id: clinic.unit, phone: '11955550101' });
   expect(known.body).toMatchObject([{ name: null, pets: [{ name: 'Thor' }] }]);
   // O nome do tutor, opcional, completa um cadastro que ainda não tinha nome.
-  await call('POST', '/api/exams', input(clinic, { customer_id: known.body[0].id, customer_name: 'Maria Oliveira', type_ids: [clinic.bloodTest] }));
+  await call('POST', '/api/exams', input(clinic, { customer_id: known.body[0].id, customer_name: 'Maria Oliveira', type_ids: [clinic.bloodTest], performed_on: null }));
   const both = (await call('GET', '/api/exams')).body as Panel;
   expect(both.exams.map((exam) => exam.tutor)).toEqual(['Maria Oliveira', 'Maria Oliveira']);
   const panel = { ...both, exams: both.exams.filter((exam) => exam.type === 'Radiografia') };
   expect(panel.exams).toMatchObject([{ pet: 'Thor', type: 'Radiografia', mine: true, stage: 'processing', version: 1 }]);
   expect(panel.types).toHaveLength(2);
-  const change = { id: panel.exams[0]!.id, version: 1, command: { kind: 'stage', stage: 'review' } };
+  const waiting = both.exams.find((exam) => exam.type !== 'Radiografia')!;
+  expect(waiting.stage).toBe('requested');
+  const change = { id: waiting.id, version: 1, command: { kind: 'perform', date: both.today } };
   expect((await call('POST', '/api/exams/change', change)).body).toEqual({ version: 2 });
   expect(await call('POST', '/api/exams/change', change)).toMatchObject({ status: 409, body: { code: 'stale' } });
   expect((await call('DELETE', '/api/session')).status).toBe(200);
@@ -125,7 +127,7 @@ test('envia laudo e imagem, publica, substitui e retira', async () => {
   expect((await call('POST', '/api/exams/publish', { id, version: 2, report: second, reason: 'Laudo corrigido' })).status).toBe(200);
   expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ reportId: second, imageIds: [] }]);
   expect((await call('POST', '/api/exams/withdraw', { id, version: 3, reason: 'Pet errado' })).status).toBe(200);
-  expect((await call('GET', '/api/exams')).body.exams).toMatchObject([{ id, stage: 'review' }]);
+  expect((await call('GET', '/api/exams')).body.exams).toMatchObject([{ id, stage: 'processing' }]);
 
   const outsider = browser(other, other.org, files);
   await outsider.signIn();

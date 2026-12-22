@@ -11,7 +11,7 @@ begin
   -- Trava o exame para que dois envios ao mesmo tempo não disputem o número da versão.
   select e.stage into exam_stage from exams.exams e where e.organization_id = org and e.id = p_exam for update;
   if not found then raise exception using errcode = '42501', message = 'Exame indisponível'; end if;
-  if exam_stage not in ('processing', 'review', 'published') then
+  if exam_stage not in ('processing', 'published') then
     raise exception using errcode = '22023', message = 'O exame precisa estar feito antes de receber o laudo';
   end if;
   path := org || '/' || p_exam || '/' || file || '.pdf';

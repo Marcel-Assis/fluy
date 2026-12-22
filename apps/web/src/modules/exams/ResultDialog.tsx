@@ -116,7 +116,7 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
     setError('');
     try {
       await api('POST', '/api/exams/withdraw', { id: exam.id, version: exam.version, reason: reason.trim() }, organization.id);
-      onDone(`Resultado de ${exam.pet} retirado. O exame voltou para a revisão.`);
+      onDone(`Resultado de ${exam.pet} retirado. O exame voltou para a lista em andamento.`);
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'signed_out') return onSignedOut();
       setError(messageOf(caught));

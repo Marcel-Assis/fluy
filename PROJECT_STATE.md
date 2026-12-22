@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapas 4 (laudo e imagens) e 5 (página do tutor) em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapas 4 (laudo e imagens) e 5 (página do tutor) em revisão, visual novo em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -30,7 +30,7 @@ Validade do link é informada pela API a cada emissão; o valor padrão ainda é
 - Unidades dentro da mesma clínica, a pedido do fundador em 22/12/2026. Elas dividem tutores e pets, com opção de não dividir, como ele confirmou no mesmo dia. [Como funciona](supabase/README.md).
 - Cor por clínica, guardada no banco.
 - As migrações da etapa 2 foram editadas para incluir unidades, porque nenhum banco foi criado com elas. Depois do primeiro banco real, só migração nova.
-- Ajustes pedidos pelo fundador em 22/12/2026: registro com WhatsApp, pet, nome do tutor opcional, data do exame e quem o fez; prazo contado da data do exame; visão em quadro por prazo, além da lista.
+- Ajustes pedidos pelo fundador em 22/12/2026: registro com WhatsApp, pet, nome do tutor opcional, data do exame e quem o fez; prazo contado da data do exame; lista agrupada por prazo (o quadro por colunas saiu com o visual novo).
 Ainda faltam: tela para administrar equipe, unidades, compartilhamento de cadastro, cor, tipos de exame e feriados; segundo fator no login; recuperação de senha.
 
 ## Etapa 4 — laudo e imagens
@@ -48,6 +48,10 @@ Falta: limpar arquivos de envios interrompidos, que ficam guardados sem aparecer
 - O código fica depois do `#` do endereço, então não chega ao servidor no pedido da página nem aos registros dele.
 - Validade do link: 90 dias (`linkDays`), proposta a confirmar com o fundador e a clínica.
 Falta: saber se o tutor já viu o resultado.
+
+## Visual e etapas do exame
+- Visual "Limpo", escolhido pelo fundador em 22/12/2026 entre três opções: fundo branco, linhas finas e a cor da empresa só em botões e destaques.
+- Etapas: a fazer, em andamento e pronto. O passo de revisão saiu do banco, da API e das telas. O tutor vê só "em andamento", com a data prevista, e "pronto".
 
 ## Aguardam o fundador
 Validade do link do tutor, visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
