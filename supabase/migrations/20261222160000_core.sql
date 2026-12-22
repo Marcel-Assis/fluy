@@ -14,6 +14,8 @@ create table core.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 120),
   timezone text not null default 'America/Sao_Paulo',
+  -- Falso: cada unidade só encontra os clientes que ela mesma atendeu. Pode mudar a qualquer momento, sem perda.
+  share_customers boolean not null default true,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -23,7 +25,7 @@ create table core.organization_modules (
   enabled_at timestamptz not null default now(),
   primary key (organization_id, module)
 );
--- Unidades da mesma empresa compartilham clientes e pets. Empresas diferentes não compartilham nada.
+-- Unidades da mesma empresa compartilham clientes e pets, a menos que ela desligue share_customers. Empresas diferentes não compartilham nada.
 create table core.units (
   organization_id uuid not null references core.organizations(id),
   id uuid not null default gen_random_uuid(),
@@ -74,6 +76,16 @@ create table core.customers (
   primary key (organization_id, id)
 );
 create index customers_phone_idx on core.customers (organization_id, phone);
+-- Unidades que já atenderam o cliente. Registrado sempre, para valer se o compartilhamento for desligado.
+create table core.customer_units (
+  organization_id uuid not null,
+  customer_id uuid not null,
+  unit_id uuid not null,
+  primary key (organization_id, customer_id, unit_id),
+  foreign key (organization_id, customer_id) references core.customers (organization_id, id),
+  foreign key (organization_id, unit_id) references core.units (organization_id, id)
+);
+create index customer_units_unit_idx on core.customer_units (organization_id, unit_id);
 create table core.beneficiaries (
   organization_id uuid not null,
   id uuid not null default gen_random_uuid(),
@@ -200,6 +212,14 @@ create function core.staff_units() returns setof uuid language sql stable set se
     select 1 from core.membership_units x where x.organization_id = u.organization_id and x.user_id = m.user_id and x.unit_id = u.id))
 $$;
 
+create function core.shares_customers() returns boolean language sql stable set search_path = '' as
+$$ select share_customers from core.organizations where id = core.current_organization() $$;
+-- Clientes que podem ser encontrados ao registrar algo nesta unidade.
+create function core.customers_in_unit(p_unit uuid) returns setof uuid language sql stable set search_path = '' as $$
+  select c.id from core.customers c where c.organization_id = core.current_organization() and (core.shares_customers() or exists (
+    select 1 from core.customer_units x where x.organization_id = c.organization_id and x.customer_id = c.id and x.unit_id = p_unit))
+$$;
+
 create function core.audit(p_type text, p_id uuid, p_action text, p_reason text default null, p_metadata jsonb default '{}')
 returns void language sql set search_path = '' as $$
   insert into core.audit_events (organization_id, user_id, entity_type, entity_id, action, reason, metadata)
@@ -212,7 +232,7 @@ create function core.name_key(p_name text) returns text language sql immutable s
 $$;
 
 -- Encontra ou cria o cliente pelo celular. FL001: a pessoa precisa escolher entre cadastros.
-create function core.resolve_customer(p_phone text, p_name text, p_customer uuid, p_new boolean) returns uuid
+create function core.resolve_customer(p_unit uuid, p_phone text, p_name text, p_customer uuid, p_new boolean) returns uuid
 language plpgsql set search_path = '' as $$
 declare
   org uuid := core.current_organization();
@@ -227,10 +247,12 @@ begin
   -- Duas pessoas registrando o mesmo celular ao mesmo tempo não criam dois cadastros.
   perform pg_advisory_xact_lock(hashtextextended(org::text || p_phone, 0));
   if p_customer is not null then
-    select id into result from core.customers where organization_id = org and id = p_customer and phone = p_phone;
+    select id into result from core.customers where organization_id = org and id = p_customer and phone = p_phone
+      and id in (select core.customers_in_unit(p_unit));
     if result is null then raise exception using errcode = '42501', message = 'Cliente indisponível'; end if;
   elsif not coalesce(p_new, false) then
-    select array_agg(id) into found_ids from core.customers where organization_id = org and phone = p_phone;
+    select array_agg(id) into found_ids from core.customers where organization_id = org and phone = p_phone
+      and id in (select core.customers_in_unit(p_unit));
     if cardinality(found_ids) > 1 then
       raise exception using errcode = 'FL001', message = 'Há mais de um cadastro com este celular';
     end if;
@@ -243,12 +265,15 @@ begin
     end if;
   end if;
   if result is null then
-    insert into core.customers (organization_id, phone, name) values (org, p_phone, clean_name) returning id into result;
+    -- Sem RETURNING: com cadastro separado, o cliente só fica visível depois de ligado à unidade.
+    result := gen_random_uuid();
+    insert into core.customers (organization_id, id, phone, name) values (org, result, p_phone, clean_name);
     perform core.audit('customer', result, 'registered');
   elsif clean_name is not null then
     update core.customers set name = clean_name, version = version + 1, updated_at = now()
     where organization_id = org and id = result and name is null;
   end if;
+  insert into core.customer_units (organization_id, customer_id, unit_id) values (org, result, p_unit) on conflict do nothing;
   return result;
 end $$;
 
@@ -377,19 +402,27 @@ begin
   end loop;
 end $$;
 
+-- Cadastro separado por unidade, quando a empresa escolhe assim. Vale para clientes e pets.
+create policy staff_unit on core.customer_units as restrictive to fluy_api
+  using (unit_id in (select core.staff_units())) with check (unit_id in (select core.staff_units()));
+create policy staff_unit_select on core.customers as restrictive for select to fluy_api
+  using ((select core.shares_customers()) or id in (select x.customer_id from core.customer_units x));
+create policy staff_unit on core.beneficiaries as restrictive to fluy_api
+  using (customer_id in (select c.id from core.customers c)) with check (customer_id in (select c.id from core.customers c));
+
 revoke all on all tables in schema core from public;
 revoke all on all functions in schema core from public;
 grant usage on schema core to fluy_api;
 grant select on core.organizations, core.organization_modules, core.units, core.memberships, core.membership_units, core.membership_permissions,
-  core.customers, core.beneficiaries, core.access_events, core.audit_events, core.idempotency_keys to fluy_api;
+  core.customers, core.customer_units, core.beneficiaries, core.access_events, core.audit_events, core.idempotency_keys to fluy_api;
 grant select (organization_id, id, customer_id, created_by, created_at, expires_at, revoked_at, failed_attempts)
   on core.access_links to fluy_api;
-grant insert on core.customers, core.beneficiaries, core.access_links, core.audit_events, core.idempotency_keys to fluy_api;
+grant insert on core.customers, core.customer_units, core.beneficiaries, core.access_links, core.audit_events, core.idempotency_keys to fluy_api;
 grant update (phone, name, version, updated_at) on core.customers to fluy_api;
 grant update (revoked_at) on core.access_links to fluy_api;
 grant update (response) on core.idempotency_keys to fluy_api;
 grant execute on function core.current_organization(), core.current_staff(), core.set_staff_context(uuid, uuid),
-  core.require_permission(text), core.staff_units(), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
-  core.resolve_customer(text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
+  core.require_permission(text), core.staff_units(), core.shares_customers(), core.customers_in_unit(uuid), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
+  core.resolve_customer(uuid, text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
   core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer), core.revoke_access_links(uuid),
   core.open_access_link(bytea), core.confirm_access_link(bytea, text, bytea) to fluy_api;

@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluída, com ajustes em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -27,10 +27,11 @@ Validade do link é informada pela API a cada emissão; o valor padrão ainda é
 
 ## Etapa 3 — equipe
 - Login pelo Supabase Auth com sessão em cookie que a página não lê, registro de exame, painel de prazos e mudança de etapa.
-- Unidades dentro da mesma clínica, a pedido do fundador em 22/12/2026. Unidades dividirem tutores e pets é suposição, à espera da confirmação dele. [Como funciona](supabase/README.md).
+- Unidades dentro da mesma clínica, a pedido do fundador em 22/12/2026. Elas dividem tutores e pets, com opção de não dividir, como ele confirmou no mesmo dia. [Como funciona](supabase/README.md).
 - Cor por clínica, guardada no banco.
 - As migrações da etapa 2 foram editadas para incluir unidades, porque nenhum banco foi criado com elas. Depois do primeiro banco real, só migração nova.
-Ainda faltam: tela para administrar equipe, unidades, tipos de exame e feriados; segundo fator no login; recuperação de senha.
+- Ajustes pedidos pelo fundador em 22/12/2026: registro com WhatsApp, pet, nome do tutor opcional, data do exame e quem o fez; prazo contado da data do exame; visão em quadro por prazo, além da lista.
+Ainda faltam: tela para administrar equipe, unidades, compartilhamento de cadastro, cor, tipos de exame e feriados; segundo fator no login; recuperação de senha.
 
 ## Aguardam o fundador
 Verificação de arquivos e seu custo (P029), visibilidade dos repositórios (P032) e criação de um projeto Supabase do Fluy.
@@ -39,7 +40,7 @@ Verificação de arquivos e seu custo (P029), visibilidade dos repositórios (P0
 Documentos: leitura dos dois repositórios em 22/12/2026.
 Etapa 1: `npm run check` executado localmente em 22/12/2026 com Node 22.24: fronteiras sem problemas, tipos corretos, 10 de 10 testes aprovados, build da interface e simulação de publicação da API (`wrangler deploy --dry-run`) concluídos; `npm audit` sem vulnerabilidades. Não executados: testes de navegador e publicação.
 Etapa 2: `npm run test:db` executado localmente em 22/12/2026 com Postgres 16: 14 de 14 testes aprovados, com isolamento entre empresas, permissões, registros simultâneos, publicação e link. Com o filtro de empresa removido de propósito, o teste de isolamento falhou, como esperado. Não executado em um projeto Supabase.
-Etapa 3: em 22/12/2026, localmente, `npm run test:db` com 18 de 18 testes aprovados e `npm run check` com todos os testes aprovados. No Chrome, em 1280 e 390 pixels, com login de mentira: entrada, senha errada, registro, aviso de exame repetido, mudança de etapa, filtros e saída. O login real do Supabase e a publicação na Cloudflare não foram testados.
+Etapa 3: em 22/12/2026, localmente, `npm run test:db` com 21 de 21 testes aprovados e `npm run check` com todos os testes aprovados. No Chrome, em 1280 e 390 pixels, com login de mentira: entrada, senha errada, registro, aviso de exame repetido, mudança de etapa, filtros e saída. O login real do Supabase e a publicação na Cloudflare não foram testados.
 
 ---
 

@@ -10,7 +10,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 
 ## Clínicas e unidades
 - Cada clínica é uma empresa (`core.organizations`). Clínicas diferentes não compartilham nada.
-- Uma clínica tem uma ou mais unidades (`core.units`), que compartilham tutores e pets.
+- Uma clínica tem uma ou mais unidades (`core.units`), que compartilham tutores e pets. A clínica pode desligar isso (`core.organizations.share_customers`): cada unidade passa a encontrar só quem ela atendeu, e religar não perde nada.
 - Cada exame pertence a uma unidade. A pessoa da equipe só vê exames, laudos e imagens das unidades em que está (`core.membership_units`), ou de todas, com `all_units`.
 - As permissões são da pessoa e valem em todas as unidades dela.
 - O tutor recebe um link só e vê os exames dele em todas as unidades.

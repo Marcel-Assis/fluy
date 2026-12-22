@@ -6,7 +6,7 @@ export interface Session { organizations: Organization[] }
 
 export interface PanelExam {
   id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
-  responsible: string; mine: boolean; stage: ExamStage; performedOn: string | null; dueOn: string | null;
+  responsible: string; mine: boolean; stage: ExamStage; performedOn: string | null; performer: string | null; dueOn: string | null;
 }
 export interface Option { id: string; name: string }
 export interface Panel {
@@ -30,7 +30,11 @@ export interface RegisterInput {
   type_ids: string[];
   professional_id?: string;
   laboratory_id?: string;
-  performed: boolean;
+  /** Quem fez, se não for o responsável por enviar o resultado. */
+  performer_professional_id?: string;
+  performer_laboratory_id?: string;
+  /** AAAA-MM-DD, ou nulo se ainda não foi feito. */
+  performed_on: string | null;
   confirm_repeated?: boolean;
 }
 export type ExamCommand = { kind: 'stage'; stage: ExamStage } | { kind: 'perform'; date: string };

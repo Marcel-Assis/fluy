@@ -53,9 +53,13 @@ test('entra, registra, vê no painel, avança etapa e sai', async () => {
   const session = (await signIn()).body as Session;
   expect(session.organizations).toMatchObject([{ id: clinic.org, brandColor: '#00a99d', person: 'Pessoa Exemplo', units: [{ id: clinic.unit, name: 'Unidade Centro' }] }]);
   expect((await call('POST', '/api/exams', input(clinic))).status).toBe(200);
-  const known = await call('POST', '/api/exams/customers', { phone: '11955550101' });
+  const known = await call('POST', '/api/exams/customers', { unit_id: clinic.unit, phone: '11955550101' });
   expect(known.body).toMatchObject([{ name: null, pets: [{ name: 'Thor' }] }]);
-  const panel = (await call('GET', '/api/exams')).body as Panel;
+  // O nome do tutor, opcional, completa um cadastro que ainda não tinha nome.
+  await call('POST', '/api/exams', input(clinic, { customer_id: known.body[0].id, customer_name: 'Maria Oliveira', type_ids: [clinic.bloodTest] }));
+  const both = (await call('GET', '/api/exams')).body as Panel;
+  expect(both.exams.map((exam) => exam.tutor)).toEqual(['Maria Oliveira', 'Maria Oliveira']);
+  const panel = { ...both, exams: both.exams.filter((exam) => exam.type === 'Radiografia') };
   expect(panel.exams).toMatchObject([{ pet: 'Thor', type: 'Radiografia', mine: true, stage: 'processing', version: 1 }]);
   expect(panel.types).toHaveLength(2);
   const change = { id: panel.exams[0]!.id, version: 1, command: { kind: 'stage', stage: 'review' } };
@@ -88,7 +92,7 @@ test('empresa de outro cliente, permissão ausente e entrada inválida são recu
   expect((await viewer.call('POST', '/api/exams', input(desk))).status).toBe(403);
   const mine = browser(clinic);
   await mine.signIn();
-  for (const body of [input(clinic, { phone: '1133334444' }), input(clinic, { type_ids: ['x'] }), input(clinic, { extra: 1 }), {}]) {
+  for (const body of [input(clinic, { phone: '1133334444' }), input(clinic, { type_ids: ['x'] }), input(clinic, { extra: 1 }), input(clinic, { performed_on: '2026-02-30' }), {}]) {
     expect((await mine.call('POST', '/api/exams', body)).status).toBe(400);
   }
   expect((await mine.call('POST', '/api/exams/change', { id: randomUUID(), version: 1, command: { kind: 'cancel', reason: 'x' } })).status).toBe(400);

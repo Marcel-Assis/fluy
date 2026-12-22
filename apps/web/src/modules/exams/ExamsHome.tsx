@@ -6,7 +6,7 @@ import { api, ApiError, messageOf } from '../../api.ts';
 import { dueText, greeting, matches, shortDate } from './format.ts';
 import { RegisterExam } from './RegisterExam.tsx';
 
-const groups: [Urgency, string][] = [['late', 'Atrasados'], ['today', 'Vencem hoje'], ['on_time', 'No prazo'], ['waiting', 'Aguardando realização']];
+const groups: [Urgency, string][] = [['late', 'Atrasados'], ['today', 'Vencem hoje'], ['on_time', 'No prazo'], ['waiting', 'A realizar']];
 const steps = { requested: ['Registrado', 1], waiting: ['Aguardando', 1], processing: ['Em análise', 2], review: ['Em revisão', 3], published: ['Pronto', 4], cancelled: ['Cancelado', 0] } as const;
 
 function nextStep(exam: PanelExam, today: string): { label: string; command: ExamCommand } | null {
@@ -15,6 +15,8 @@ function nextStep(exam: PanelExam, today: string): { label: string; command: Exa
   return null;
 }
 
+const viewKey = 'fluy-exams-view';
+
 export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState('');
@@ -22,6 +24,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const [search, setSearch] = useState('');
   const [unitId, setUnitId] = useState('');
   const [onlyMine, setOnlyMine] = useState(true);
+  const [board, setBoard] = useState(() => localStorage.getItem(viewKey) !== 'list');
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState('');
   const can = (permission: string) => organization.permissions.includes(permission);
@@ -46,6 +49,11 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [load]);
 
+  function show(asBoard: boolean) {
+    setBoard(asBoard);
+    localStorage.setItem(viewKey, asBoard ? 'board' : 'list');
+  }
+
   async function advance(exam: PanelExam, command: ExamCommand) {
     setBusy(exam.id);
     setNotice('');
@@ -68,6 +76,19 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const isDoctor = panel.professionals.some((item) => item.mine);
   const scoped = panel.exams.filter((exam) => (!isDoctor || !onlyMine || exam.mine) && (!unitId || exam.unitId === unitId));
   const visible = scoped.filter((exam) => matches(exam, search));
+  const row = (exam: PanelExam) => {
+    const [label, step] = steps[exam.stage];
+    const next = can('exams.manage') ? nextStep(exam, panel.today) : null;
+    return (
+      <li key={exam.id}>
+        <div className="pet"><strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && !unitId && `, ${exam.unit}`}</span>{exam.performedOn && <span>Feito em {shortDate(exam.performedOn)} por {exam.performer}</span>}</div>
+        <div className="tutor">{exam.tutor && <b>{exam.tutor}</b>}<span>{formatPhone(exam.phone)}</span></div>
+        <div className="step">{label}<span className="bar" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= step ? 'done' : ''} />)}</span></div>
+        <div className="due"><strong>{dueText(exam.dueOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `Com ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>
+        <div className="action">{next && <button className="secondary" disabled={busy === exam.id} onClick={() => advance(exam, next.command)} aria-label={`${next.label}: ${exam.type} de ${exam.pet}`}>{next.label}</button>}</div>
+      </li>
+    );
+  };
   const pending = scoped.filter((exam) => ['late', 'today'].includes(urgency(exam, panel.today))).length;
 
   return (
@@ -95,33 +116,26 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
             <button aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>Todos</button>
           </div>
         )}
+        <div className="chips" role="group" aria-label="Como mostrar">
+          <button aria-pressed={board} onClick={() => show(true)}>Quadro</button>
+          <button aria-pressed={!board} onClick={() => show(false)}>Lista</button>
+        </div>
       </div>
       <div role="status">{notice && <p className="notice">{notice}</p>}</div>
       {error && <p className="error" role="alert">{error}</p>}
       {!visible.length && <p className="empty">{search ? 'Nenhum exame encontrado.' : 'Nenhum exame em andamento.'}</p>}
-      {groups.map(([kind, title]) => {
-        const exams = visible.filter((exam) => urgency(exam, panel.today) === kind);
-        return exams.length > 0 && (
-          <section key={kind} className={`group ${kind}`}>
-            <h2>{title}<span className="count">{exams.length}</span></h2>
-            <ul>
-              {exams.map((exam) => {
-                const [label, step] = steps[exam.stage];
-                const next = can('exams.manage') ? nextStep(exam, panel.today) : null;
-                return (
-                  <li key={exam.id}>
-                    <div className="pet"><strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && !unitId && `, ${exam.unit}`}</span></div>
-                    <div className="tutor">{exam.tutor ?? 'Tutor sem nome'}<span>{formatPhone(exam.phone)}</span></div>
-                    <div className="step">{label}<span className="bar" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= step ? 'done' : ''} />)}</span></div>
-                    <div className="due"><strong>{dueText(exam.dueOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : exam.responsible}</span></div>
-                    <div className="action">{next && <button className="secondary" disabled={busy === exam.id} onClick={() => advance(exam, next.command)} aria-label={`${next.label}: ${exam.type} de ${exam.pet}`}>{next.label}</button>}</div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+      <div className={board ? 'board' : 'list'}>
+        {groups.map(([kind, title]) => {
+          const exams = visible.filter((exam) => urgency(exam, panel.today) === kind);
+          // O quadro mantém as colunas no lugar mesmo vazias; a lista só mostra o que tem exame.
+          return (board || exams.length > 0) && (
+            <section key={kind} className={`group ${kind}`}>
+              <h2>{title}<span className="count">{exams.length}</span></h2>
+              {exams.length > 0 ? <ul>{exams.map((exam) => row(exam))}</ul> : <p className="muted">Nenhum exame</p>}
+            </section>
+          );
+        })}
+      </div>
       {registering && (
         <RegisterExam organization={organization} panel={panel} unitId={unitId} onSignedOut={onSignedOut} onClose={() => setRegistering(false)}
           onRegistered={(message) => { setRegistering(false); setNotice(message); void load(); }} />

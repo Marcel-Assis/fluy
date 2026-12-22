@@ -31,7 +31,10 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     const mine = panel.professionals.find((item) => item.mine);
     return mine ? `professional:${mine.id}` : '';
   });
+  const [otherSender, setOtherSender] = useState(false);
+  const [sender, setSender] = useState('');
   const [performed, setPerformed] = useState(true);
+  const [performedOn, setPerformedOn] = useState(panel.today);
   const [error, setError] = useState('');
   const [repeated, setRepeated] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,43 +45,52 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     setCustomers(undefined);
     setCustomerId('');
     setPetId('');
-    if (!validPhone) return;
+    if (!validPhone || !unit) return;
     let current = true;
-    api<KnownCustomer[]>('POST', '/api/exams/customers', { phone: validPhone }, organization.id).then((found) => {
+    api<KnownCustomer[]>('POST', '/api/exams/customers', { phone: validPhone, unit_id: unit }, organization.id).then((found) => {
       if (!current) return;
       setCustomers(found);
-      setCustomerId(found.length === 1 ? found[0]!.id : found.length ? '' : another);
+      setCustomerId(found.length === 1 ? found[0]!.id : '');
     }, (failure) => {
       if (!current) return;
       if (failure instanceof ApiError && failure.code === 'signed_out') onSignedOut();
       else setError(messageOf(failure));
     });
     return () => { current = false; };
-  }, [validPhone, organization.id, onSignedOut]);
+  }, [validPhone, unit, organization.id, onSignedOut]);
   // Qualquer mudança desfaz o aviso de exame repetido, para a confirmação valer só para o que foi avisado.
-  useEffect(() => { setRepeated(false); setError(''); }, [phone, customerId, petId, petName, types]);
+  useEffect(() => { setRepeated(false); setError(''); }, [phone, customerId, petId, petName, types, performed, performedOn]);
 
   const customer = customers?.find((item) => item.id === customerId);
-  const typingPet = customerId === another || (customer && (petId === another || !customer.pets.length));
+  const typingPet = customers?.length === 0 || (customer && (petId === another || !customer.pets.length));
+
+  // Também para quem já tem cadastro sem nome: o primeiro nome informado completa o cadastro.
+  const askTutorName = customers?.length === 0 || (customer && !customer.name);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!unit) return setError('Escolha a unidade.');
     if (!validPhone) return setError('Confira o celular: DDD e 9 números.');
     if (!customers) return setError('Aguarde a busca pelo celular terminar.');
-    if (!customerId) return setError('Escolha o tutor.');
+    if (customers.length && !customer) return setError('Escolha o cadastro do tutor.');
     if (typingPet ? !petName.trim() : !petId) return setError('Escolha ou informe o pet.');
     if (!types.length) return setError('Escolha o tipo de exame.');
-    if (!responsible) return setError('Escolha o responsável.');
-    const [kind, id] = responsible.split(':') as [string, string];
+    if (!responsible) return setError(performed ? 'Escolha quem fez o exame.' : 'Escolha quem vai cuidar do exame.');
+    const separateSender = performed && otherSender;
+    if (separateSender && !sender) return setError('Escolha quem vai enviar o resultado.');
+    if (performed && (!performedOn || performedOn > panel.today)) return setError('A data do exame não pode ser no futuro.');
+    const [kind, id] = (separateSender ? sender : responsible).split(':') as [string, string];
+    const [performerKind, performerId] = responsible.split(':') as [string, string];
     const input: RegisterInput = {
       unit_id: unit,
       phone: validPhone,
-      ...(customer ? { customer_id: customer.id } : { new_customer: customers.length > 0, ...(tutorName.trim() && { customer_name: tutorName.trim() }) }),
+      ...(customer && { customer_id: customer.id }),
+      ...(askTutorName && tutorName.trim() && { customer_name: tutorName.trim() }),
       ...(typingPet ? { beneficiary_name: petName.trim() } : { beneficiary_id: petId }),
       type_ids: types,
       ...(kind === 'professional' ? { professional_id: id } : { laboratory_id: id }),
-      performed,
+      ...(separateSender && (performerKind === 'professional' ? { performer_professional_id: performerId } : { performer_laboratory_id: performerId })),
+      performed_on: performed ? performedOn : null,
       ...(repeated && { confirm_repeated: true }),
     };
     // A mesma chave acompanha as novas tentativas do mesmo envio, para a falta de internet não duplicar o exame.
@@ -99,6 +111,14 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     }
   }
 
+  const people = (
+    <>
+      <option value="">Escolha</option>
+      {panel.professionals.map((item) => <option key={item.id} value={`professional:${item.id}`}>{item.name}</option>)}
+      {panel.laboratories.map((item) => <option key={item.id} value={`laboratory:${item.id}`}>{item.name}</option>)}
+    </>
+  );
+
   return (
     <dialog ref={dialog} className="register" aria-labelledby="register-title" onClose={onClose}>
       <form onSubmit={submit} noValidate>
@@ -112,19 +132,18 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
             </select>
           </label>
         )}
-        <label>Celular do tutor
+        <label>WhatsApp do tutor
           <input type="tel" inputMode="tel" autoComplete="off" placeholder="(11) 90000-0000" value={phone} onChange={(event) => setPhone(event.target.value)} />
         </label>
         <div role="status" className="hint">
-          {customers?.length === 0 && 'Celular novo. O tutor será cadastrado.'}
-          {customers?.length === 1 && `${customers[0]!.name ?? 'Tutor sem nome'}, já com cadastro.`}
-          {customers && customers.length > 1 && 'Mais de um tutor usa este celular.'}
+          {customers?.length === 0 && 'Primeiro exame deste celular.'}
+          {customers?.length === 1 && (customers[0]!.name ? `${customers[0]!.name}, já com cadastro.` : 'Celular já cadastrado.')}
+          {customers && customers.length > 1 && 'Há mais de um cadastro com este celular.'}
         </div>
-        {customers && customers.length > 0 && (
-          <fieldset><legend>Tutor</legend>
+        {customers && customers.length > 1 && (
+          <fieldset><legend>Cadastro</legend>
             <div className="chips">
-              {customers.map((item) => <button key={item.id} type="button" aria-pressed={customerId === item.id} onClick={() => { setCustomerId(item.id); setPetId(''); }}>{item.name ?? `Sem nome (${item.pets.map((pet) => pet.name).join(', ') || 'sem pets'})`}</button>)}
-              <button type="button" aria-pressed={customerId === another} onClick={() => { setCustomerId(another); setPetId(''); }}>Outro tutor</button>
+              {customers.map((item) => <button key={item.id} type="button" aria-pressed={customerId === item.id} onClick={() => { setCustomerId(item.id); setPetId(''); }}>{item.name ?? (item.pets.map((pet) => pet.name).join(', ') || 'Sem pets')}</button>)}
             </div>
           </fieldset>
         )}
@@ -137,7 +156,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
           </fieldset>
         )}
         {typingPet && <label>Nome do pet<input value={petName} maxLength={80} autoComplete="off" onChange={(event) => setPetName(event.target.value)} /></label>}
-        {customerId === another && <label>Nome do tutor, se souber<input value={tutorName} maxLength={120} autoComplete="off" onChange={(event) => setTutorName(event.target.value)} /></label>}
+        {askTutorName && <label>Nome do tutor (opcional)<input value={tutorName} maxLength={120} autoComplete="off" onChange={(event) => setTutorName(event.target.value)} /></label>}
         <fieldset><legend>Exame</legend>
           {panel.types.length ? (
             <div className="chips">
@@ -145,14 +164,17 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
             </div>
           ) : <p>Nenhum tipo de exame cadastrado.</p>}
         </fieldset>
-        <label>Responsável
-          <select value={responsible} onChange={(event) => setResponsible(event.target.value)}>
-            <option value="">Escolha</option>
-            {panel.professionals.map((item) => <option key={item.id} value={`professional:${item.id}`}>{item.name}</option>)}
-            {panel.laboratories.map((item) => <option key={item.id} value={`laboratory:${item.id}`}>{item.name}</option>)}
-          </select>
+        {performed && <label>Data do exame<input type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} /></label>}
+        <label className="check"><input type="checkbox" checked={!performed} onChange={(event) => setPerformed(!event.target.checked)} />O exame ainda não foi feito</label>
+        <label>{performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'}
+          <select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
         </label>
-        <label className="check"><input type="checkbox" checked={performed} onChange={(event) => setPerformed(event.target.checked)} />O exame já foi feito. O prazo começa a contar hoje.</label>
+        {performed && <label className="check"><input type="checkbox" checked={otherSender} onChange={(event) => setOtherSender(event.target.checked)} />Outra pessoa vai enviar o resultado</label>}
+        {performed && otherSender && (
+          <label>Quem vai enviar o resultado
+            <select value={sender} onChange={(event) => setSender(event.target.value)}>{people}</select>
+          </label>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary large" disabled={busy}>{busy ? 'Registrando' : repeated ? 'Registrar mesmo assim' : 'Registrar exame'}</button>
       </form>
