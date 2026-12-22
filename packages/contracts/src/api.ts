@@ -47,6 +47,6 @@ export interface PortalExam {
 }
 /** O que o tutor vê pelo link. */
 export interface PortalHome { organization: string; brand_color: string | null; today: string; exams: PortalExam[] }
-export interface PortalEntry { organization: string; brand_color: string | null; confirmed: boolean }
+export interface PortalEntry { organization: string; brand_color: string | null }
 
 export type ErrorCode = 'choose_customer' | 'repeated_exam' | 'stale' | 'key_reused' | 'denied' | 'invalid' | 'signed_out';

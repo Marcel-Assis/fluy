@@ -1,3 +1,4 @@
+import type { PortalEntry } from '@fluy/contracts/api';
 import { transaction } from './database.ts';
 import { json, readJson, Refusal } from './http.ts';
 import type { Route } from './router.ts';
@@ -36,39 +37,23 @@ export function portalRoute(path: string, work: (db: Queryable, session: Uint8Ar
   };
 }
 
-async function readCode(request: Request, services: Services) {
-  if (!(await services.allowLogin(`portal:${request.headers.get('cf-connecting-ip') ?? 'desconhecido'}`))) {
-    throw new Refusal(429, 'Muitas tentativas. Aguarde um minuto.');
-  }
-  const { code, name } = await readJson(request);
-  // A mesma resposta para código inexistente, vencido, cancelado ou bloqueado.
-  if (typeof code !== 'string' || !codePattern.test(code)) throw invalidLink();
-  return { hash: await hashCode(code), name };
-}
-const invalidLink = () => new Refusal(404, 'Este link não funciona mais. Peça um novo à clínica.');
-
-// O código chega no corpo do pedido: no endereço ele fica depois do #, que o navegador não envia ao servidor.
 export const portalRoutes: readonly Route[] = [
   {
     method: 'POST', path: '/api/portal/open',
     async handle(request, services) {
-      const { hash } = await readCode(request, services);
-      const session = await sessionHash(request);
-      const { rows } = await transaction(services, (db) => db.query('select core.open_access_link($1, $2) as entry', [hash, session]));
-      if (!rows[0]!.entry) throw invalidLink();
-      return json(rows[0]!.entry);
-    },
-  },
-  {
-    method: 'POST', path: '/api/portal/confirm',
-    async handle(request, services) {
-      const { hash, name } = await readCode(request, services);
-      if (typeof name !== 'string' || !name.trim() || name.length > 80) throw new Refusal(400, 'Informe o nome do pet.', 'invalid');
+      if (!(await services.allowLogin(`portal:${request.headers.get('cf-connecting-ip') ?? 'desconhecido'}`))) {
+        throw new Refusal(429, 'Muitas tentativas. Aguarde um minuto.');
+      }
+      // O código chega no corpo do pedido: no endereço ele fica depois do #, que o navegador não envia ao servidor.
+      const { code } = await readJson(request);
       const session = createCode();
-      const { rows } = await transaction(services, async (db) => db.query('select core.confirm_access_link($1, $2, $3) as ok', [hash, name, await hashCode(session)]));
-      if (!rows[0]!.ok) throw new Refusal(403, 'Não encontramos este nome. Escreva como a clínica cadastrou. Depois de cinco erros, o link é bloqueado.', 'denied');
-      const response = json({ ok: true });
-      writeCookie(response, sessionCookie, session, 30);
+      const parameters = typeof code === 'string' && codePattern.test(code) ? [await hashCode(code), await sessionHash(request), await hashCode(session)] : null;
+      const entry = parameters && (await transaction(services, (db) => db.query('select core.open_access_link($1, $2, $3) as entry', parameters))).rows[0]!.entry as PortalEntry & { reused: boolean } | null;
+      // A mesma resposta para código inexistente, vencido ou cancelado.
+      if (!entry) throw new Refusal(404, 'Este link não funciona mais. Peça um novo à clínica.');
+      const { reused, ...shown } = entry;
+      const response = json(shown);
+      if (!reused) writeCookie(response, sessionCookie, session, 30);
       return response;
     },
   },

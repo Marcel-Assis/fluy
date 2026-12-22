@@ -76,7 +76,7 @@ legend { padding: 0 0 8px; font-weight: 600; }
 
 .register { width: min(560px, 100%); max-width: none; max-height: 100dvh; padding: 0; border: 0; border-radius: 24px; color: inherit; }
 .register::backdrop { background: rgb(16 26 74 / .55); }
-.register form, .register .content { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.register > form, .register .content { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
 .register .hint:empty { display: none; }
 a { color: var(--strong); }
 .button { display: block; padding: 13px 18px; border-radius: 24px; color: inherit; font-weight: 600; text-align: center; text-decoration: none; }
@@ -85,6 +85,7 @@ a { color: var(--strong); }
 .who { padding: 16px; border-radius: 14px; background: var(--soft); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .who strong { font-size: 22px; font-weight: 600; }
 .register fieldset { gap: 16px; }
+.content form { display: flex; flex-direction: column; gap: 16px; }
 .content .button, .portal-page .button { min-height: 52px; }
 .button.primary { color: #fff; }
 .message { padding: 16px; border: 1px solid var(--line); border-radius: 14px; white-space: pre-line; overflow-wrap: anywhere; }
