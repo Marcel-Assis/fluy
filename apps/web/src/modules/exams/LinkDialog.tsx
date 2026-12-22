@@ -1,5 +1,6 @@
 import type { Organization } from '@fluy/contracts/api';
 import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
+import { Copy, CopyCheck, MessageCircle, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { portalLink } from '../../link.ts';
@@ -63,7 +64,7 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onPhon
   return (
     <dialog ref={dialog} className="register" aria-labelledby="link-title" onClose={onClose}>
       <div className="content">
-        <button type="button" className="link" onClick={() => dialog.current?.close()}>Fechar</button>
+        <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Fechar</button>
         <h1 id="link-title">Avisar tutor</h1>
         <div className="who"><span>Confira o número antes de enviar</span><strong>{formatPhone(contact.phone)}</strong></div>
         {error && <p className="error" role="alert">{error}</p>}
@@ -76,9 +77,9 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onPhon
         ) : message ? (
           <>
             <p className="message">{message}</p>
-            <a className="button primary" href={whatsappLink(contact.phone, message)} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>
-            <button type="button" className="secondary" onClick={copy}>{copied ? 'Mensagem copiada' : 'Copiar mensagem'}</button>
-            {organization.permissions.includes('core.customers') && <button type="button" className="link" onClick={() => setCorrecting(true)}>Corrigir o número</button>}
+            <a className="button primary" href={whatsappLink(contact.phone, message)} target="_blank" rel="noreferrer"><MessageCircle />Abrir no WhatsApp</a>
+            <button type="button" className="secondary" onClick={copy}>{copied ? <CopyCheck /> : <Copy />}{copied ? 'Mensagem copiada' : 'Copiar mensagem'}</button>
+            {organization.permissions.includes('core.customers') && <button type="button" className="link" onClick={() => setCorrecting(true)}><Pencil />Corrigir o número</button>}
           </>
         ) : !error && <p className="hint">Preparando o link</p>}
       </div>

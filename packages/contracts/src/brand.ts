@@ -1,15 +1,11 @@
 /** Cores das telas a partir da cor da empresa, sempre com contraste legível. */
 export interface BrandTheme {
-  brand: string;
-  /** Texto sobre a cor da empresa. */
-  onBrand: string;
   /** Cor da empresa escurecida até servir para texto e botões sobre branco. */
   strong: string;
   soft: string;
 }
 
-export const defaultBrand = '#2340e8';
-const ink = '#101a4a';
+export const defaultBrand = '#007a63';
 
 const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const toHex = (values: number[]) => `#${values.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
@@ -31,5 +27,5 @@ export function brandTheme(color: string | null): BrandTheme {
   let strong = brand;
   // Contra o fundo claro da própria marca, que é mais exigente que o branco.
   for (let step = 1; contrast(strong, soft) < 4.5 && step <= 20; step++) strong = mix(brand, 0, step * 0.05);
-  return { brand, onBrand: contrast('#ffffff', brand) >= 4.5 ? '#ffffff' : ink, strong, soft };
+  return { strong, soft };
 }

@@ -1,4 +1,5 @@
 import type { Session } from '@fluy/contracts/api';
+import { LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, messageOf } from '../api.ts';
 
@@ -27,7 +28,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
         <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Entrando' : 'Entrar'}</button>
+        <button className="primary" disabled={busy}><LogIn />{busy ? 'Entrando' : 'Entrar'}</button>
       </form>
       <p className="hint">Esqueceu a senha? Peça uma nova à administração da clínica.</p>
     </main>

@@ -72,7 +72,7 @@ export const examRoutes: readonly Route[] = [
   staffRoute('POST', '/api/exams/change', 'exams.manage', async (db, request) => {
     const { id, version, command } = await readJson(request);
     const { kind } = (command ?? {}) as Partial<ExamCommand>;
-    if (kind !== 'stage' && kind !== 'perform') throw new Refusal(400, 'Operação inválida.', 'invalid');
+    if (kind !== 'perform') throw new Refusal(400, 'Operação inválida.', 'invalid');
     const { rows } = await db.query('select exams.change_exam($1, $2, $3) as version', [id, version, command]);
     return { version: Number(rows[0]!.version) };
   }),

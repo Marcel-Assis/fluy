@@ -21,12 +21,12 @@ await pool.query("insert into core.units (organization_id, id, name) values ($1,
 await pool.query('update core.memberships set all_units = true where organization_id = $1', [clinic.org]);
 const colleague = randomUUID();
 await pool.query("insert into exams.professionals (organization_id, id, name) values ($1, $2, 'Dr. Lucas')", [clinic.org, colleague]);
-const samples = [['Thor', 'Maria Oliveira', '11955550101', -4, 'review'], ['Pipoca', 'João Mendes', '11955550102', -1, 'processing'],
-  ['Nina', 'Carlos Santos', '11955550103', 0, 'review'], ['Bento', 'Paula Reis', '11955550104', 1, 'processing'], ['Amora', '', '11955550105', 6, 'processing']] as const;
-for (const [pet, tutor, phone, days, stage] of samples) {
+const samples = [['Thor', 'Maria Oliveira', '11955550101', -4], ['Pipoca', 'João Mendes', '11955550102', -1],
+  ['Nina', 'Carlos Santos', '11955550103', 0], ['Bento', 'Paula Reis', '11955550104', 1], ['Amora', '', '11955550105', 6]] as const;
+for (const [pet, tutor, phone, days] of samples) {
   const { exams } = await register(pool, clinic, { beneficiary_name: pet, customer_name: tutor, phone, unit_id: days > 0 ? north : clinic.unit });
-  await pool.query(`update exams.exams set requested_on = requested_on - 10, performed_on = performed_on - 10, stage = $2,
-    due_on = performed_on + $3::int, original_due_on = performed_on + $3::int where id = $1`, [exams[0]!.id, stage, days]);
+  await pool.query(`update exams.exams set requested_on = requested_on - 10, performed_on = performed_on - 10,
+    due_on = performed_on + $2::int, original_due_on = performed_on + $2::int where id = $1`, [exams[0]!.id, days]);
 }
 await register(pool, clinic, { beneficiary_name: 'Luna', phone: '11955550101', type_ids: [clinic.bloodTest], performed_on: null });
 await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });

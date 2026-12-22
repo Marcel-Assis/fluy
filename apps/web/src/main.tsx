@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { portalPath } from './link.ts';
-import '@fontsource-variable/onest';
+import '@fontsource-variable/instrument-sans';
 import './style.css';
 
 const root = document.getElementById('root');
