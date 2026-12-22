@@ -31,8 +31,18 @@ for (const [pet, tutor, phone, days] of samples) {
 await register(pool, clinic, { beneficiary_name: 'Luna', phone: '11955550101', type_ids: [clinic.bloodTest], performed_on: null });
 await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });
 
+const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }, pool);
+// Aqui nenhum e-mail sai: o link de convite ou de senha aparece no terminal.
+const invite = auth.invite, recover = auth.recover;
+auth.invite = async (email) => { const user = await invite(email); show('invite', email); return user; };
+auth.recover = async (email) => { await recover(email); show('recovery', email); };
+function show(kind: string, email: string) {
+  const code = auth.mailbox.get(email);
+  if (code) console.log(`E-mail para ${email}: http://localhost:${port}/senha#${kind}:${code}`);
+}
+
 const services: Services = {
-  auth: fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }),
+  auth,
   files: fakeFiles(),
   // Só o formato é conferido aqui; antivírus não roda na demonstração.
   scan: async () => true,

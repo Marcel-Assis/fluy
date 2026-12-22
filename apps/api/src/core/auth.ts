@@ -1,24 +1,31 @@
 import { Refusal } from './http.ts';
 
 export interface Tokens { access: string; refresh: string }
+export type PasswordCode = 'invite' | 'recovery';
 export interface AuthClient {
   signIn(email: string, password: string): Promise<Tokens | null>;
   refresh(token: string): Promise<Tokens | null>;
   /** Pergunta ao servidor de login a cada pedido, para que uma conta bloqueada perca o acesso logo. */
   user(access: string): Promise<string | null>;
   signOut(access: string): Promise<void>;
+  /** Cria a conta e manda o convite por e-mail. Nulo se a pessoa já tem conta com senha. */
+  invite(email: string): Promise<string | null>;
+  /** Manda o e-mail de nova senha, se a conta existir. */
+  recover(email: string): Promise<void>;
+  /** Troca o código do e-mail pela senha nova. Nulo se o código venceu, já foi usado ou a senha foi recusada. */
+  setPassword(kind: PasswordCode, code: string, password: string): Promise<Tokens | null>;
 }
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Login pelo Supabase Auth. Não há cadastro aberto: contas são criadas pela administração. */
-export function supabaseAuth(url: string, publishableKey: string, fetcher: typeof fetch = fetch): AuthClient {
-  async function call(path: string, access?: string, body?: object): Promise<Record<string, unknown> | null> {
+export function supabaseAuth(url: string, publishableKey: string, secretKey?: string, fetcher: typeof fetch = fetch): AuthClient {
+  async function call(path: string, access?: string, body?: object, method = body ? 'POST' : 'GET', key = publishableKey): Promise<Record<string, unknown> | null> {
     let response: Response;
     try {
       response = await fetcher(new URL(`/auth/v1/${path}`, url), {
-        method: body ? 'POST' : 'GET',
-        headers: { apikey: publishableKey, 'content-type': 'application/json', ...(access && { authorization: `Bearer ${access}` }) },
+        method,
+        headers: { apikey: key, 'content-type': 'application/json', ...(access && { authorization: `Bearer ${access}` }) },
         body: body && JSON.stringify(body),
         signal: AbortSignal.timeout(10_000),
       });
@@ -41,5 +48,18 @@ export function supabaseAuth(url: string, publishableKey: string, fetcher: typeo
       return typeof id === 'string' && uuid.test(id) ? id : null;
     },
     signOut: async (access) => { await call('logout?scope=local', access, {}); },
+    invite: async (email) => {
+      if (!secretKey) throw new Refusal(503, 'O sistema ainda não foi configurado.');
+      const id = (await call('invite', secretKey, { email }, 'POST', secretKey))?.id;
+      return typeof id === 'string' && uuid.test(id) ? id : null;
+    },
+    recover: async (email) => { await call('recover', undefined, { email }); },
+    setPassword: async (kind, code, password) => {
+      const session = tokens(await call('verify', undefined, { type: kind, token_hash: code }));
+      if (!session || !(await call('user', session.access, { password }, 'PUT'))) return null;
+      // Quem trocou a senha por suspeita espera que os outros aparelhos saiam.
+      await call('logout?scope=others', session.access, {});
+      return session;
+    },
   };
 }

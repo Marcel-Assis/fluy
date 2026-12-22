@@ -1,11 +1,13 @@
 import type { Session } from '@fluy/contracts/api';
-import { LogIn } from 'lucide-react';
+import { LogIn, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, messageOf } from '../api.ts';
 
 export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [sent, setSent] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -13,6 +15,12 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
     setBusy(true);
     setError('');
     try {
+      if (forgot) {
+        await api('POST', '/api/password/forgot', { email: data.get('email') });
+        setSent(true);
+        setBusy(false);
+        return;
+      }
       onSignIn(await api('POST', '/api/session', { email: data.get('email'), password: data.get('password') }));
     } catch (failure) {
       setError(messageOf(failure));
@@ -23,14 +31,14 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
   return (
     <main className="sign-in">
       <span className="logo">fluy</span>
-      <h1>Entrar</h1>
-      <form onSubmit={submit}>
+      <h1>{forgot ? 'Esqueci a senha' : 'Entrar'}</h1>
+      {sent ? <p role="status">Se houver uma conta com este e-mail, você vai receber um link para criar outra senha.</p> : <form onSubmit={submit}>
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>
+        {!forgot && <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}><LogIn />{busy ? 'Entrando' : 'Entrar'}</button>
-      </form>
-      <p className="hint">Esqueceu a senha? Peça uma nova à administração da clínica.</p>
+        <button className="primary" disabled={busy}>{forgot ? <Mail /> : <LogIn />}{forgot ? (busy ? 'Enviando' : 'Enviar link') : busy ? 'Entrando' : 'Entrar'}</button>
+      </form>}
+      <button className="link" onClick={() => { setForgot(!forgot); setSent(false); setError(''); }}>{forgot ? 'Voltar para a entrada' : 'Esqueci a senha'}</button>
     </main>
   );
 }

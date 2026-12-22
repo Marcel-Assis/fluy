@@ -1,4 +1,5 @@
 import type { Session } from '@fluy/contracts/api';
+import { minimumPassword } from '@fluy/contracts/permissions';
 import type { Tokens } from './auth.ts';
 import { transaction } from './database.ts';
 import { json, readJson, Refusal } from './http.ts';
@@ -75,6 +76,10 @@ async function sessionOf(services: Services, user: string): Promise<Session> {
   return { organizations: rows[0]!.list as Session['organizations'] };
 }
 
+async function limitAttempts(request: Request, services: Services): Promise<void> {
+  if (!(await services.allowLogin(request.headers.get('cf-connecting-ip') ?? 'desconhecido'))) throw new Refusal(429, 'Muitas tentativas. Aguarde um minuto.');
+}
+
 export const sessionRoutes: readonly Route[] = [
   {
     method: 'GET', path: '/api/session',
@@ -87,9 +92,7 @@ export const sessionRoutes: readonly Route[] = [
   {
     method: 'POST', path: '/api/session',
     async handle(request, services) {
-      if (!(await services.allowLogin(request.headers.get('cf-connecting-ip') ?? 'desconhecido'))) {
-        throw new Refusal(429, 'Muitas tentativas. Aguarde um minuto.');
-      }
+      await limitAttempts(request, services);
       const { email, password } = await readJson(request);
       if (typeof email !== 'string' || typeof password !== 'string' || !email || !password || email.length > 254 || password.length > 256) {
         throw new Refusal(400, 'Informe e-mail e senha.', 'invalid');
@@ -107,6 +110,32 @@ export const sessionRoutes: readonly Route[] = [
       // A saída neste aparelho vale mesmo se o servidor de login não responder.
       if (access) await services.auth.signOut(access).catch(() => {});
       return writeCookies(json({ ok: true }), null);
+    },
+  },
+  {
+    method: 'POST', path: '/api/password/forgot',
+    async handle(request, services) {
+      const { email } = await readJson(request);
+      await limitAttempts(request, services);
+      if (typeof email !== 'string' || !email || email.length > 254) throw new Refusal(400, 'Informe o e-mail.', 'invalid');
+      await services.auth.recover(email.trim());
+      // A mesma resposta com ou sem conta.
+      return json({ ok: true });
+    },
+  },
+  {
+    method: 'POST', path: '/api/password',
+    async handle(request, services) {
+      const { kind, code, password } = await readJson(request);
+      await limitAttempts(request, services);
+      // Conferido antes, porque o código do e-mail só serve uma vez.
+      if (typeof password !== 'string' || password.length < minimumPassword || password.length > 72) {
+        throw new Refusal(400, `A senha precisa ter de ${minimumPassword} a 72 caracteres.`, 'invalid');
+      }
+      const valid = (kind === 'invite' || kind === 'recovery') && typeof code === 'string' && code.length <= 200;
+      const tokens = valid ? await services.auth.setPassword(kind, code, password) : null;
+      if (!tokens) throw new Refusal(400, 'Este link venceu ou já foi usado. Peça outro em "Esqueci a senha".', 'invalid');
+      return writeCookies(json({ ok: true }), tokens);
     },
   },
 ];

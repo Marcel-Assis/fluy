@@ -31,3 +31,22 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 | `FL004` | mesma chave de envio com dados diferentes |
 | `42501` | sem permissão ou registro de outra empresa |
 | `22023` | dado inválido |
+
+## Ligar em um projeto Supabase
+Ainda não foi feito nem testado; o que segue é o que o código espera.
+- E-mails: o link do modelo de convite precisa ser `{{ .SiteURL }}/senha#invite:{{ .TokenHash }}`, e o de nova senha, `{{ .SiteURL }}/senha#recovery:{{ .TokenHash }}`. O cadastro aberto fica desligado: só entra quem foi convidado.
+- Primeira pessoa de cada clínica: criar a conta no painel do Supabase e rodar, como dono do banco, o SQL abaixo. As demais são convidadas em Configurações.
+```sql
+begin;
+with clinic as (insert into core.organizations (name) values ('Clínica Exemplo') returning id),
+  module as (insert into core.organization_modules (organization_id, module) select id, 'exams' from clinic),
+  unit as (insert into core.units (organization_id, name) select id, 'Unidade Centro' from clinic),
+  person as (insert into core.memberships (organization_id, user_id, display_name, all_units)
+    select c.id, u.id, 'Pessoa Exemplo', true from clinic c, auth.users u where u.email = 'pessoa@exemplo.test' returning organization_id, user_id)
+select * from person;
+insert into core.membership_permissions (organization_id, user_id, permission)
+select m.organization_id, m.user_id, p from core.memberships m join auth.users u on u.id = m.user_id,
+  unnest(array['exams.view','exams.register','exams.manage','exams.publish','core.links','core.customers','core.manage']) p
+where u.email = 'pessoa@exemplo.test' on conflict do nothing;
+commit;
+```

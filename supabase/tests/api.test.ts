@@ -13,7 +13,7 @@ afterAll(() => database?.drop());
 
 /** Navegador mínimo: guarda cookies e manda a origem. */
 function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles()) {
-  const auth = fakeAuth({ 'equipe@exemplo.test': { user: clinic.user, password: 'senha-ficticia' } });
+  const auth = fakeAuth({ 'equipe@exemplo.test': { user: clinic.user, password: 'senha-ficticia' } }, pool);
   const services: Services = {
     auth, files, scan: async (bytes) => !new TextDecoder().decode(bytes).includes('VIRUS'), allowLogin: async () => true,
     async connect() {
@@ -37,7 +37,7 @@ function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles())
     }
     return { status: response.status, body: response.headers.get('content-type')?.startsWith('application/json') ? await response.json() as any : await response.text() };
   };
-  const signIn = (password = 'senha-ficticia') => call('POST', '/api/session', { email: 'equipe@exemplo.test', password });
+  const signIn = (password = 'senha-ficticia', email = 'equipe@exemplo.test') => call('POST', '/api/session', { email, password });
   return { auth, call, signIn, cookies, files };
 }
 const input = (clinic: Clinic, extra: object = {}) => ({
@@ -209,4 +209,81 @@ test('só quem tem permissão, e na própria clínica, gera link', async () => {
   await limited.signIn();
   const theirs = (await limited.call('POST', '/api/exams', input(viewer))).body.exams[0].id;
   for (const path of ['link', 'phone']) expect((await limited.call('POST', `/api/exams/${path}`, { id: theirs, phone: '11955550909' })).status).toBe(403);
+});
+
+test('administra unidades, equipe e exames sem ninguém ficar sem administração', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const { call, signIn, auth } = browser(clinic);
+  await signIn();
+  const north = (await call('POST', '/api/settings/units', { name: 'Unidade Norte' })).body.id as string;
+  expect((await call('POST', '/api/settings/units', { name: 'unidade  norte' })).status).toBe(409);
+  await call('POST', '/api/settings/units', { id: north, name: 'Unidade Norte', active: false });
+  expect((await call('POST', '/api/settings/units', { id: clinic.unit, name: 'Unidade Centro', active: false })).status).toBe(400);
+  await call('POST', '/api/settings/units', { id: north, name: 'Unidade Norte', active: true });
+  expect((await call('POST', '/api/settings/units', { id: other.unit, name: 'Invasão' })).status).toBe(403);
+
+  const person = { email: 'recepcao@exemplo.test', name: 'Recepção', allUnits: false, unitIds: [north], permissions: ['exams.view', 'exams.register'] };
+  expect((await call('POST', '/api/settings/people', { ...person, permissions: ['tudo'] })).status).toBe(400);
+  expect((await call('POST', '/api/settings/people', { ...person, unitIds: [other.unit] })).status).toBe(400);
+  const added = await call('POST', '/api/settings/people', person);
+  expect(added.status).toBe(200);
+  expect((await call('POST', '/api/settings/people', person)).status).toBe(400);
+
+  // A pessoa cria a senha pelo e-mail e só enxerga a unidade dela.
+  const code = auth.mailbox.get(person.email)!;
+  await call('DELETE', '/api/session');
+  expect((await call('POST', '/api/password', { kind: 'invite', code, password: 'curta' })).status).toBe(400);
+  expect((await call('POST', '/api/password', { kind: 'invite', code, password: 'senha-da-recepcao' })).status).toBe(200);
+  expect((await call('POST', '/api/password', { kind: 'invite', code, password: 'senha-da-recepcao' })).status).toBe(400);
+  expect((await call('GET', '/api/session')).body.organizations).toMatchObject([{ person: 'Recepção', units: [{ id: north }] }]);
+  for (const path of ['/api/settings', '/api/exams/settings']) expect((await call('GET', path)).status).toBe(403);
+  for (const path of ['organization', 'units', 'people']) expect((await call('POST', `/api/settings/${path}`, { ...person, id: clinic.user })).status).toBe(403);
+  for (const path of ['types', 'professionals', 'laboratories', 'holidays']) expect((await call('POST', `/api/exams/settings/${path}`, { name: 'X', days: 1, day: '2027-01-01' })).status).toBe(403);
+
+  await signIn();
+  const me = { id: clinic.user, name: 'Eu', allUnits: true, unitIds: [], permissions: ['exams.view', 'core.manage'] };
+  expect((await call('POST', '/api/settings/people', { ...me, permissions: ['exams.view'] })).status).toBe(400);
+  expect((await call('POST', '/api/settings/people', { ...me, active: false })).status).toBe(400);
+  expect((await call('POST', '/api/settings/people', { ...me, id: other.user })).status).toBe(403);
+  expect((await call('POST', '/api/settings/people', { ...person, id: added.body.id, active: false })).status).toBe(200);
+  expect((await call('GET', '/api/settings')).body).toMatchObject({ shareCustomers: true, people: [{ email: `${clinic.user}@exemplo.test` }, { email: person.email, active: false }] });
+  await call('POST', '/api/settings/organization', { name: 'Clínica Nova', brandColor: '#00ad8c', shareCustomers: false });
+  expect((await call('GET', '/api/session')).body.organizations).toMatchObject([{ name: 'Clínica Nova', brandColor: '#00ad8c' }]);
+  expect((await call('POST', '/api/settings/organization', { name: 'Clínica', brandColor: 'verde' })).status).toBe(400);
+  expect((await signIn('senha-da-recepcao', person.email)).body.organizations).toEqual([]);
+});
+
+test('tipos, prazos, feriados e quem faz exame valem no registro seguinte', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const { body: { exams: [first] } } = await call('POST', '/api/exams', input(clinic, { performed_on: '2026-12-22' }));
+  await call('POST', '/api/exams/settings/types', { id: clinic.radiography, name: 'Radiografia', days: 2, businessDays: true });
+  await call('POST', '/api/exams/settings/holidays', { day: '2026-12-25', description: 'Natal' });
+  const second = await call('POST', '/api/exams', input(clinic, { performed_on: '2026-12-22', confirm_repeated: true }));
+  // Dois dias úteis depois de 22/12: 23 e 24. O exame anterior continua com um dia.
+  expect([first.due_on, second.body.exams[0].due_on]).toEqual(['2026-12-23', '2026-12-24']);
+  await call('POST', '/api/exams/settings/types', { id: clinic.radiography, name: 'Radiografia', days: 3, businessDays: true });
+  const third = await call('POST', '/api/exams', input(clinic, { performed_on: '2026-12-22', confirm_repeated: true }));
+  expect(third.body.exams[0].due_on).toBe('2026-12-28');
+  await call('POST', '/api/exams/settings/holidays', { day: '2026-12-25', remove: true });
+  expect((await call('POST', '/api/exams/settings/types', { name: 'hemograma', days: 1 })).status).toBe(409);
+  expect((await call('POST', '/api/exams/settings/types', { name: 'Ultrassom', days: -1 })).status).toBe(400);
+
+  // Um profissional sem conta passa a ser da pessoa quando ela entra na equipe com o mesmo nome.
+  const lucas = (await call('POST', '/api/exams/settings/professionals', { name: 'Dr. Lucas' })).body.id;
+  const user = (await call('POST', '/api/settings/people', { email: 'lucas@exemplo.test', name: 'Dr. Lucas', allUnits: true, unitIds: [], permissions: ['exams.view'] })).body.id;
+  expect((await call('POST', '/api/exams/settings/professionals', { name: 'Dr. Lucas', userId: user })).body.id).toBe(lucas);
+  await call('POST', '/api/exams/settings/laboratories', { name: 'Laboratório Exemplo' });
+  expect((await call('GET', '/api/exams/settings')).body).toMatchObject({
+    types: [{ name: 'Hemograma' }, { name: 'Radiografia', days: 3, businessDays: true }],
+    professionals: [{ name: 'Dr. Lucas', userId: user }, { name: 'Dra. Exemplo', userId: clinic.user }], laboratories: [{ name: 'Laboratório Exemplo' }], holidays: [],
+  });
+});
+
+test('esqueci a senha responde igual com ou sem conta', async () => {
+  const { call, auth } = browser(await createClinic(pool));
+  const known = await call('POST', '/api/password/forgot', { email: 'equipe@exemplo.test' });
+  expect(await call('POST', '/api/password/forgot', { email: 'ninguem@exemplo.test' })).toEqual(known);
+  expect([...auth.mailbox.keys()]).toEqual(['equipe@exemplo.test']);
 });

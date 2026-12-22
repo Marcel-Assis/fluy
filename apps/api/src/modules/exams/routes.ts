@@ -128,4 +128,22 @@ export const examRoutes: readonly Route[] = [
     const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, query(request, 'id')]);
     return fileResponse(files, rows[0]);
   }),
+  staffRoute('GET', '/api/exams/settings', 'core.manage', async (db) => (await db.query('select exams.administration() as r')).rows[0]!.r),
+  staffRoute('POST', '/api/exams/settings/types', 'core.manage', async (db, request) => {
+    const { id, name, days, businessDays, active } = await readJson(request);
+    return (await db.query('select exams.save_type($1, $2, $3, $4, $5) as id', [id ?? null, name, days, businessDays === true, active !== false])).rows[0];
+  }),
+  staffRoute('POST', '/api/exams/settings/professionals', 'core.manage', async (db, request) => {
+    const { id, name, userId, active } = await readJson(request);
+    return (await db.query('select exams.save_professional($1, $2, $3, $4) as id', [id ?? null, name, userId ?? null, active !== false])).rows[0];
+  }),
+  staffRoute('POST', '/api/exams/settings/laboratories', 'core.manage', async (db, request) => {
+    const { id, name, active } = await readJson(request);
+    return (await db.query('select exams.save_laboratory($1, $2, $3) as id', [id ?? null, name, active !== false])).rows[0];
+  }),
+  staffRoute('POST', '/api/exams/settings/holidays', 'core.manage', async (db, request) => {
+    const { day, description, remove } = await readJson(request);
+    await db.query('select exams.save_holiday($1, $2, $3)', [day, description ?? '', remove === true]);
+    return { ok: true };
+  }),
 ];

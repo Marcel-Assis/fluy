@@ -5,6 +5,6 @@ do $$ begin
   end if;
 end $$;
 create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email text);
 grant usage on schema auth to fluy_owner;
-grant references on auth.users to fluy_owner;
+grant select, references on auth.users to fluy_owner;

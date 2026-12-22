@@ -94,6 +94,23 @@ h2 { display: flex; align-items: center; gap: 8px; }
 .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .images img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--soft); }
 
+.top nav { display: flex; gap: 4px; }
+.top nav button { padding-inline: 12px; color: var(--muted); }
+.top nav button[aria-current] { background: var(--soft); color: var(--strong); }
+.records .heading { align-items: center; padding-bottom: 12px; }
+.records .heading > div { flex: 1 1 240px; }
+.records li { border-top: 1px solid var(--line); }
+.records li button { width: 100%; padding: 13px 0; border-radius: 0; justify-content: space-between; gap: 14px; font-weight: 400; text-align: left; }
+.records li button > span:first-child { color: var(--muted); overflow-wrap: anywhere; }
+.records strong { display: block; font-size: 17px; color: var(--ink); }
+.records li button > span:last-child { display: flex; align-items: center; gap: 8px; flex: none; }
+.clinic { max-width: 520px; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+.clinic > label { width: 100%; }
+.color { flex-direction: row; align-items: center; gap: 14px; }
+.color span { color: var(--muted); }
+input[type=color] { width: 56px; height: 44px; flex: none; padding: 3px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
+summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 600; cursor: pointer; }
+
 .portal { max-width: 520px; min-height: 100vh; margin: auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 22px; }
 .portal h1 + p { margin-top: 8px; }
 .forecast { padding: 18px 0; border-block: 1px solid var(--line); display: flex; flex-direction: column; color: var(--muted); }
@@ -117,6 +134,9 @@ h2 { display: flex; align-items: center; gap: 8px; }
   .group .action { grid-column: 1 / -1; justify-content: flex-start; padding-top: 6px; }
 }
 @media (max-width: 720px) {
+  .top { flex-wrap: wrap; row-gap: 6px; }
+  .top nav { order: 1; flex: 1 1 100%; }
+  .top nav button { flex: 1; }
   .heading .primary { width: 100%; }
   .filters .chips { flex: 1 1 100%; }
   .filters .chips button { flex: 1; }
