@@ -26,8 +26,8 @@ Regras técnicas propostas (P026):
 - Link com código aleatório longo; o banco guarda apenas o hash. Nada de CPF, celular ou número sequencial no endereço.
 - O link pertence a um tutor em uma clínica e mostra só os exames dele. Tem validade, pode ser cancelado e reenviado pela equipe.
 - Abrir a página não consome o link, porque o WhatsApp a visita para montar a prévia. A prévia não mostra nome, pet nem exame.
-- Página fora de buscadores e sem vazar o endereço a outros sites; limite de tentativas; acessos registrados.
-- Quem tiver o link vê os exames. Celular digitado errado é o maior risco: a tela mostra o número para conferência antes do envio, e trocar o celular cancela os links anteriores.
+- Página fora de buscadores e sem vazar o endereço a outros sites; acessos registrados.
+- O link abre direto, sem login nem confirmação do nome do pet (fundador, 22/12/2026). Quem tiver o link vê os exames. Celular digitado errado é o maior risco: a tela mostra o número para conferência antes do envio, e trocar o celular cancela os links anteriores.
 - O mesmo celular em dois tutores não junta cadastros automaticamente.
 
 ## Decisões em aberto

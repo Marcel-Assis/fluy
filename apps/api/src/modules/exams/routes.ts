@@ -115,6 +115,14 @@ export const examRoutes: readonly Route[] = [
     await db.query('select core.issue_access_link($1, $2, $3)', [rows[0].customer_id, await hashCode(code), linkDays]);
     return { code };
   }),
+  // Trocar o celular cancela os links já enviados, inclusive para quem já abriu.
+  staffRoute('POST', '/api/exams/phone', 'core.customers', async (db, request) => {
+    const { id, phone } = await readJson(request);
+    const { rows } = await db.query('select c.id, c.version from exams.exams e join core.customers c on c.organization_id = e.organization_id and c.id = e.customer_id where e.id = $1', [id]);
+    if (!rows[0]) throw new Refusal(404, 'Exame não encontrado.');
+    await db.query('select core.change_customer_phone($1, $2, $3)', [rows[0].id, rows[0].version, normalizePhone(String(phone))]);
+    return { ok: true };
+  }),
   portalRoute('/api/portal/exams', async (db, session) => (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home),
   portalRoute('/api/portal/files', async (db, session, request, { files }) => {
     const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, query(request, 'id')]);

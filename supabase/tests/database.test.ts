@@ -17,10 +17,10 @@ async function issueLink(clinic: Clinic, customer: string) {
   await asApi(pool, clinic, (db) => db.query('select core.issue_access_link($1, $2, 90)', [customer, hash(token)]));
   return token;
 }
-async function confirm(token: string, pet: string) {
+async function enter(token: string) {
   const session = randomBytes(32).toString('base64url');
-  const { rows } = await asApi(pool, null, (db) => db.query('select core.confirm_access_link($1, $2, $3) as ok', [hash(token), pet, hash(session)]));
-  return rows[0].ok ? session : null;
+  const { rows } = await asApi(pool, null, (db) => db.query('select core.open_access_link($1, null, $2) as r', [hash(token), hash(session)]));
+  return rows[0].r ? session : null;
 }
 async function portal(session: string) {
   const { rows } = await asApi(pool, null, (db) => db.query('select exams.portal_exams($1) as r', [hash(session)]));
@@ -114,7 +114,7 @@ test('unidades da mesma clínica dividem tutores e pets, mas não os exames', as
   await expect(register(pool, inNorth, { beneficiary_name: 'Luna' })).rejects.toMatchObject(denied);
   expect(await seen(inNorth)).toEqual([[norte.exams[0]!.id], 0, 0]);
   // O tutor recebe um link só e vê os exames das duas unidades.
-  const session = (await confirm(await issueLink(clinic, center.customer_id), 'Thor'))!;
+  const session = (await enter(await issueLink(clinic, center.customer_id)))!;
   expect((await portal(session)).map((exam) => exam.unit).sort()).toEqual(['Unidade Centro', 'Unidade Norte']);
 });
 
@@ -253,9 +253,7 @@ test('tutor acompanha pelo link e só vê arquivos publicados, dos próprios pet
   await register(pool, clinic, { phone: '11955550202', beneficiary_name: 'Pipoca' });
   const exam = mine.exams[0]!.id;
   const token = await issueLink(clinic, mine.customer_id);
-  const { rows } = await asApi(pool, null, (db) => db.query('select core.open_access_link($1) as r', [hash(token)]));
-  expect(rows[0].r).toEqual({ organization: 'Clínica Exemplo', brand_color: null, confirmed: false });
-  const session = (await confirm(token, 'thor'))!;
+  const session = (await enter(token))!;
   const unchecked = await stageReport(pool, clinic, exam, 1, false);
   await expect(publish(clinic, exam, 1, unchecked.id)).rejects.toMatchObject({ code: '22023' });
   expect(await portal(session)).toMatchObject([{ id: exam, pet: 'Thor', stage: 'processing', report_id: null, image_ids: [] }]);
@@ -271,26 +269,17 @@ test('tutor acompanha pelo link e só vê arquivos publicados, dos próprios pet
   expect(await portal(session)).toMatchObject([{ stage: 'review', report_id: null, image_ids: [] }]);
 });
 
-test('nome errado cinco vezes bloqueia o link', async () => {
-  const clinic = await createClinic(pool);
-  const token = await issueLink(clinic, (await register(pool, clinic)).customer_id);
-  for (let i = 0; i < 5; i++) expect(await confirm(token, 'Rex')).toBeNull();
-  expect(await confirm(token, 'Thor')).toBeNull();
-  const { rows } = await asApi(pool, null, (db) => db.query('select core.open_access_link($1) as r', [hash(token)]));
-  expect(rows[0].r ?? null).toBeNull();
-});
-
 test('trocar o celular, cancelar ou vencer o link encerra também quem já entrou', async () => {
   const clinic = await createClinic(pool);
   const { customer_id: customer } = await register(pool, clinic);
-  const enter = async () => (await confirm(await issueLink(clinic, customer), 'Thor'))!;
+  const newSession = async () => (await enter(await issueLink(clinic, customer)))!;
   const steps = [
     () => asApi(pool, clinic, (db) => db.query("select core.change_customer_phone($1, 1, '11955550303')", [customer])),
     () => asApi(pool, clinic, (db) => db.query('select core.revoke_access_links($1)', [customer])),
     () => pool.query("update core.access_links set created_at = now() - interval '2 days', expires_at = now() - interval '1 day' where customer_id = $1", [customer]),
   ];
   for (const step of steps) {
-    const session = await enter();
+    const session = await newSession();
     expect(await portal(session)).toHaveLength(1);
     await step();
     await expect(portal(session)).rejects.toMatchObject(denied);

@@ -180,7 +180,8 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
       )}
       {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut} onClose={() => setSending(undefined)}
         onDone={(message) => finished(message, { examId: sending.id, phone: sending.phone, ready: true })} />}
-      {contact && <LinkDialog organization={organization} contact={contact} onSignedOut={onSignedOut} onClose={() => setContact(undefined)} />}
+      {contact && <LinkDialog organization={organization} contact={contact} onSignedOut={onSignedOut} onClose={() => setContact(undefined)}
+        onPhoneChanged={(changed) => { setContact(changed); setSuggested(undefined); void load(); }} />}
       {registering && (
         <RegisterExam organization={organization} panel={panel} unitId={unitId} onSignedOut={onSignedOut} onClose={() => setRegistering(false)}
           onRegistered={(message, next) => { setRegistering(false); finished(message, next); }} />
