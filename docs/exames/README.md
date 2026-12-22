@@ -15,7 +15,7 @@ Médicos esquecem de enviar exames ou não sabem quais estão pendentes. O tutor
 | EX06 | Tutor vê o laudo e as imagens, quando houver. | fundador |
 | EX07 | Prazo calculado pelo tipo de exame, com dias úteis e feriados da clínica. | já existe no código de origem |
 | EX08 | Laudo errado pode ser retirado ou substituído, com histórico. | já existe no código de origem |
-| EX09 | Aviso diário ao médico com atrasados e vencimentos do dia. | proposta P031 |
+| EX09 | Aviso diário ao médico com atrasados e vencimentos do dia, por e-mail. | fundador; envio depende de domínio |
 
 Nome do tutor é opcional no registro e pode ser completado depois (proposta). Fora do piloto: CPF obrigatório, prontuário, IA, integração com laboratório, envio automático por WhatsApp.
 

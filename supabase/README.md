@@ -35,7 +35,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 
 ## Ligar em um projeto Supabase
 Ainda não foi feito nem testado; o que segue é o que o código espera.
-- E-mails: o link do modelo de convite precisa ser `{{ .SiteURL }}/senha#invite:{{ .TokenHash }}`, e o de nova senha, `{{ .SiteURL }}/senha#recovery:{{ .TokenHash }}`. O cadastro aberto fica desligado: só entra quem foi convidado.
+- E-mail de nova senha: o link do modelo precisa ser `{{ .SiteURL }}/senha#recovery:{{ .TokenHash }}`. O convite não sai por e-mail: a administração copia o link. O cadastro aberto fica desligado: só entra quem foi convidado.
 - Primeira pessoa de cada clínica: criar a conta no painel do Supabase e rodar, como dono do banco, o SQL abaixo. As demais são convidadas em Configurações.
 ```sql
 begin;

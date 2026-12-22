@@ -1,7 +1,7 @@
 import type { ErrorCode } from '@fluy/contracts/api';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly code?: ErrorCode) {
+  constructor(message: string, readonly code?: ErrorCode, readonly details?: unknown) {
     super(message);
   }
 }
@@ -19,8 +19,8 @@ async function send(method: 'GET' | 'POST' | 'DELETE', path: string, body?: obje
     throw new ApiError('Sem conexão. Confira a internet e tente de novo.');
   }
   if (response.ok) return response;
-  const { error, code } = await response.json().catch(() => ({})) as { error?: string; code?: ErrorCode };
-  throw new ApiError(error ?? 'Não foi possível concluir. Tente de novo.', code);
+  const { error, code, details } = await response.json().catch(() => ({})) as { error?: string; code?: ErrorCode; details?: unknown };
+  throw new ApiError(error ?? 'Não foi possível concluir. Tente de novo.', code, details);
 }
 
 /** O corpo vai como JSON, ou como está quando é um arquivo. */

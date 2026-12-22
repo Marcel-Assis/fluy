@@ -6,8 +6,13 @@ export interface Session { organizations: Organization[] }
 
 export interface PanelExam {
   id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
-  responsible: string; mine: boolean; stage: ExamStage; performedOn: string | null; performer: string | null; dueOn: string | null;
+  typeId: string;
+  /** "professional:id" ou "laboratory:id". */
+  responsibleKey: string;
+  responsible: string; mine: boolean; stage: ExamStage; scheduledOn: string | null; performedOn: string | null; performer: string | null; dueOn: string | null;
   reportId: string | null; publishedAt: string | null; imageIds: string[];
+  /** Quando a equipe confirmou o aviso e quando o tutor abriu a página depois da publicação. */
+  notifiedAt: string | null; seenAt: string | null;
 }
 export interface Option { id: string; name: string }
 export interface Panel {
@@ -36,31 +41,42 @@ export interface RegisterInput {
   performer_laboratory_id?: string;
   /** AAAA-MM-DD, ou nulo se ainda não foi feito. */
   performed_on: string | null;
+  /** Dia combinado, quando ainda não foi feito. */
+  scheduled_on?: string;
   confirm_repeated?: boolean;
 }
-export type ExamCommand = { kind: 'perform'; date: string };
+export type ExamCommand =
+  | { kind: 'perform' | 'schedule' | 'reschedule'; date: string }
+  | { kind: 'assign'; professional_id?: string; laboratory_id?: string }
+  | { kind: 'correct'; reason: string; pet?: string; type_id?: string; date?: string }
+  | { kind: 'cancel'; reason: string };
 
-/** Erros que a tela trata de forma própria. */
 export interface PortalExam {
-  id: string; pet: string; unit: string; type: string; stage: Exclude<ExamStage, 'cancelled'>; requested_on: string; performed_on: string | null;
+  id: string; pet: string; unit: string; unit_phone: string | null; type: string; stage: Exclude<ExamStage, 'cancelled'>; requested_on: string; scheduled_on: string | null; performed_on: string | null;
   due_on: string | null; published_at: string | null; report_id: string | null; image_ids: string[];
 }
-export interface UnitSettings { id: string; name: string; active: boolean }
+export interface UnitSettings { id: string; name: string; phone: string | null; active: boolean }
 export interface PersonSettings {
   id: string; name: string; email: string; active: boolean; allUnits: boolean; unitIds: string[]; permissions: string[];
 }
 export interface OrganizationSettings {
-  name: string; brandColor: string | null; shareCustomers: boolean; units: UnitSettings[]; people: PersonSettings[];
+  name: string; brandColor: string | null; shareCustomers: boolean; privacyNotice: string | null; units: UnitSettings[]; people: PersonSettings[];
 }
 export interface TypeSettings { id: string; name: string; days: number; businessDays: boolean; active: boolean }
 export interface ProfessionalSettings { id: string; name: string; userId: string | null; active: boolean }
 export interface LaboratorySettings { id: string; name: string; active: boolean }
 export interface ExamSettings {
-  types: TypeSettings[]; professionals: ProfessionalSettings[]; laboratories: LaboratorySettings[]; holidays: { day: string; description: string }[];
+  types: TypeSettings[]; professionals: ProfessionalSettings[]; laboratories: LaboratorySettings[]; 
+  /** `national` vem pronto; `works` marca que a clínica trabalha nele. */
+  holidays: { day: string; description: string; national: boolean; works: boolean }[];
 }
 
 /** O que o tutor vê pelo link. */
-export interface PortalHome { organization: string; brand_color: string | null; today: string; exams: PortalExam[] }
+export interface PortalHome { organization: string; brand_color: string | null; privacy_notice: string | null; today: string; exams: PortalExam[] }
 export interface PortalEntry { organization: string; brand_color: string | null }
 
+/** Resposta de um link que não abre mais. */
+export interface PortalContacts { organization: string; brand_color: string | null; contacts: { unit: string; phone: string }[] }
+
+/** Erros que a tela trata de forma própria. */
 export type ErrorCode = 'choose_customer' | 'repeated_exam' | 'stale' | 'key_reused' | 'denied' | 'invalid' | 'signed_out';

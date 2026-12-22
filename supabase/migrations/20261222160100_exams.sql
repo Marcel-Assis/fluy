@@ -52,6 +52,8 @@ create table exams.holidays (
   organization_id uuid not null references core.organizations(id),
   day date not null,
   description text not null default '',
+  -- Verdadeiro em feriado nacional em que a clínica trabalha.
+  works boolean not null default false,
   primary key (organization_id, day)
 );
 
@@ -70,12 +72,16 @@ create table exams.exams (
   performer_laboratory_id uuid,
   created_by uuid not null,
   requested_on date not null,
+  -- Dia combinado de um exame ainda não feito.
+  scheduled_on date,
   performed_on date,
   original_due_on date,
   due_on date,
   -- Prazo, feriados e nome do tipo no momento do registro: mudar a regra depois não altera exames antigos.
   rule_snapshot jsonb not null check (jsonb_typeof(rule_snapshot) = 'object'),
   stage text not null check (stage in ('requested', 'processing', 'published', 'cancelled')),
+  -- Quando a equipe confirmou que avisou o tutor do resultado que está no ar.
+  notified_at timestamptz,
   version bigint not null default 1 check (version > 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -151,6 +157,14 @@ $$;
 create function exams.professionals_of(p_organization uuid, p_user uuid) returns setof uuid language sql stable set search_path = '' as $$
   select p.id from exams.professionals p where p.organization_id = p_organization and p.user_id = p_user
 $$;
+-- A mesma regra das políticas staff_unit e staff_own, para as funções que rodam como o dono das tabelas.
+create function exams.staff_sees(e exams.exams) returns boolean language sql stable set search_path = '' as $$
+  -- Exame sem executor dá nulo na comparação; nulo aqui precisa ser recusa.
+  select coalesce(e.organization_id = core.current_organization() and e.unit_id in (select core.staff_units())
+    and (exams.limited_staff() is null or e.created_by = core.current_staff()
+      or e.professional_id in (select exams.professionals_of(e.organization_id, core.current_staff()))
+      or e.performer_professional_id in (select exams.professionals_of(e.organization_id, core.current_staff()))), false)
+$$;
 -- Avisa do exame repetido mesmo quando ele é de um colega; não diz mais nada sobre ele.
 create function exams.already_registered(p_pet uuid, p_type uuid, p_day date) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -176,6 +190,29 @@ begin
   return d;
 end $$;
 
+-- Feriados nacionais por lei. Carnaval e Corpus Christi são ponto facultativo ou locais: a clínica inclui se quiser.
+create function exams.national_holidays(p_year integer) returns table (day date, description text)
+language plpgsql immutable set search_path = '' as $$
+declare
+  a integer := p_year % 19; b integer := p_year / 100; c integer := p_year % 100;
+  h integer := (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+  l integer := (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7;
+  n integer := h + l - 7 * ((a + 11 * h + 22 * l) / 451) + 114;
+begin
+  return query select make_date(p_year, f.m, f.d), f.t from (values
+    (1, 1, 'Confraternização Universal'), (4, 21, 'Tiradentes'), (5, 1, 'Dia do Trabalho'), (9, 7, 'Independência do Brasil'),
+    (10, 12, 'Nossa Senhora Aparecida'), (11, 2, 'Finados'), (11, 15, 'Proclamação da República'), (11, 20, 'Consciência Negra'), (12, 25, 'Natal')) f (m, d, t)
+  union all select make_date(p_year, n / 31, n % 31 + 1) - 2, 'Sexta-feira Santa';
+end $$;
+-- Dias sem expediente a partir de uma data: nacionais e os da clínica, menos aqueles em que ela trabalha.
+create function exams.holidays_from(p_organization uuid, p_from date) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(to_char(d.day, 'YYYY-MM-DD') order by d.day), '[]') from (
+    select n.day from generate_series(extract(year from p_from)::integer, extract(year from p_from)::integer + 2) y, exams.national_holidays(y) n
+    where not exists (select 1 from exams.holidays w where w.organization_id = p_organization and w.day = n.day and w.works)
+    union select h.day from exams.holidays h where h.organization_id = p_organization and not h.works
+  ) d where d.day >= p_from
+$$;
+
 create function exams.check_responsible(p_professional uuid, p_laboratory uuid) returns void
 language plpgsql stable set search_path = '' as $$
 declare org uuid := core.current_organization();
@@ -194,7 +231,7 @@ declare
   org uuid := core.current_organization();
   staff uuid := core.require_permission('exams.register');
   unit uuid; prof uuid; lab uuid; by_prof uuid; by_lab uuid; customer uuid; pet uuid; type_ids uuid[]; chosen uuid;
-  pet_name text; performed date; confirmed boolean; repeated boolean;
+  pet_name text; performed date; scheduled date; confirmed boolean; repeated boolean;
   fingerprint bytea; saved core.idempotency_keys%rowtype;
   today date; due date; rule_days integer; rule_business boolean; label text; holidays jsonb;
   exam uuid; created jsonb := '[]'; result jsonb;
@@ -204,7 +241,7 @@ begin
   end if;
   if exists (select 1 from jsonb_object_keys(p_input) k where k not in ('unit_id', 'phone', 'customer_id', 'new_customer', 'customer_name',
     'beneficiary_id', 'beneficiary_name', 'type_ids', 'professional_id', 'laboratory_id', 'performed_on',
-    'performer_professional_id', 'performer_laboratory_id', 'confirm_repeated')) then
+    'scheduled_on', 'performer_professional_id', 'performer_laboratory_id', 'confirm_repeated')) then
     raise exception using errcode = '22023', message = 'Campo inesperado';
   end if;
   fingerprint := sha256(convert_to(p_input::text, 'UTF8'));
@@ -257,6 +294,10 @@ begin
   if performed > today or performed < today - 365 then
     raise exception using errcode = '22023', message = 'A data do exame precisa ser de hoje ou do último ano';
   end if;
+  scheduled := (p_input->>'scheduled_on')::date;
+  if scheduled is not null and (performed is not null or scheduled < today or scheduled > today + 365) then
+    raise exception using errcode = '22023', message = 'A data marcada precisa ser de hoje em diante, em até um ano';
+  end if;
   -- Quem fez é o responsável, a menos que seja informada outra pessoa.
   if performed is not null then
     by_prof := (p_input->>'performer_professional_id')::uuid;
@@ -268,8 +309,7 @@ begin
       perform exams.check_responsible(by_prof, by_lab);
     end if;
   end if;
-  select coalesce(jsonb_agg(to_char(h.day, 'YYYY-MM-DD') order by h.day), '[]') into holidays
-  from exams.holidays h where h.organization_id = org and h.day >= coalesce(performed, today);
+  holidays := exams.holidays_from(org, coalesce(performed, today));
   foreach chosen in array type_ids loop
     select t.name, coalesce(r.days, t.days), coalesce(r.business_days, t.business_days) into label, rule_days, rule_business
     from exams.exam_types t left join exams.exam_rules r on r.organization_id = t.organization_id and r.type_id = t.id
@@ -283,8 +323,8 @@ begin
     due := case when performed is not null then exams.compute_due(performed, rule_days, rule_business, holidays) end;
     insert into exams.exams (organization_id, unit_id, customer_id, beneficiary_id, type_id, professional_id, laboratory_id,
       performer_professional_id, performer_laboratory_id, created_by,
-      requested_on, performed_on, original_due_on, due_on, rule_snapshot, stage)
-    values (org, unit, customer, pet, chosen, prof, lab, by_prof, by_lab, staff, least(performed, today), performed, due, due,
+      requested_on, scheduled_on, performed_on, original_due_on, due_on, rule_snapshot, stage)
+    values (org, unit, customer, pet, chosen, prof, lab, by_prof, by_lab, staff, least(performed, today), scheduled, performed, due, due,
       jsonb_build_object('type_name', label, 'days', rule_days, 'business_days', rule_business, 'holidays', holidays),
       case when performed is not null then 'processing' else 'requested' end) returning id into exam;
     perform core.audit('exam', exam, 'registered', case when repeated then 'Repetição confirmada' end);
@@ -301,16 +341,22 @@ language plpgsql set search_path = '' as $$
 declare e exams.exams%rowtype;
 begin
   select * into e from exams.exams where organization_id = core.current_organization() and id = p_exam for update;
-  if not found then raise exception using errcode = '42501', message = 'Exame indisponível'; end if;
+  if not found or not exams.staff_sees(e) then raise exception using errcode = '42501', message = 'Exame indisponível'; end if;
   if e.version is distinct from p_expected then
     raise exception using errcode = 'FL003', message = 'Exame alterado por outra pessoa';
   end if;
   return e;
 end $$;
 
+-- Roda como o dono das tabelas porque quem passa um exame adiante pode deixar de vê-lo; lock_exam confere o acesso antes.
 create function exams.change_exam(p_exam uuid, p_expected bigint, p_command jsonb) returns bigint
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
+  before exams.exams%rowtype;
+  pet_name text := nullif(trim(p_command->>'pet'), '');
+  new_type uuid := (p_command->>'type_id')::uuid;
+  old_pet text;
+  found_pet uuid;
   e exams.exams%rowtype;
   kind text := p_command->>'kind';
   why text := nullif(trim(p_command->>'reason'), '');
@@ -319,19 +365,21 @@ declare
 begin
   perform core.require_permission('exams.manage');
   e := exams.lock_exam(p_exam, p_expected);
+  before := e;
+  select (now() at time zone o.timezone)::date into today from core.organizations o where o.id = e.organization_id;
   if e.stage in ('published', 'cancelled') then
     raise exception using errcode = '22023', message = 'Este exame já foi encerrado';
   end if;
-  if kind in ('reschedule', 'assign', 'cancel') and why is null then
+  if kind in ('correct', 'cancel') and why is null then
     raise exception using errcode = '22023', message = 'Informe o motivo';
   end if;
   case kind
     when 'perform' then
-      select (now() at time zone o.timezone)::date into today from core.organizations o where o.id = e.organization_id;
       if e.performed_on is not null or d is null or d < e.requested_on or d > today then
         raise exception using errcode = '22023', message = 'Data de realização inválida';
       end if;
       e.performed_on := d;
+      e.rule_snapshot := e.rule_snapshot || jsonb_build_object('holidays', exams.holidays_from(e.organization_id, d));
       e.due_on := exams.compute_due(d, (e.rule_snapshot->>'days')::integer, (e.rule_snapshot->>'business_days')::boolean, e.rule_snapshot->'holidays');
       e.original_due_on := e.due_on;
       -- Quem marcou, se faz exames; senão, o responsável.
@@ -343,10 +391,50 @@ begin
       end if;
       e.stage := 'processing';
     when 'reschedule' then
-      if e.performed_on is null or d is null or d < e.performed_on then
-        raise exception using errcode = '22023', message = 'Prazo inválido';
+      if e.performed_on is null or d is null or d < today then
+        raise exception using errcode = '22023', message = 'A nova previsão precisa ser de hoje em diante';
       end if;
       e.due_on := d;
+    when 'schedule' then
+      if e.stage <> 'requested' or d is null or d < today or d > today + 365 then
+        raise exception using errcode = '22023', message = 'A data marcada precisa ser de hoje em diante, em até um ano';
+      end if;
+      e.scheduled_on := d;
+    when 'correct' then
+      if pet_name is not null then
+        select name into old_pet from core.beneficiaries where organization_id = e.organization_id and id = e.beneficiary_id;
+        select id into found_pet from core.beneficiaries where organization_id = e.organization_id and customer_id = e.customer_id
+          and core.name_key(name) = core.name_key(pet_name) order by id = e.beneficiary_id desc, created_at limit 1;
+        if found_pet is not null and found_pet <> e.beneficiary_id then
+          e.beneficiary_id := found_pet;
+        elsif pet_name <> old_pet and (found_pet is not null
+          or not exists (select 1 from exams.exams o where o.organization_id = e.organization_id and o.beneficiary_id = e.beneficiary_id and o.id <> e.id)) then
+          -- Pet só deste exame, ou só a grafia mudou: conserta o nome em vez de deixar um pet que não existe.
+          update core.beneficiaries set name = pet_name where organization_id = e.organization_id and id = e.beneficiary_id;
+        elsif pet_name <> old_pet then
+          insert into core.beneficiaries (organization_id, customer_id, name) values (e.organization_id, e.customer_id, pet_name) returning id into e.beneficiary_id;
+        end if;
+      end if;
+      if new_type is not null and new_type <> e.type_id then
+        e.type_id := new_type;
+        select e.rule_snapshot || jsonb_build_object('type_name', t.name, 'days', coalesce(r.days, t.days), 'business_days', coalesce(r.business_days, t.business_days))
+        into e.rule_snapshot from exams.exam_types t left join exams.exam_rules r on r.organization_id = t.organization_id and r.type_id = t.id
+          and r.professional_id is not distinct from e.professional_id and r.laboratory_id is not distinct from e.laboratory_id
+        where t.organization_id = e.organization_id and t.id = new_type and t.active;
+        if not found then raise exception using errcode = '22023', message = 'Tipo de exame indisponível'; end if;
+      end if;
+      if e.performed_on is not null then
+        if d > today or d < today - 365 then
+          raise exception using errcode = '22023', message = 'A data do exame precisa ser de hoje ou do último ano';
+        end if;
+        e.performed_on := coalesce(d, e.performed_on);
+        e.requested_on := least(e.requested_on, e.performed_on);
+        if e.performed_on <> before.performed_on or e.type_id <> before.type_id then
+          e.rule_snapshot := e.rule_snapshot || jsonb_build_object('holidays', exams.holidays_from(e.organization_id, e.performed_on));
+          e.due_on := exams.compute_due(e.performed_on, (e.rule_snapshot->>'days')::integer, (e.rule_snapshot->>'business_days')::boolean, e.rule_snapshot->'holidays');
+          e.original_due_on := e.due_on;
+        end if;
+      end if;
     when 'assign' then
       e.professional_id := (p_command->>'professional_id')::uuid;
       e.laboratory_id := (p_command->>'laboratory_id')::uuid;
@@ -354,11 +442,16 @@ begin
     when 'cancel' then e.stage := 'cancelled';
     else raise exception using errcode = '22023', message = 'Operação inválida';
   end case;
-  update exams.exams set performed_on = e.performed_on, original_due_on = e.original_due_on, due_on = e.due_on, stage = e.stage,
+  update exams.exams set beneficiary_id = e.beneficiary_id, type_id = e.type_id, rule_snapshot = e.rule_snapshot,
+    requested_on = e.requested_on, scheduled_on = e.scheduled_on, performed_on = e.performed_on, original_due_on = e.original_due_on, due_on = e.due_on, stage = e.stage,
     professional_id = e.professional_id, laboratory_id = e.laboratory_id,
     performer_professional_id = e.performer_professional_id, performer_laboratory_id = e.performer_laboratory_id, version = version + 1, updated_at = now()
   where organization_id = e.organization_id and id = e.id;
-  perform core.audit('exam', e.id, kind, why, jsonb_build_object('stage', e.stage, 'due_on', e.due_on));
+  -- O que mudou fica registrado com o valor anterior.
+  perform core.audit('exam', e.id, kind, why, jsonb_build_object('stage', e.stage, 'due_on', e.due_on)
+    || case when kind in ('correct', 'assign', 'reschedule', 'schedule') then jsonb_build_object('before', jsonb_build_object('pet', old_pet, 'beneficiary_id', before.beneficiary_id,
+      'type_id', before.type_id, 'performed_on', before.performed_on, 'scheduled_on', before.scheduled_on, 'due_on', before.due_on,
+      'professional_id', before.professional_id, 'laboratory_id', before.laboratory_id)) else '{}' end);
   return e.version + 1;
 end $$;
 
@@ -387,7 +480,7 @@ begin
   where organization_id = e.organization_id and exam_id = e.id and state = 'published';
   update exams.report_versions set state = 'published', published_at = now()
   where organization_id = e.organization_id and id = p_report;
-  update exams.exams set stage = 'published', version = version + 1, updated_at = now()
+  update exams.exams set stage = 'published', notified_at = null, version = version + 1, updated_at = now()
   where organization_id = e.organization_id and id = e.id;
   perform core.audit('exam', e.id, case when e.stage = 'published' then 'report_replaced' else 'published' end, why,
     jsonb_build_object('report_version_id', p_report));
@@ -406,10 +499,36 @@ begin
   if e.stage <> 'published' then raise exception using errcode = '22023', message = 'Não há laudo publicado'; end if;
   update exams.report_versions set state = 'withdrawn', withdrawn_at = now()
   where organization_id = e.organization_id and exam_id = e.id and state = 'published';
-  update exams.exams set stage = 'processing', version = version + 1, updated_at = now()
+  update exams.exams set stage = 'processing', notified_at = null, version = version + 1, updated_at = now()
   where organization_id = e.organization_id and id = e.id;
   perform core.audit('exam', e.id, 'report_withdrawn', trim(p_reason));
   return e.version + 1;
+end $$;
+
+-- Primeira vez que o tutor abriu, depois da publicação, uma página que mostra este exame.
+create function exams.seen_at(e exams.exams, p_published timestamptz) returns timestamptz language sql stable set search_path = '' as $$
+  select min(v.created_at) from core.access_links k join core.access_events v on v.organization_id = k.organization_id and v.link_id = k.id
+  where e.stage = 'published' and k.organization_id = e.organization_id and k.customer_id = e.customer_id and v.event = 'viewed' and v.created_at >= p_published
+    and (k.only_staff is null or k.only_staff = e.created_by
+      or e.professional_id in (select exams.professionals_of(e.organization_id, k.only_staff))
+      or e.performer_professional_id in (select exams.professionals_of(e.organization_id, k.only_staff)))
+$$;
+
+-- O link mostra tudo o que está pronto para o tutor, então um aviso vale para todos os resultados dele que a pessoa vê.
+create function exams.mark_notified(p_exam uuid) returns integer language plpgsql set search_path = '' as $$
+declare
+  org uuid := core.current_organization();
+  customer uuid;
+  total integer;
+begin
+  perform core.require_permission('core.links');
+  select e.customer_id into customer from exams.exams e where e.organization_id = org and e.id = p_exam;
+  if not found then raise exception using errcode = '42501', message = 'Exame indisponível'; end if;
+  update exams.exams e set notified_at = now()
+  where e.organization_id = org and e.customer_id = customer and e.stage = 'published' and e.notified_at is null;
+  get diagnostics total = row_count;
+  perform core.audit('customer', customer, 'notified', null, jsonb_build_object('exam_id', p_exam, 'total', total));
+  return total;
 end $$;
 
 -- O que o tutor vê: só os próprios exames, e arquivos somente depois de publicados.
@@ -421,12 +540,12 @@ begin
   if not found then raise exception using errcode = '42501', message = 'Acesso negado'; end if;
   insert into core.access_events (organization_id, link_id, event) values (s.organization_id, s.link_id, 'viewed');
   return (
-    select jsonb_build_object('organization', o.name, 'brand_color', o.brand_color, 'today', (now() at time zone o.timezone)::date)
+    select jsonb_build_object('organization', o.name, 'brand_color', o.brand_color, 'privacy_notice', o.privacy_notice, 'today', (now() at time zone o.timezone)::date)
     from core.organizations o where o.id = s.organization_id
   ) || jsonb_build_object('exams', (
     select coalesce(jsonb_agg(jsonb_build_object(
-      'id', e.id, 'pet', b.name, 'unit', u.name, 'type', e.rule_snapshot->>'type_name', 'stage', e.stage,
-      'requested_on', e.requested_on, 'performed_on', e.performed_on, 'due_on', e.due_on, 'published_at', r.published_at, 'report_id', r.id,
+      'id', e.id, 'pet', b.name, 'unit', u.name, 'unit_phone', u.contact_phone, 'type', e.rule_snapshot->>'type_name', 'stage', e.stage,
+      'requested_on', e.requested_on, 'scheduled_on', e.scheduled_on, 'performed_on', e.performed_on, 'due_on', e.due_on, 'published_at', r.published_at, 'report_id', r.id,
       'image_ids', (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
         where a.organization_id = r.organization_id and a.report_version_id = r.id)
     ) order by e.requested_on desc, e.created_at desc), '[]')
@@ -488,7 +607,7 @@ revoke all on all functions in schema exams from public;
 grant usage on schema exams to fluy_api;
 grant select on all tables in schema exams to fluy_api;
 grant insert on exams.exams to fluy_api;
-grant update (performed_on, original_due_on, due_on, stage, professional_id, laboratory_id,
-  performer_professional_id, performer_laboratory_id, version, updated_at) on exams.exams to fluy_api;
+-- As demais colunas só mudam por exams.change_exam.
+grant update (stage, notified_at, version, updated_at) on exams.exams to fluy_api;
 grant update (state, published_at, withdrawn_at) on exams.report_versions to fluy_api;
 grant execute on all functions in schema exams to fluy_api;

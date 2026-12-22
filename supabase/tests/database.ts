@@ -115,8 +115,9 @@ export function fakeAuth(people: Record<string, { user: string; password: string
       if (!people[email]) await pool!.query('insert into auth.users values ($1, $2)', [user, email]);
       people[email] = { user, password: '' };
       mailbox.set(email, randomUUID());
-      return user;
+      return { user, code: mailbox.get(email)! };
     },
+    async passwordCode(email) { mailbox.set(email, randomUUID()); return mailbox.get(email)!; },
     async recover(email) { if (people[email]) mailbox.set(email, randomUUID()); },
     async setPassword(_kind, code, password) {
       const email = [...mailbox].find(([, sent]) => sent === code)?.[0];

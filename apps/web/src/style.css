@@ -13,13 +13,13 @@ p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 strong { font-weight: 600; }
 a { color: var(--strong); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 svg.lucide { width: 1.15em; height: 1.15em; flex: none; stroke-width: 2; }
 button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 button { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 10px; background: none; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-input:not([type=checkbox], [type=color]), select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
+input:not([type=checkbox], [type=color]), select, textarea { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
 input[type=file]::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--soft); color: inherit; font: inherit; font-weight: 600; }
 label, fieldset { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 label > *, fieldset > * { font-weight: 400; }
@@ -69,13 +69,13 @@ h2 { display: flex; align-items: center; gap: 8px; }
 .group h2 { padding-bottom: 8px; }
 .group h2 span { font-weight: 400; }
 .late h2, .late .due strong { color: var(--late); }
-.group li { padding: 12px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 330px; align-items: center; gap: 4px 20px; }
+.group li { padding: 12px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 430px; align-items: center; gap: 4px 20px; }
 .group li > div { display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .group li span { color: var(--muted); font-size: 15px; }
 .pet strong { font-size: 18px; }
 .tutor b { font-weight: 400; }
-.group .action { flex-direction: row; justify-content: flex-end; gap: 6px; }
-.group .action button { padding-inline: 12px; background: none; color: var(--strong); }
+.group .action { flex-flow: row wrap; justify-content: flex-end; gap: 0 6px; }
+.group .action button { min-width: max-content; padding-inline: 12px; background: none; color: var(--strong); }
 .group .action .link { align-self: auto; color: var(--muted); }
 
 .register { width: min(520px, 100%); max-width: none; max-height: 100dvh; padding: 0; border: 0; border-radius: 16px; color: inherit; }
@@ -85,6 +85,7 @@ h2 { display: flex; align-items: center; gap: 8px; }
 .register .large { min-height: 50px; }
 .register .hint:empty { display: none; }
 .content form { display: flex; flex-direction: column; gap: 16px; }
+.text { white-space: pre-line; overflow-wrap: anywhere; }
 .message { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; white-space: pre-line; overflow-wrap: anywhere; }
 .check { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; font-weight: 400; }
 .check input { width: 20px; height: 20px; flex: none; accent-color: var(--strong); }
@@ -126,8 +127,12 @@ summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 
 .others .ready { color: var(--strong); font-weight: 600; }
 .portal footer { margin-top: auto; padding-top: 20px; font-size: 14px; }
 .portal footer .logo { font-size: 16px; }
+.portal footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.portal footer > .link { margin-left: auto; align-self: auto; }
+.portal footer .register { font-size: 16px; color: var(--ink); }
+.published .due strong { color: var(--late); }
 
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
   .group li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
   .group .due { text-align: right; grid-column: 2; grid-row: 1; }
   .group .tutor { grid-column: 1 / -1; }
@@ -141,5 +146,7 @@ summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 
   .filters .chips { flex: 1 1 100%; }
   .filters .chips button { flex: 1; }
   .unit { flex: 1 1 100%; }
+  .group .action { gap: 0 14px; }
+  .group .action button { gap: 5px; padding-inline: 0; font-size: 15px; }
   .register { height: 100dvh; margin: 0; border-radius: 0; }
 }

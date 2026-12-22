@@ -43,7 +43,7 @@ test('todas as tabelas têm RLS forçada e uma empresa nunca vê a outra', async
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter((t) => !t.secured)).toEqual([]);
   // Sem leitura completa pela API: códigos de link e sessões.
-  expect(tables.filter((t) => !t.readable).map((t) => t.name).sort()).toEqual(['core.access_links', 'core.access_sessions']);
+  expect(tables.filter((t) => !t.readable).map((t) => t.name).sort()).toEqual(['core.access_links', 'core.access_sessions', 'exams.daily_notices']);
   for (const { name, scoped } of tables.filter((t) => t.readable)) {
     const column = scoped ? 'organization_id' : 'id';
     const other = await asApi(pool, a, (db) => db.query(`select 1 from ${name} where ${column} = $1`, [b.org]));
@@ -276,14 +276,15 @@ test('médico vê só os próprios exames; quem tem acesso a todos vê os dos co
   expect([await reopen(desk, fromBruno), await reopen(bruno, fromDesk), await reopen(ana, fromBruno)]).toEqual([false, true, false]);
 });
 
-test('etapas, remarcação com motivo e proteção contra edição simultânea', async () => {
+test('etapas, remarcação, cancelamento com motivo e proteção contra edição simultânea', async () => {
   const clinic = await createClinic(pool);
   const { exams: [exam] } = await register(pool, clinic, { performed_on: null });
   const id = exam!.id;
   const { rows: [{ today }] } = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as today");
   await expect(change(clinic, id, 1, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })).rejects.toMatchObject({ code: '22023' });
   await change(clinic, id, 1, { kind: 'perform', date: today });
-  await expect(change(clinic, id, 2, { kind: 'reschedule', date: '2030-01-10' })).rejects.toMatchObject({ code: '22023' });
+  await expect(change(clinic, id, 2, { kind: 'cancel' })).rejects.toMatchObject({ code: '22023' });
+  await expect(change(clinic, id, 2, { kind: 'reschedule', date: '2026-12-01' })).rejects.toMatchObject({ code: '22023' });
   const race = await Promise.allSettled([1, 2].map(() => change(clinic, id, 2, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })));
   expect(race.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
   expect(race.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'FL003' } });
@@ -345,4 +346,60 @@ test('ninguém além da API tem acesso', async () => {
   const { rows } = await pool.query(`select p.oid::regprocedure::text as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('core', 'exams') and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)`);
   expect(rows).toEqual([]);
+});
+
+test('feriados nacionais entram sozinhos, e a clínica pode trabalhar neles', async () => {
+  const clinic = await createClinic(pool);
+  const days = async (from: string) => (await pool.query('select exams.holidays_from($1, $2) as d', [clinic.org, from])).rows[0].d as string[];
+  // Páscoa: 05/04/2026, 28/03/2027 e 16/04/2028.
+  expect(await days('2026-01-01')).toEqual(expect.arrayContaining(['2026-04-03', '2026-11-20', '2026-12-25', '2027-03-26', '2028-04-14']));
+  const save = (day: string, remove: boolean, works: boolean) => asApi(pool, clinic, (db) => db.query('select exams.save_holiday($1, $2, $3, $4)', [day, 'Teste', remove, works]));
+  await save('2026-12-25', false, true);
+  await save('2026-12-28', false, false);
+  expect((await days('2026-12-20')).slice(0, 2)).toEqual(['2026-12-28', '2027-01-01']);
+  await save('2026-12-25', true, false);
+  expect((await days('2026-12-20'))[0]).toBe('2026-12-25');
+  await expect(save('2026-12-24', false, true)).rejects.toMatchObject({ code: '22023' });
+});
+
+test('corrigir conserta pet, tipo e data, recalcula o prazo e guarda o que era antes', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const { rows: [{ today, before }] } = await pool.query("select t::text as today, (t - 5)::text as before from (select (now() at time zone 'America/Sao_Paulo')::date as t) x");
+  const first = await register(pool, clinic, { beneficiary_name: 'Thro' });
+  const id = first.exams[0]!.id;
+  const state = async () => (await pool.query(`select b.id as pet_id, b.name as pet, e.rule_snapshot->>'type_name' as type, e.performed_on::text, e.due_on - e.performed_on as days
+    from exams.exams e join core.beneficiaries b on b.id = e.beneficiary_id where e.id = $1`, [id])).rows[0];
+  await expect(change(clinic, id, 1, { kind: 'correct', pet: 'Thor' })).rejects.toMatchObject({ code: '22023' });
+  // Único exame do pet: o nome é consertado, sem criar outro.
+  await change(clinic, id, 1, { kind: 'correct', pet: 'Thor', type_id: clinic.bloodTest, date: before, reason: 'Digitação' });
+  expect(await state()).toEqual({ pet_id: first.beneficiary_id, pet: 'Thor', type: 'Hemograma', performed_on: before, days: 3 });
+  const luna = await register(pool, clinic, { beneficiary_name: 'Luna' });
+  await change(clinic, id, 2, { kind: 'correct', pet: 'luna', reason: 'Pet trocado' });
+  expect((await state()).pet_id).toBe(luna.beneficiary_id);
+  // Luna já tem outro exame: um nome diferente vira outro pet, e o exame dela não muda.
+  await change(clinic, id, 3, { kind: 'correct', pet: 'Nina', reason: 'Pet trocado' });
+  expect((await state()).pet).toBe('Nina');
+  expect((await pool.query('select name from core.beneficiaries where id = $1', [luna.beneficiary_id])).rows[0].name).toBe('Luna');
+  await expect(change(clinic, id, 4, { kind: 'correct', type_id: other.radiography, reason: 'x' })).rejects.toMatchObject({ code: '22023' });
+  const { rows } = await pool.query("select reason, metadata->'before'->>'performed_on' as was from core.audit_events where entity_id = $1 and action = 'correct' order by created_at limit 1", [id]);
+  expect(rows[0]).toEqual({ reason: 'Digitação', was: today });
+});
+
+test('médico passa o exame adiante e deixa de vê-lo se não registrou nem fez', async () => {
+  const clinic = await createClinic(pool);
+  const team = async (name: string) => {
+    const user = randomUUID(), professional = randomUUID();
+    await pool.query('insert into auth.users values ($1, $2)', [user, `${user}@exemplo.test`]);
+    await pool.query('insert into core.memberships (organization_id, user_id, display_name, all_units) values ($1, $2, $3, true)', [clinic.org, user, name]);
+    for (const permission of ['exams.view', 'exams.manage']) await pool.query('insert into core.membership_permissions values ($1, $2, $3)', [clinic.org, user, permission]);
+    await pool.query('insert into exams.professionals (organization_id, id, name, user_id) values ($1, $2, $3, $4)', [clinic.org, professional, name, user]);
+    return { ...clinic, user, professional };
+  };
+  const ana = await team('Dra. Ana'), bruno = await team('Dr. Bruno');
+  const id = (await register(pool, clinic, { professional_id: ana.professional, performed_on: null })).exams[0]!.id;
+  const sees = async (who: Clinic) => (await asApi(pool, who, (db) => db.query('select 1 from exams.exams where id = $1', [id]))).rowCount;
+  await expect(change(bruno, id, 1, { kind: 'assign', professional_id: bruno.professional })).rejects.toMatchObject(denied);
+  await change(ana, id, 1, { kind: 'assign', professional_id: bruno.professional });
+  expect([await sees(ana), await sees(bruno)]).toEqual([0, 1]);
+  await expect(change(ana, id, 2, { kind: 'cancel', reason: 'x' })).rejects.toMatchObject(denied);
 });

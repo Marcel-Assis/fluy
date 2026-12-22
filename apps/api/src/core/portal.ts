@@ -1,4 +1,4 @@
-import type { PortalEntry } from '@fluy/contracts/api';
+import type { PortalContacts, PortalEntry } from '@fluy/contracts/api';
 import { transaction } from './database.ts';
 import { json, readJson, Refusal } from './http.ts';
 import type { Route } from './router.ts';
@@ -49,8 +49,11 @@ export const portalRoutes: readonly Route[] = [
       const session = createCode();
       const parameters = typeof code === 'string' && codePattern.test(code) ? [await hashCode(code), await sessionHash(request), await hashCode(session)] : null;
       const entry = parameters && (await transaction(services, (db) => db.query('select core.open_access_link($1, $2, $3) as entry', parameters))).rows[0]!.entry as PortalEntry & { reused: boolean } | null;
-      // A mesma resposta para código inexistente, vencido ou cancelado.
-      if (!entry) throw new Refusal(404, 'Este link não funciona mais. Peça um novo à clínica.');
+      // Quem tem um link que já valeu recebe o contato da clínica para pedir outro.
+      if (!entry) {
+        const known = parameters && (await transaction(services, (db) => db.query('select core.link_contacts($1) as contacts', [parameters[0]]))).rows[0]!.contacts as PortalContacts | null;
+        return json({ error: 'Este link não funciona mais. Peça um novo à clínica.', ...(known && { details: known }) }, 404);
+      }
       const { reused, ...shown } = entry;
       const response = json(shown);
       if (!reused) writeCookie(response, sessionCookie, session, 30);

@@ -8,8 +8,10 @@ export interface AuthClient {
   /** Pergunta ao servidor de login a cada pedido, para que uma conta bloqueada perca o acesso logo. */
   user(access: string): Promise<string | null>;
   signOut(access: string): Promise<void>;
-  /** Cria a conta e manda o convite por e-mail. Nulo se a pessoa já tem conta com senha. */
-  invite(email: string): Promise<string | null>;
+  /** Cria a conta e devolve o código do link de convite, que a administração envia. Nulo se a pessoa já tem conta com senha. */
+  invite(email: string): Promise<{ user: string; code: string } | null>;
+  /** Código do link de nova senha, para a administração enviar a alguém da equipe. */
+  passwordCode(email: string): Promise<string | null>;
   /** Manda o e-mail de nova senha, se a conta existir. */
   recover(email: string): Promise<void>;
   /** Troca o código do e-mail pela senha nova. Nulo se o código venceu, já foi usado ou a senha foi recusada. */
@@ -40,6 +42,11 @@ export function supabaseAuth(url: string, publishableKey: string, secretKey?: st
   const tokens = (data: Record<string, unknown> | null): Tokens | null =>
     typeof data?.access_token === 'string' && typeof data.refresh_token === 'string'
       ? { access: data.access_token, refresh: data.refresh_token } : null;
+  // Gera o link sem mandar e-mail.
+  const generateLink = (type: PasswordCode, email: string) => {
+    if (!secretKey) throw new Refusal(503, 'O sistema ainda não foi configurado.');
+    return call('admin/generate_link', secretKey, { type, email }, 'POST', secretKey);
+  };
   return {
     signIn: async (email, password) => tokens(await call('token?grant_type=password', undefined, { email, password })),
     refresh: async (token) => tokens(await call('token?grant_type=refresh_token', undefined, { refresh_token: token })),
@@ -49,9 +56,12 @@ export function supabaseAuth(url: string, publishableKey: string, secretKey?: st
     },
     signOut: async (access) => { await call('logout?scope=local', access, {}); },
     invite: async (email) => {
-      if (!secretKey) throw new Refusal(503, 'O sistema ainda não foi configurado.');
-      const id = (await call('invite', secretKey, { email }, 'POST', secretKey))?.id;
-      return typeof id === 'string' && uuid.test(id) ? id : null;
+      const made = await generateLink('invite', email);
+      return typeof made?.id === 'string' && uuid.test(made.id) && typeof made.hashed_token === 'string' ? { user: made.id, code: made.hashed_token } : null;
+    },
+    passwordCode: async (email) => {
+      const code = (await generateLink('recovery', email))?.hashed_token;
+      return typeof code === 'string' ? code : null;
     },
     recover: async (email) => { await call('recover', undefined, { email }); },
     setPassword: async (kind, code, password) => {

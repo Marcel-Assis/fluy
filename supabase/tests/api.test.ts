@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { sendDailyNotices } from '../../apps/api/src/modules/exams/daily.ts';
 import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
 import type { Panel, Session } from '../../packages/contracts/src/api.ts';
@@ -38,7 +39,7 @@ function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles())
     return { status: response.status, body: response.headers.get('content-type')?.startsWith('application/json') ? await response.json() as any : await response.text() };
   };
   const signIn = (password = 'senha-ficticia', email = 'equipe@exemplo.test') => call('POST', '/api/session', { email, password });
-  return { auth, call, signIn, cookies, files };
+  return { auth, call, signIn, cookies, files, services };
 }
 const input = (clinic: Clinic, extra: object = {}) => ({
   key: randomUUID(), unit_id: clinic.unit, phone: '(11) 95555-0101', beneficiary_name: 'Thor', type_ids: [clinic.radiography], professional_id: clinic.professional, ...extra,
@@ -97,7 +98,8 @@ test('empresa de outro cliente, permissão ausente e entrada inválida são recu
   for (const body of [input(clinic, { phone: '1133334444' }), input(clinic, { type_ids: ['x'] }), input(clinic, { extra: 1 }), input(clinic, { performed_on: '2026-02-30' }), {}]) {
     expect((await mine.call('POST', '/api/exams', body)).status).toBe(400);
   }
-  expect((await mine.call('POST', '/api/exams/change', { id: randomUUID(), version: 1, command: { kind: 'cancel', reason: 'x' } })).status).toBe(400);
+  expect((await mine.call('POST', '/api/exams/change', { id: randomUUID(), version: 1, command: { kind: 'cancel', reason: 'x' } })).status).toBe(403);
+  expect((await mine.call('POST', '/api/exams/change', { id: 'x', version: 1, command: { kind: 'tudo' } })).status).toBe(400);
   await pool.query('update core.memberships set active = false where user_id = $1', [clinic.user]);
   expect((await mine.call('GET', '/api/exams')).status).toBe(403);
 });
@@ -115,7 +117,7 @@ test('envia laudo e imagem, publica, substitui e retira', async () => {
   const picture = (await call('POST', `/api/exams/images?report=${first}`, image)).body.id;
   expect((await call('GET', '/api/exams/published')).body).toEqual([]);
   expect((await call('POST', '/api/exams/publish', { id, version: 1, report: first })).body).toEqual({ version: 2 });
-  expect((await call('GET', '/api/exams')).body.exams).toEqual([]);
+  expect((await call('GET', '/api/exams')).body.exams).toMatchObject([{ id, stage: 'published', notifiedAt: null, seenAt: null }]);
   expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ id, reportId: first, imageIds: [picture], version: 2 }]);
   expect((await call('GET', `/api/exams/files?id=${first}`)).body).toBe(pdf('um'));
   expect((await call('GET', `/api/exams/files?id=${picture}`)).status).toBe(200);
@@ -277,8 +279,12 @@ test('tipos, prazos, feriados e quem faz exame valem no registro seguinte', asyn
   await call('POST', '/api/exams/settings/laboratories', { name: 'Laboratório Exemplo' });
   expect((await call('GET', '/api/exams/settings')).body).toMatchObject({
     types: [{ name: 'Hemograma' }, { name: 'Radiografia', days: 3, businessDays: true }],
-    professionals: [{ name: 'Dr. Lucas', userId: user }, { name: 'Dra. Exemplo', userId: clinic.user }], laboratories: [{ name: 'Laboratório Exemplo' }], holidays: [],
+    professionals: [{ name: 'Dr. Lucas', userId: user }, { name: 'Dra. Exemplo', userId: clinic.user }], laboratories: [{ name: 'Laboratório Exemplo' }],
   });
+  await call('POST', '/api/exams/settings/holidays', { day: '2026-12-25', works: true, description: 'Natal' });
+  const { holidays } = (await call('GET', '/api/exams/settings')).body;
+  expect(holidays.find((item: { day: string }) => item.day === '2026-12-25')).toEqual({ day: '2026-12-25', description: 'Natal', national: true, works: true });
+  expect(holidays.filter((item: { national: boolean }) => !item.national)).toEqual([]);
 });
 
 test('esqueci a senha responde igual com ou sem conta', async () => {
@@ -286,4 +292,84 @@ test('esqueci a senha responde igual com ou sem conta', async () => {
   const known = await call('POST', '/api/password/forgot', { email: 'equipe@exemplo.test' });
   expect(await call('POST', '/api/password/forgot', { email: 'ninguem@exemplo.test' })).toEqual(known);
   expect([...auth.mailbox.keys()]).toEqual(['equipe@exemplo.test']);
+});
+
+test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tutor abrir', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  await call('POST', '/api/settings/units', { id: clinic.unit, name: 'Unidade Centro', phone: '(11) 5555-0100' });
+  const publish = async (pet: string, phone: string) => {
+    const { id } = (await call('POST', '/api/exams', input(clinic, { beneficiary_name: pet, phone }))).body.exams[0];
+    const report = (await call('POST', `/api/exams/reports?exam=${id}`, '%PDF-1.4\n%%EOF')).body.id;
+    expect((await call('POST', '/api/exams/publish', { id, version: 1, report })).status).toBe(200);
+    return id as string;
+  };
+  const unwarned = async () => ((await call('GET', '/api/exams')).body as Panel).exams.map((exam) => exam.pet).sort();
+  const thor = await publish('Thor', '11955550101');
+  await publish('Luna', '11955550101');
+  const nina = await publish('Nina', '11955550102');
+  expect(await unwarned()).toEqual(['Luna', 'Nina', 'Thor']);
+  // O link mostra todos os resultados do tutor: um aviso vale para os dois pets.
+  expect((await call('POST', '/api/exams/notified', { id: thor })).status).toBe(200);
+  expect(await unwarned()).toEqual(['Nina']);
+  const { code } = (await call('POST', '/api/exams/link', { id: nina })).body;
+  const tutor = browser(clinic);
+  await tutor.call('POST', '/api/portal/open', { code });
+  expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', unit_phone: '1155550100' }]);
+  expect(await unwarned()).toEqual([]);
+  const sent = (await call('GET', '/api/exams/published')).body as Panel['exams'];
+  expect(sent.map((exam) => [exam.pet, !!exam.notifiedAt, !!exam.seenAt]).sort()).toEqual([['Luna', true, false], ['Nina', false, true], ['Thor', true, false]]);
+
+  // Link que já valeu mostra como falar com a clínica; código inventado não mostra nada.
+  await call('POST', '/api/exams/phone', { id: nina, phone: '11955550103' });
+  const expired = await tutor.call('POST', '/api/portal/open', { code });
+  expect(expired).toMatchObject({ status: 404, body: { details: { contacts: [{ unit: 'Unidade Centro', phone: '1155550100' }] } } });
+  expect((await tutor.call('POST', '/api/portal/open', { code: 'a'.repeat(43) })).body.details).toBeUndefined();
+});
+
+test('link de nova senha só para quem é da equipe e só desta clínica', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const person = { email: 'medica@exemplo.test', name: 'Dra. Ana', allUnits: true, unitIds: [], permissions: ['exams.view'] };
+  const { id, code } = (await call('POST', '/api/settings/people', person)).body;
+  expect(code).toEqual(expect.any(String));
+  expect((await call('POST', '/api/settings/people/password', { id })).body.code).toEqual(expect.any(String));
+  expect((await call('POST', '/api/settings/people/password', { id: other.user })).status).toBe(403);
+  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Dra. Ana')", [other.org, id]);
+  expect((await call('POST', '/api/settings/people/password', { id })).status).toBe(400);
+});
+
+test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta de novo se falhar', async () => {
+  await pool.query('update core.organizations set active = false');
+  const clinic = await createClinic(pool), idle = await createClinic(pool);
+  const { services } = browser(clinic);
+  const { rows: [{ past }] } = await pool.query("select ((now() at time zone 'America/Sao_Paulo')::date - 9)::text as past");
+  const colleague = randomUUID();
+  await pool.query("insert into exams.professionals (organization_id, id, name) values ($1, $2, 'Dr. Lucas')", [clinic.org, colleague]);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  await call('POST', '/api/exams', input(clinic, { performed_on: past, customer_name: 'Maria Oliveira' }));
+  await call('POST', '/api/exams', input(clinic, { performed_on: past, beneficiary_name: 'Luna', professional_id: colleague }));
+  await call('POST', '/api/exams', input(clinic, { beneficiary_name: 'Fred' }));
+  // Laboratório é responsável: o aviso vai para quem registrou.
+  const lab = (await call('POST', '/api/exams/settings/laboratories', { name: 'Laboratório Exemplo' })).body.id;
+  await call('POST', '/api/exams', input(clinic, { performed_on: past, beneficiary_name: 'Mel', professional_id: undefined, laboratory_id: lab }));
+  const undone = (await call('POST', '/api/exams', input(clinic, { beneficiary_name: 'Nina', performed_on: null }))).body.exams[0].id;
+  await pool.query('update exams.exams set scheduled_on = $2 where id = $1', [undone, past]);
+  const ready = (await call('POST', '/api/exams', input(clinic, { beneficiary_name: 'Bento' }))).body.exams[0].id;
+  const report = (await call('POST', `/api/exams/reports?exam=${ready}`, '%PDF-1.4\n%%EOF')).body.id;
+  await call('POST', '/api/exams/publish', { id: ready, version: 1, report });
+  const mails: { to: string; subject: string; text: string }[] = [];
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(await sendDailyNotices(services, async () => { throw new Error('fora do ar'); }, 'https://fluy.test')).toBe(0);
+  errors.mockRestore();
+  expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(1);
+  expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(0);
+  expect(mails).toHaveLength(1);
+  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 2 resultados atrasados, 1 exame para confirmar e 1 resultado para avisar' });
+  expect(mails[0]!.text).toMatch(/Atrasados:\n- Mel.*\n- Thor.*Já foi feito\?\n- Nina.*Falta avisar o tutor:\n- Bento.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
+  expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred/);
+  expect(idle.org).not.toBe(clinic.org);
 });

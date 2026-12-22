@@ -32,9 +32,10 @@ export function dueDate(performedOn: string, rule: DeadlineRule): string {
 }
 
 /** `today` é a data no fuso da empresa, não a do aparelho. */
-export function urgency(exam: { stage: ExamStage; dueOn: string | null }, today: string): Urgency {
+export function urgency(exam: { stage: ExamStage; dueOn: string | null; scheduledOn?: string | null }, today: string): Urgency {
   if (exam.stage === 'published' || exam.stage === 'cancelled') return exam.stage;
-  if (!exam.dueOn) return 'waiting';
+  // Exame ainda não feito: chegou o dia marcado, a equipe precisa dizer se aconteceu.
+  if (!exam.dueOn) return exam.scheduledOn && exam.scheduledOn <= today ? 'today' : 'waiting';
   if (exam.dueOn < today) return 'late';
   return exam.dueOn === today ? 'today' : 'on_time';
 }

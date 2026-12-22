@@ -10,8 +10,14 @@ export const mediumDate = (date: string) => new Intl.DateTimeFormat('pt-BR', { d
 export const weekday = (date: string) => new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(noon(date));
 export const greeting = (person: string, today: string) => `${person}, ${longDate(today)}`;
 
-export function dueText(dueOn: string | null, today: string): string {
-  if (!dueOn) return 'Sem prazo ainda';
+/** Situação de um exame que ainda não foi feito. */
+export function scheduleText(scheduledOn: string | null, today: string): string {
+  if (!scheduledOn) return 'Sem data marcada';
+  if (scheduledOn < today) return 'Já foi feito?';
+  return scheduledOn === today ? 'Marcado para hoje' : `Marcado para ${shortDate(scheduledOn)}`;
+}
+
+export function dueText(dueOn: string, today: string): string {
   const days = Math.round((noon(dueOn).getTime() - noon(today).getTime()) / 86_400_000);
   if (days === 0) return 'Vence hoje';
   if (days === 1) return 'Vence amanhã';

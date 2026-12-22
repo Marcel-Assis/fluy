@@ -1,15 +1,16 @@
 import type { ExamCommand, Organization, Panel, PanelExam } from '@fluy/contracts/api';
 import { urgency, type Urgency } from '@fluy/contracts/exams';
 import { formatPhone } from '@fluy/contracts/phone';
-import { CalendarDays, Check, CircleAlert, CircleCheck, ClipboardList, Clock, Eye, Hourglass, MessageCircle, Plus, Search, Upload, type LucideIcon } from 'lucide-react';
+import { BellRing, CalendarDays, Check, CircleAlert, CircleCheck, ClipboardList, Clock, Eye, Hourglass, MessageCircle, Pencil, Plus, Search, Upload, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
-import { dueText, greeting, matches, shortDate } from './format.ts';
+import { ChangeExam, type Change } from './ChangeExam.tsx';
+import { dueText, greeting, matches, scheduleText, shortDate } from './format.ts';
 import { LinkDialog, type Contact } from './LinkDialog.tsx';
 import { RegisterExam } from './RegisterExam.tsx';
 import { PublishedResult, SendResult } from './ResultDialog.tsx';
 
-const groups: [Urgency, string, LucideIcon][] = [['late', 'Atrasados', CircleAlert], ['today', 'Hoje', Clock], ['on_time', 'Próximos', CalendarDays], ['waiting', 'A fazer', ClipboardList]];
+const groups: [Urgency, string, LucideIcon][] = [['late', 'Atrasados', CircleAlert], ['today', 'Hoje', Clock], ['published', 'Falta avisar o tutor', BellRing], ['on_time', 'Próximos', CalendarDays], ['waiting', 'A fazer', ClipboardList]];
 
 export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   const [panel, setPanel] = useState<Panel>();
@@ -23,6 +24,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const [showPublished, setShowPublished] = useState(false);
   const [published, setPublished] = useState<PanelExam[]>();
   const [sending, setSending] = useState<PanelExam>();
+  const [changing, setChanging] = useState<{ exam: PanelExam; start: Change }>();
   const [opened, setOpened] = useState<PanelExam>();
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState('');
@@ -61,6 +63,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   function finished(message: string, next?: Contact) {
     setSending(undefined);
     setOpened(undefined);
+    setChanging(undefined);
     setNotice(message, next);
     void load();
   }
@@ -88,26 +91,31 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   // Quem não vê os exames dos colegas não precisa do filtro.
   const canFilterMine = can('exams.view_all') && panel.professionals.some((item) => item.mine);
   const inScope = (exam: PanelExam) => (!canFilterMine || !onlyMine || exam.mine) && (!unitId || exam.unitId === unitId);
-  const scoped = panel.exams.filter(inScope);
+  // Sem permissão para avisar, o grupo “Falta avisar” não ajudaria.
+  const scoped = panel.exams.filter((exam) => inScope(exam) && (exam.stage !== 'published' || can('core.links')));
+  const localDay = (moment: string) => new Date(moment).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const visible = (showPublished ? published ?? [] : scoped).filter((exam) => inScope(exam) && matches(exam, search));
+  const change = (exam: PanelExam, start: Change) => { setNotice(''); setChanging({ exam, start }); };
   const row = (exam: PanelExam) => {
     return (
       <li key={exam.id}>
         <div className="pet"><strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && !unitId && `, ${exam.unit}`}</span>{exam.performedOn && <span>Feito em {shortDate(exam.performedOn)} por {exam.performer}</span>}</div>
         <div className="tutor">{exam.tutor && <b>{exam.tutor}</b>}<span>{formatPhone(exam.phone)}</span></div>
         {exam.publishedAt
-          ? <div className="due"><strong>Publicado</strong><span>em {new Date(exam.publishedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span></div>
-          : <div className="due"><strong>{dueText(exam.dueOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `Com ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
+          ? <div className="due"><strong>{exam.seenAt ? `Tutor abriu em ${localDay(exam.seenAt)}` : exam.notifiedAt ? `Avisado em ${localDay(exam.notifiedAt)}` : 'Tutor não avisado'}</strong><span>Publicado em {localDay(exam.publishedAt)}</span></div>
+          : <div className="due"><strong>{exam.dueOn ? dueText(exam.dueOn, panel.today) : scheduleText(exam.scheduledOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `${exam.scheduledOn && exam.scheduledOn < panel.today ? `Marcado para ${shortDate(exam.scheduledOn)}, com` : 'Com'} ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
         <div className="action">
           {can('exams.publish') && exam.stage === 'processing' && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}><Upload />Enviar resultado</button>}
           {exam.reportId && <button className="secondary" onClick={() => { setNotice(''); setOpened(exam); }} aria-label={`Ver resultado: ${exam.type} de ${exam.pet}`}><Eye />Ver resultado</button>}
-          {can('exams.manage') && exam.stage === 'requested' && <button className="secondary" disabled={busy === exam.id} onClick={() => markDone(exam, panel.today)} aria-label={`Marcar como feito: ${exam.type} de ${exam.pet}`}><Check />Marcar como feito</button>}
+          {can('exams.manage') && exam.stage === 'requested' && <button className="secondary" disabled={busy === exam.id} onClick={() => exam.scheduledOn && exam.scheduledOn < panel.today ? change(exam, 'perform') : markDone(exam, panel.today)} aria-label={`Já foi feito: ${exam.type} de ${exam.pet}`}><Check />Já foi feito</button>}
+          {can('exams.manage') && !exam.reportId && <button className="link" onClick={() => change(exam, exam.stage === 'requested' ? 'schedule' : 'reschedule')} aria-label={`Alterar: ${exam.type} de ${exam.pet}`}><Pencil />Alterar</button>}
+          {exam.reportId && !exam.notifiedAt && !exam.seenAt && can('core.links') && <button className="primary" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: true })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}><MessageCircle />Avisar tutor</button>}
           {!exam.reportId && can('core.links') && <button className="link" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: false })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}><MessageCircle />Avisar tutor</button>}
         </div>
       </li>
     );
   };
-  const pending = scoped.filter((exam) => ['late', 'today'].includes(urgency(exam, panel.today))).length;
+  const pending = scoped.filter((exam) => exam.stage === 'processing' && ['late', 'today'].includes(urgency(exam, panel.today))).length;
 
   return (
     <>
@@ -153,7 +161,9 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
       )}
       {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut} onClose={() => setSending(undefined)}
         onDone={(message) => finished(message, { examId: sending.id, phone: sending.phone, ready: true })} />}
+      {changing && <ChangeExam organization={organization} panel={panel} exam={changing.exam} start={changing.start} onSignedOut={onSignedOut} onClose={() => setChanging(undefined)} onDone={finished} />}
       {contact && <LinkDialog organization={organization} contact={contact} onSignedOut={onSignedOut} onClose={() => setContact(undefined)}
+        onNotified={() => { setContact(undefined); finished('Tutor avisado.'); }}
         onPhoneChanged={(changed) => { setContact(changed); setSuggested(undefined); void load(); }} />}
       {registering && (
         <RegisterExam organization={organization} panel={panel} unitId={unitId} onSignedOut={onSignedOut} onClose={() => setRegistering(false)}

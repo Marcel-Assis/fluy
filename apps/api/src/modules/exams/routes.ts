@@ -1,4 +1,4 @@
-import type { ExamCommand, KnownCustomer, Panel } from '@fluy/contracts/api';
+import type { KnownCustomer, Panel } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { receiveFile, type FileStore, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
@@ -14,11 +14,13 @@ function phoneOf(value: unknown): string {
 
 /** Exames visíveis para a pessoa. $2 é o usuário, para marcar os dela. */
 const examsSql = `
-    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type,
-      coalesce(p.name, l.name) as responsible, coalesce(p.user_id = $2, false) as mine, e.stage, e.performed_on::text as "performedOn",
+    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
+      case when e.professional_id is null then 'laboratory:' || e.laboratory_id else 'professional:' || e.professional_id end as "responsibleKey",
+      coalesce(p.name, l.name) as responsible, coalesce(p.user_id = $2, false) as mine, e.stage, e.scheduled_on::text as "scheduledOn", e.performed_on::text as "performedOn",
       coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn", r.id as "reportId", r.published_at as "publishedAt",
       (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
-        where a.organization_id = r.organization_id and a.report_version_id = r.id) as "imageIds"
+        where a.organization_id = r.organization_id and a.report_version_id = r.id) as "imageIds", e.notified_at as "notifiedAt",
+      exams.seen_at(e, r.published_at) as "seenAt"
     from exams.exams e
     join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
     join core.beneficiaries b on b.organization_id = e.organization_id and b.id = e.beneficiary_id
@@ -33,7 +35,8 @@ const examsSql = `
 const panelSql = `
 with today as (select (now() at time zone timezone)::date as day from core.organizations where id = $1)
 select (select day::text from today) as today,
-  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage not in ('published', 'cancelled')) x) as exams,
+  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage <> 'cancelled' and (e.stage <> 'published' or e.notified_at is null)) x
+    where x.stage <> 'published' or x."seenAt" is null) as exams,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.exam_types where active) as types,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
     from exams.professionals where active) as professionals,
@@ -71,8 +74,6 @@ export const examRoutes: readonly Route[] = [
   }),
   staffRoute('POST', '/api/exams/change', 'exams.manage', async (db, request) => {
     const { id, version, command } = await readJson(request);
-    const { kind } = (command ?? {}) as Partial<ExamCommand>;
-    if (kind !== 'perform') throw new Refusal(400, 'Operação inválida.', 'invalid');
     const { rows } = await db.query('select exams.change_exam($1, $2, $3) as version', [id, version, command]);
     return { version: Number(rows[0]!.version) };
   }),
@@ -115,6 +116,10 @@ export const examRoutes: readonly Route[] = [
     await db.query('select core.issue_access_link($1, $2, $3, exams.limited_staff())', [rows[0].customer_id, await hashCode(code), linkDays]);
     return { code };
   }),
+  staffRoute('POST', '/api/exams/notified', 'core.links', async (db, request) => {
+    await db.query('select exams.mark_notified($1)', [(await readJson(request)).id]);
+    return { ok: true };
+  }),
   // Trocar o celular cancela os links já enviados, inclusive para quem já abriu.
   staffRoute('POST', '/api/exams/phone', 'core.customers', async (db, request) => {
     const { id, phone } = await readJson(request);
@@ -142,8 +147,8 @@ export const examRoutes: readonly Route[] = [
     return (await db.query('select exams.save_laboratory($1, $2, $3) as id', [id ?? null, name, active !== false])).rows[0];
   }),
   staffRoute('POST', '/api/exams/settings/holidays', 'core.manage', async (db, request) => {
-    const { day, description, remove } = await readJson(request);
-    await db.query('select exams.save_holiday($1, $2, $3)', [day, description ?? '', remove === true]);
+    const { day, description, remove, works } = await readJson(request);
+    await db.query('select exams.save_holiday($1, $2, $3, $4)', [day, description ?? '', remove === true, works === true]);
     return { ok: true };
   }),
 ];

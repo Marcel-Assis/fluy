@@ -32,7 +32,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
     <main className="sign-in">
       <span className="logo">fluy</span>
       <h1>{forgot ? 'Esqueci a senha' : 'Entrar'}</h1>
-      {sent ? <p role="status">Se houver uma conta com este e-mail, você vai receber um link para criar outra senha.</p> : <form onSubmit={submit}>
+      {sent ? <p role="status">Se houver uma conta com este e-mail, você vai receber um link para criar outra senha. Se ele não chegar, peça um link a quem administra a clínica.</p> : <form onSubmit={submit}>
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
         {!forgot && <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>}
         {error && <p className="error" role="alert">{error}</p>}

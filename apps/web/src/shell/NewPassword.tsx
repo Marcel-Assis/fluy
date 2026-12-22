@@ -36,7 +36,7 @@ export function NewPassword() {
           {error && <p className="error" role="alert">{error}</p>}
           <button className="primary" disabled={busy}><KeyRound />{busy ? 'Salvando' : 'Salvar e entrar'}</button>
         </form>
-      ) : <p className="error" role="alert">Link incompleto. Abra de novo o link do e-mail.</p>}
+      ) : <p className="error" role="alert">Link incompleto. Abra de novo o link que você recebeu.</p>}
       <a href="/">Voltar para a entrada</a>
     </main>
   );
