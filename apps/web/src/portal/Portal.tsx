@@ -3,18 +3,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../api.ts';
 import { applyBrand } from '../brand.ts';
 import { ClinicContact, PortalExams } from '../modules/exams/PortalExams.tsx';
+import { TutorSignIn } from './TutorSignIn.tsx';
 
-/** Entrada pelo link: ele basta, sem login. */
+/** O link basta para entrar. Sem ele, o tutor usa o WhatsApp e o código fixo. */
 export function Portal() {
   const [code, setCode] = useState(() => location.hash.slice(1));
   const [inside, setInside] = useState(!code);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState('');
   const [clinic, setClinic] = useState<PortalContacts>();
 
   useEffect(() => {
     document.title = 'Acompanhamento de exames';
     // Outro link aberto na mesma aba.
-    const changed = () => { setCode(location.hash.slice(1)); setInside(!location.hash.slice(1)); setError(''); setClinic(undefined); };
+    const changed = () => { setCode(location.hash.slice(1)); setInside(!location.hash.slice(1)); setAsking(false); setError(''); setClinic(undefined); };
     addEventListener('hashchange', changed);
     return () => removeEventListener('hashchange', changed);
   }, []);
@@ -31,14 +33,35 @@ export function Portal() {
       const known = failure instanceof ApiError ? failure.details as PortalContacts | undefined : undefined;
       if (known) applyBrand(known.brand_color);
       setClinic(known);
+      setAsking(true);
     });
     return () => { current = false; };
   }, [code]);
   const signedOut = useCallback(() => {
     setInside(false);
-    setError('Abra de novo o link que a clínica enviou. Se não funcionar, peça um novo.');
+    setAsking(true);
   }, []);
+  const enter = (entry: PortalEntry) => {
+    applyBrand(entry.brand_color);
+    // O link que não abriu sai do endereço, para recarregar a página não voltar a ele.
+    history.replaceState(null, '', location.pathname);
+    setCode('');
+    setError('');
+    setClinic(undefined);
+    setAsking(false);
+    setInside(true);
+  };
 
   if (inside) return <PortalExams onSignedOut={signedOut} />;
-  return <main className="sign-in">{clinic && <h1>{clinic.organization}</h1>}{error ? <p className="error" role="alert">{error}</p> : <p>Carregando</p>}{clinic?.contacts.map(({ unit, phone }) => <ClinicContact key={unit} phone={phone} {...(clinic.contacts.length > 1 && { unit })} />)}</main>;
+  if (!asking) return <main className="sign-in"><p>Carregando</p></main>;
+  return (
+    <main className="sign-in">
+      {clinic ? <p className="muted">{clinic.organization}</p> : <span className="logo">fluy</span>}
+      <h1>Exames do seu pet</h1>
+      {error && <p className="error" role="alert">{error}</p>}
+      <TutorSignIn onEnter={enter} />
+      {clinic?.contacts.map(({ unit, phone }) => <ClinicContact key={unit} phone={phone} {...(clinic.contacts.length > 1 && { unit })} />)}
+      <a className="link" href="/">Sou da equipe da clínica</a>
+    </main>
+  );
 }

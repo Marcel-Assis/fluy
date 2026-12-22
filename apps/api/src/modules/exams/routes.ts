@@ -1,4 +1,4 @@
-import type { KnownCustomer, Panel } from '@fluy/contracts/api';
+import type { KnownCustomer, Panel, TutorAccess } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { receiveFile, type FileStore, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
@@ -109,12 +109,15 @@ export const examRoutes: readonly Route[] = [
   }),
   // Cada envio gera um link novo, porque o banco não guarda o código dos anteriores. Os antigos continuam valendo.
   staffRoute('POST', '/api/exams/link', 'core.links', async (db, request) => {
-    const { id } = await readJson(request);
-    const { rows } = await db.query('select customer_id from exams.exams where id = $1', [id]);
+    const { id, renew } = await readJson(request);
+    const { rows } = await db.query('select customer_id, exams.limited_staff() is null as sees_all from exams.exams where id = $1', [id]);
     if (!rows[0]) throw new Refusal(404, 'Exame não encontrado.');
+    if (renew === true && !rows[0].sees_all) throw new Refusal(403, 'Você não tem acesso a isso.', 'denied');
+    // O código fixo abre tudo o que é do tutor; quem só vê os próprios exames envia apenas o link.
+    const entry = rows[0].sees_all ? (await db.query('select core.customer_code($1, $2) as code', [rows[0].customer_id, renew === true])).rows[0]!.code as string : null;
     const code = createCode();
     await db.query('select core.issue_access_link($1, $2, $3, exams.limited_staff())', [rows[0].customer_id, await hashCode(code), linkDays]);
-    return { code };
+    return { code, entry } satisfies TutorAccess;
   }),
   staffRoute('POST', '/api/exams/notified', 'core.links', async (db, request) => {
     await db.query('select exams.mark_notified($1)', [(await readJson(request)).id]);

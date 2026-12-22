@@ -63,6 +63,13 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Regra do fundador em 22/12/2026: o médico vê só os próprios exames; recepção e administração veem todos. Vale no banco, para painel, laudos, imagens e links.
 - O aviso de exame repetido no mesmo dia continua aparecendo quando o outro registro é de um colega, sem mostrar de quem é.
 
+## Etapa 8 — entrada do tutor pelo site
+- Decisão do fundador em 22/12/2026: sem envio automático pelo WhatsApp por enquanto. A clínica manda o link pelo próprio WhatsApp, e o tutor também entra pelo site com o WhatsApp e um código fixo de 6 números.
+- O código é criado no primeiro aviso, vale para todos os pets do tutor naquela clínica e vai em toda mensagem. Só muda quando a equipe troca ou corrige o número; os dois casos cancelam links e sessões.
+- Cinco erros em 15 minutos, ou 20 em um dia, travam a entrada por código daquele celular; o link continua funcionando.
+- Quem vê só os próprios exames envia apenas o link, porque o código abre todos os exames do tutor.
+- Testes locais em 22/12/2026: `npm run check` (20 de 20), `npm run test:db` (38 de 38) e o percurso no Chrome em 1280, 390 e 320 pixels.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

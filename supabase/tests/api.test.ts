@@ -199,6 +199,80 @@ test('tutor entra pelo link, vê só o que é dele e perde o acesso se o celular
   expect((await tutor.call('POST', '/api/portal/open', { code })).status).toBe(404);
 });
 
+test('tutor entra com WhatsApp e código fixo, que muda só quando a equipe troca ou corrige o número', async () => {
+  const phone = '11955557001';
+  const clinic = await createClinic(pool), second = await createClinic(pool);
+  const staff = browser(clinic), other = browser(second);
+  await staff.signIn();
+  await other.signIn();
+  const id = (await staff.call('POST', '/api/exams', input(clinic, { phone }))).body.exams[0].id as string;
+  const theirs = (await other.call('POST', '/api/exams', input(second, { phone, beneficiary_name: 'Nina' }))).body.exams[0].id as string;
+  const access = async (body: object = {}) => (await staff.call('POST', '/api/exams/link', { id, ...body })).body as { code: string; entry: string };
+  const { code, entry } = await access();
+  expect(entry).toMatch(/^\d{6}$/);
+  expect((await access()).entry).toBe(entry);
+  const elsewhere = (await other.call('POST', '/api/exams/link', { id: theirs })).body.entry as string;
+  expect(elsewhere).not.toBe(entry);
+
+  const enter = async (value: string, number = phone) => {
+    const tutor = browser(clinic);
+    const { status, body } = await tutor.call('POST', '/api/portal/enter', { phone: number, code: value });
+    return { status, body, tutor, pets: status === 200 ? (await tutor.call('GET', '/api/portal/exams')).body.exams.map((exam: { pet: string }) => exam.pet) : [] };
+  };
+  // O código diz em qual clínica o mesmo celular entra.
+  expect((await enter(entry, '(11) 95555-7001')).pets).toEqual(['Thor']);
+  expect((await enter(elsewhere)).pets).toEqual(['Nina']);
+  expect([(await enter('12')).status, (await enter(entry, '11955557002')).status]).toEqual([400, 401]);
+
+  // Sair encerra só aquele aparelho.
+  const first = await enter(entry), kept = await enter(entry);
+  const copy = first.tutor.cookies.get('__Host-fluy-portal')!;
+  await first.tutor.call('DELETE', '/api/portal/session');
+  expect(first.tutor.cookies.size).toBe(0);
+  first.tutor.cookies.set('__Host-fluy-portal', copy);
+  expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect((await kept.tutor.call('GET', '/api/portal/exams')).status).toBe(200);
+
+  const renewed = (await access({ renew: true })).entry;
+  expect(renewed).not.toBe(entry);
+  expect((await enter(entry)).status).toBe(401);
+  expect((await kept.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect((await kept.tutor.call('POST', '/api/portal/open', { code })).status).toBe(404);
+
+  await staff.call('POST', '/api/exams/phone', { id, phone: '11955557003' });
+  expect((await enter(renewed, '11955557003')).status).toBe(401);
+  expect((await enter((await access()).entry, '11955557003')).pets).toEqual(['Thor']);
+});
+
+test('cinco erros travam o celular, mesmo com o código certo e mesmo sem cadastro', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const phone = '11955557010';
+  const id = (await call('POST', '/api/exams', input(clinic, { phone }))).body.exams[0].id as string;
+  const { entry, code } = (await call('POST', '/api/exams/link', { id })).body as { entry: string; code: string };
+  const wrong = entry === '000000' ? '000001' : '000000';
+  for (const number of [phone, '11955557011']) {
+    const results = await Promise.all(Array.from({ length: 8 }, () => call('POST', '/api/portal/enter', { phone: number, code: wrong })));
+    expect(results.map(({ status }) => status).sort()).toEqual([401, 401, 401, 401, 401, 429, 429, 429]);
+  }
+  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).status).toBe(429);
+  // O link não depende disso.
+  expect((await call('POST', '/api/portal/open', { code })).status).toBe(200);
+  await pool.query("update core.code_attempts set tried_at = tried_at - interval '16 minutes'");
+  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).status).toBe(200);
+});
+
+test('médico que só vê os próprios exames envia o link sem o código', async () => {
+  const clinic = await createClinic(pool, ['exams.view', 'exams.register', 'core.links']);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const id = (await call('POST', '/api/exams', input(clinic, { phone: '11955557020' }))).body.exams[0].id as string;
+  expect((await call('POST', '/api/exams/link', { id })).body).toMatchObject({ entry: null });
+  expect((await call('POST', '/api/exams/link', { id, renew: true })).status).toBe(403);
+  expect((await pool.query('select 1 from core.customer_codes where organization_id = $1', [clinic.org])).rowCount).toBe(0);
+});
+
 test('só quem tem permissão, e na própria clínica, gera link', async () => {
   const clinic = await createClinic(pool), other = await createClinic(pool), viewer = await createClinic(pool, ['exams.view', 'exams.register']);
   const { call, signIn } = browser(clinic);

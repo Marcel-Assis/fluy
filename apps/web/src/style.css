@@ -128,7 +128,9 @@ summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 
 .portal footer { margin-top: auto; padding-top: 20px; font-size: 14px; }
 .portal footer .logo { font-size: 16px; }
 .portal footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
-.portal footer > .link { margin-left: auto; align-self: auto; }
+.portal footer > .link { align-self: auto; }
+.portal footer > .logo + .link { margin-left: auto; }
+.portal footer > .link + .register + .link { margin-left: 12px; }
 .portal footer .register { font-size: 16px; color: var(--ink); }
 .published .due strong { color: var(--late); }
 

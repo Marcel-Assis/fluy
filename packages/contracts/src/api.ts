@@ -75,6 +75,9 @@ export interface ExamSettings {
 export interface PortalHome { organization: string; brand_color: string | null; privacy_notice: string | null; today: string; exams: PortalExam[] }
 export interface PortalEntry { organization: string; brand_color: string | null }
 
+/** Código do link e, para quem vê todos os exames, o código fixo de entrada do tutor. */
+export interface TutorAccess { code: string; entry: string | null }
+
 /** Resposta de um link que não abre mais. */
 export interface PortalContacts { organization: string; brand_color: string | null; contacts: { unit: string; phone: string }[] }
 
