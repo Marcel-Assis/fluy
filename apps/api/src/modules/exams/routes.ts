@@ -1,5 +1,6 @@
 import type { ExamCommand, KnownCustomer, Panel } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
+import { receiveFile, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
 import type { Route } from '../../core/router.ts';
 import { staffRoute } from '../../core/session.ts';
@@ -10,13 +11,13 @@ function phoneOf(value: unknown): string {
   return phone;
 }
 
-const panelSql = `
-with today as (select (now() at time zone timezone)::date as day from core.organizations where id = $1)
-select (select day::text from today) as today,
-  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (
-    select e.id, e.version, e.unit_id as "unitId", u.name as unit, b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type,
+/** Exames visíveis para a pessoa. $2 é o usuário, para marcar os dela. */
+const examsSql = `
+    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type,
       coalesce(p.name, l.name) as responsible, coalesce(p.user_id = $2, false) as mine, e.stage, e.performed_on::text as "performedOn",
-      coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn"
+      coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn", r.id as "reportId", r.published_at as "publishedAt",
+      (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
+        where a.organization_id = r.organization_id and a.report_version_id = r.id) as "imageIds"
     from exams.exams e
     join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
     join core.beneficiaries b on b.organization_id = e.organization_id and b.id = e.beneficiary_id
@@ -25,12 +26,19 @@ select (select day::text from today) as today,
     left join exams.laboratories l on l.organization_id = e.organization_id and l.id = e.laboratory_id
     left join exams.professionals bp on bp.organization_id = e.organization_id and bp.id = e.performer_professional_id
     left join exams.laboratories bl on bl.organization_id = e.organization_id and bl.id = e.performer_laboratory_id
-    where e.stage not in ('published', 'cancelled')
-  ) x) as exams,
+    left join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
+    where e.organization_id = $1`;
+
+const panelSql = `
+with today as (select (now() at time zone timezone)::date as day from core.organizations where id = $1)
+select (select day::text from today) as today,
+  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage not in ('published', 'cancelled')) x) as exams,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.exam_types where active) as types,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
     from exams.professionals where active) as professionals,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.laboratories where active) as laboratories`;
+
+const query = (request: Request, name: string) => new URL(request.url).searchParams.get(name);
 
 export const examRoutes: readonly Route[] = [
   staffRoute('GET', '/api/exams', 'exams.view', async (db, _request, staff) => {
@@ -56,6 +64,38 @@ export const examRoutes: readonly Route[] = [
     const { kind } = (command ?? {}) as Partial<ExamCommand>;
     if (kind !== 'stage' && kind !== 'perform') throw new Refusal(400, 'Operação inválida.', 'invalid');
     const { rows } = await db.query('select exams.change_exam($1, $2, $3) as version', [id, version, command]);
+    return { version: Number(rows[0]!.version) };
+  }),
+  staffRoute('GET', '/api/exams/published', 'exams.view', async (db, _request, staff) => {
+    const { rows } = await db.query(`${examsSql} and e.stage = 'published' order by r.published_at desc limit 100`, [staff.organization, staff.user]);
+    return rows;
+  }),
+  // Um arquivo por pedido. O arquivo só fica registrado se o armazenamento confirmar, porque tudo está na mesma transação.
+  staffRoute<Upload>('POST', '/api/exams/reports', 'exams.publish', async (db, request, _staff, { files }, { bytes, type, checksum }) => {
+    const { rows } = await db.query('select * from exams.add_report($1, $2, $3)', [query(request, 'exam'), checksum, bytes.byteLength]);
+    await files.put(rows[0]!.object_key as string, bytes, type);
+    return { id: rows[0]!.id };
+  }, (request, { scan }) => receiveFile(request, scan, 'report')),
+  staffRoute<Upload>('POST', '/api/exams/images', 'exams.publish', async (db, request, _staff, { files }, { bytes, type, checksum }) => {
+    const { rows } = await db.query('select * from exams.add_image($1, $2, $3, $4)', [query(request, 'report'), type, checksum, bytes.byteLength]);
+    await files.put(rows[0]!.object_key as string, bytes, type);
+    return { id: rows[0]!.id };
+  }, (request, { scan }) => receiveFile(request, scan, 'image')),
+  staffRoute('GET', '/api/exams/files', 'exams.view', async (db, request, _staff, { files }) => {
+    const { rows } = await db.query(`select object_key, 'application/pdf' as media_type from exams.report_versions where id = $1
+      union all select object_key, media_type from exams.attachments where id = $1`, [query(request, 'id')]);
+    const body = rows[0] ? await files.get(rows[0].object_key as string) : null;
+    if (!body) throw new Refusal(404, 'Arquivo não encontrado.');
+    return new Response(body, { headers: { 'content-type': rows[0]!.media_type as string, 'content-disposition': 'attachment', 'cache-control': 'no-store' } });
+  }),
+  staffRoute('POST', '/api/exams/publish', 'exams.publish', async (db, request) => {
+    const { id, version, report, reason } = await readJson(request);
+    const { rows } = await db.query('select exams.publish_report($1, $2, $3, $4) as version', [id, version, report, reason ?? null]);
+    return { version: Number(rows[0]!.version) };
+  }),
+  staffRoute('POST', '/api/exams/withdraw', 'exams.publish', async (db, request) => {
+    const { id, version, reason } = await readJson(request);
+    const { rows } = await db.query('select exams.withdraw_report($1, $2, $3) as version', [id, version, reason]);
     return { version: Number(rows[0]!.version) };
   }),
 ];

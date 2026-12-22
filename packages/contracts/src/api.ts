@@ -7,6 +7,7 @@ export interface Session { organizations: Organization[] }
 export interface PanelExam {
   id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
   responsible: string; mine: boolean; stage: ExamStage; performedOn: string | null; performer: string | null; dueOn: string | null;
+  reportId: string | null; publishedAt: string | null; imageIds: string[];
 }
 export interface Option { id: string; name: string }
 export interface Panel {

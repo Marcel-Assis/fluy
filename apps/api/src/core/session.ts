@@ -36,20 +36,26 @@ async function authenticate(request: Request, services: Services): Promise<{ use
 }
 
 /** Rota de equipe: confere login, empresa e permissão antes de qualquer consulta. */
-export function staffRoute(
+export function staffRoute<P = undefined>(
   method: Route['method'], path: string, permission: string,
-  work: (db: Queryable, request: Request, staff: { user: string; organization: string }) => Promise<unknown>,
+  work: (db: Queryable, request: Request, staff: { user: string; organization: string }, services: Services, prepared: P) => Promise<unknown>,
+  /** Parte demorada, como receber um arquivo, feita antes de abrir a transação. */
+  prepare?: (request: Request, services: Services) => Promise<P>,
 ): Route {
   return {
     method, path,
     async handle(request, services) {
       const { user, renewed } = await authenticate(request, services);
       const organization = request.headers.get('x-fluy-organization') ?? '';
-      const respond = async () => json(await transaction(services, async (db) => {
-        await db.query('select core.set_staff_context($1, $2)', [organization, user]);
-        await db.query('select core.require_permission($1)', [permission]);
-        return work(db, request, { user, organization });
-      }));
+      const respond = async () => {
+        const prepared = (await prepare?.(request, services)) as P;
+        const result = await transaction(services, async (db) => {
+          await db.query('select core.set_staff_context($1, $2)', [organization, user]);
+          await db.query('select core.require_permission($1)', [permission]);
+          return work(db, request, { user, organization }, services, prepared);
+        });
+        return result instanceof Response ? result : json(result);
+      };
       if (!renewed) return respond();
       // A sessão renovada precisa chegar ao navegador mesmo se a operação for recusada: o código antigo já foi gasto.
       try {

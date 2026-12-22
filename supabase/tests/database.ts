@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 import type { AuthClient } from '../../apps/api/src/core/auth.ts';
+import type { FileStore } from '../../apps/api/src/core/files.ts';
 
 const adminUrl = process.env.FLUY_TEST_DATABASE_URL;
 const root = new URL('../', import.meta.url);
@@ -109,5 +110,15 @@ export function fakeAuth(people: Record<string, { user: string; password: string
     async user(token) { return access.get(token) ?? null; },
     async signOut(token) { access.delete(token); },
     expire: () => access.clear(),
+  };
+}
+
+/** Armazenamento em memória. */
+export function fakeFiles(): FileStore & { stored: Map<string, Uint8Array<ArrayBuffer>> } {
+  const stored = new Map<string, Uint8Array<ArrayBuffer>>();
+  return {
+    stored,
+    async put(key, bytes) { stored.set(key, bytes); },
+    async get(key) { return stored.get(key) ?? null; },
   };
 }

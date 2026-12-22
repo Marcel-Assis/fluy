@@ -6,20 +6,27 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, organization?: string): Promise<T> {
+async function send(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, organization?: string): Promise<Response> {
+  const file = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: { ...(body && { 'content-type': 'application/json' }), ...(organization && { 'x-fluy-organization': organization }) },
-      body: body && JSON.stringify(body),
+      headers: { ...(body && !file && { 'content-type': 'application/json' }), ...(organization && { 'x-fluy-organization': organization }) },
+      body: file ? body : body && JSON.stringify(body),
     });
   } catch {
     throw new ApiError('Sem conexão. Confira a internet e tente de novo.');
   }
-  const data = await response.json().catch(() => ({})) as T & { error?: string; code?: ErrorCode };
-  if (!response.ok) throw new ApiError(data.error ?? 'Não foi possível concluir. Tente de novo.', data.code);
-  return data;
+  if (response.ok) return response;
+  const { error, code } = await response.json().catch(() => ({})) as { error?: string; code?: ErrorCode };
+  throw new ApiError(error ?? 'Não foi possível concluir. Tente de novo.', code);
 }
+
+/** O corpo vai como JSON, ou como está quando é um arquivo. */
+export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, organization?: string): Promise<T> {
+  return await (await send(method, path, body, organization)).json() as T;
+}
+export const download = async (path: string, organization: string) => (await send('GET', path, undefined, organization)).blob();
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Não foi possível concluir. Tente de novo.');
