@@ -1,4 +1,7 @@
 # Arquitetura e contratos — proposta 0.1
+
+> **22/12/2026:** pastas e fronteiras entre módulos passam a seguir a proposta em [arquitetura dos módulos](../arquitetura-modulos.md). As regras de agenda abaixo continuam como referência do módulo futuro.
+
 Baseline 2026-12-02. Sem código implementado. Confirmar versões/limites oficiais antes de instalar dependências. Monólito modular: React + Vite + TypeScript, PWA/CSS, Cloudflare Pages (UI) e Worker (HTTP, integração Meta e jobs), Supabase Auth + PostgreSQL. Vitest para unit/integração, Playwright somente jornadas críticas. Alternativas devem ser justificadas em decisões.md. Projeto separado de outros produtos; ambientes dev/staging/prod, nunca dados reais em teste.
 
 ## Layout alvo (não existente)

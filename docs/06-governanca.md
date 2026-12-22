@@ -41,3 +41,14 @@ D020: jornadas, liderança delegada, identidade e pendências. R22 exposição/m
 D021: fundador aprovou piloto reduzido agenda + WhatsApp Flows, determinístico, sem CRM inbox ou demais domínios comerciais. Substitui prioridades anteriores de piloto conflitantes, não elimina visão posterior. D022: repositório temporariamente público, substitui D002 somente quanto à visibilidade; fonte de verdade permanece Git. R24 exposição pública de código, segredos/dados e workflow não confiável: somente sintéticos, revisar diffs/logs, não executar PR externo com segredo, rotação imediata em incidente. Tornar privado depois não desfaz exposição. Ver docs/mvp/decisoes.md. Nenhum teste ou produção autorizado por essa decisão.
 
 D023 (03/12/2026): aceite profissional obrigatório antes de confirmação de pedido Flow no piloto; recusa devolve seleção alternativa ao cliente. R25: hold indefinido, decisão não autorizada/tardia, mensagem perdida ou dupla confirmação; mitigar com TTL, identidade verificada, tokens vinculados, transação, outbox, painel de pendências e testes concorrentes. Ver docs/mvp/aprovacao-profissional.md. Risco aberto, sem implementação.
+
+## D024 a D026 — 22/12/2026
+Central de exames como primeiro produto, acesso do tutor por link no WhatsApp e construção neste repositório. Texto completo em [mvp/decisoes.md](mvp/decisoes.md). D003 deixa de definir a ordem dos pilotos. A regra de evitar dados clínicos no MVP valia para a agenda: na central de exames, laudos e imagens são o próprio produto e devem ser tratados como confidenciais.
+
+| ID | Risco | Mitigação |
+|---|---|---|
+| R26 | Link enviado ao celular errado ou repassado expõe exames | conferência do número, validade, cancelamento, registro de acessos, prévia sem dados |
+| R27 | Arquivo malicioso enviado como laudo ou imagem | verificação antes de publicar (P029), armazenamento privado, só equipe autenticada envia |
+| R28 | Código trazido sem revisão carrega complexidade ou falhas | migração por etapas, com testes e lista do que fica para trás |
+
+Riscos abertos.

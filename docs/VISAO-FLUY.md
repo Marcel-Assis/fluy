@@ -1,4 +1,7 @@
 # Fluy — visão consolidada do produto
+
+> **22/12/2026, D024:** a sequência mudou: a central de exames é o primeiro produto e a agenda vem depois. A visão geral continua válida. Ver [escopo](exames/README.md) e [arquitetura dos módulos](arquitetura-modulos.md).
+
 Atualizado 2026-12-03. Fonte de direção: decisões D001–D023 e curadorias indexadas. Prioridade vigente: MVP de estética com agenda WhatsApp Flows e aprovação humana do profissional (D023). Este documento reúne intenções e fronteiras, não afirma implementação ou compromisso de lançar todos os módulos. PROJECT_STATE.md é fonte de progresso; docs/mvp contém requisitos vigentes; ROADMAP.md contém faseamento. Preservar diferenças entre decisão do fundador, proposta técnica e hipótese comercial.
 
 ## Propósito e posicionamento

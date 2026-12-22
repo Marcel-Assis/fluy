@@ -1,5 +1,8 @@
 # Instruções permanentes do Fluy
 
+## Prioridade vigente — D024 a D026 (22/12/2026)
+O primeiro produto é a **central de exames** para uma clínica veterinária, construída neste repositório. Ler [docs/exames/README.md](docs/exames/README.md), [docs/arquitetura-modulos.md](docs/arquitetura-modulos.md) (proposta) e [docs/exames/migracao.md](docs/exames/migracao.md) (proposta). Onde houver conflito de prioridade, isto prevalece sobre D003, D021 e D023, que passam a valer para o módulo de agenda, futuro. As regras de segurança, LGPD, testes e dados fictícios abaixo continuam obrigatórias. O repositório `central-exames` é somente fonte de consulta: não alterar. Qualquer IA autorizada pelo fundador pode trabalhar aqui.
+
 Leia README.md, PROJECT_STATE.md, ROADMAP.md e docs/INDEX.md antes de trabalhar. O repositório é a fonte de verdade, não o histórico de chats. Não invente conclusões, fontes, resultados de testes ou status de aprovação. Classifique cada item: decisão, evidência, hipótese, pendência ou validado em piloto. Registre URL, data, escopo e limitações de cada evidência. Não substitua documentação anterior sem preservar decisões e histórico.
 
 ## Regras inegociáveis

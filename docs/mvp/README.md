@@ -1,4 +1,7 @@
 # Fluy 0.1 — especificação vigente do piloto
+
+> **22/12/2026, D024:** a agenda deixou de ser o primeiro produto. Esta especificação fica preservada para o módulo de agenda. Prioridade atual: [central de exames](../exames/README.md).
+
 Data: 2026-12-02. D021: fundador aprovou iniciar com WhatsApp Flows + agenda integrada, sem IA e sem CRM de conversas. D022: documentação orientada a IAs e repositório temporariamente público para reduzir custo de CI. O escopo detalhado abaixo é baseline de planejamento, sujeito a diagnóstico e mudanças registradas; não implica homologação ou autorização de produção.
 
 ## Ordem de leitura

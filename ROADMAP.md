@@ -1,4 +1,17 @@
 # Roadmap Fluy
+
+## Sequência vigente (22/12/2026, D024)
+| Ordem | Entrega | Situação |
+|---|---|---|
+| 1 | Central de exames, piloto em uma clínica veterinária: seis etapas em [migracao.md](docs/exames/migracao.md#ordem-um-pull-request-por-etapa) | planejamento |
+| 2 | Envio automático pelo WhatsApp oficial, em vez da mensagem pronta | depende da Meta |
+| depois | Agenda, atendimento, estoque e gestão, em ordem a decidir com o resultado do piloto | especificações preservadas |
+
+Tudo abaixo é o planejamento anterior, mantido como histórico e como base dos próximos módulos.
+
+---
+
+## Planejamento anterior
 2026-11-28 — pré-desenvolvimento. Não confundir versão inicial de documento com conclusão.
 | Frente | Estado | Próximo resultado |
 |---|---|---|
