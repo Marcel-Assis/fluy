@@ -1,10 +1,11 @@
 import type { PortalExam, PortalHome } from '@fluy/contracts/api';
-import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images, MessageCircle, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
 import { useFiles } from './files.ts';
 import { longDate, mediumDate, shortDate, weekday } from './format.ts';
+import { whatsappLink } from './message.ts';
 
 const recent = (exam: PortalExam) => !!exam.published_at && Date.now() - Date.parse(exam.published_at) < 7 * 86_400_000;
 
@@ -14,8 +15,31 @@ function firstExam(exams: PortalExam[]): PortalExam | undefined {
     ?? exams.filter((exam) => exam.stage !== 'published').sort((a, b) => (a.due_on ?? '9').localeCompare(b.due_on ?? '9'))[0] ?? exams[0];
 }
 
+/** Conversa com a unidade que atende o exame. */
+export function ClinicContact({ phone, unit }: { phone: string; unit?: string }) {
+  return <a className="button plain" href={whatsappLink(phone)} target="_blank" rel="noreferrer"><MessageCircle />{unit ? `Falar com ${unit}` : 'Falar com a clínica'}</a>;
+}
+
+function Privacy({ organization, text }: { organization: string; text: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button className="link" onClick={() => dialog.current?.showModal()}>Privacidade</button>
+      <dialog ref={dialog} className="register" aria-labelledby="privacy-title">
+        <div className="content">
+          <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Fechar</button>
+          <h1 id="privacy-title">Privacidade</h1>
+          <p className="muted">{organization}</p>
+          <p className="text">{text}</p>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function Ongoing({ exam, today }: { exam: PortalExam; today: string }) {
   const late = !!exam.due_on && exam.due_on < today;
+  const scheduled = !exam.due_on && exam.scheduled_on && exam.scheduled_on >= today ? exam.scheduled_on : null;
   return (
     <>
       <h1>{exam.type} de {exam.pet}</h1>
@@ -24,6 +48,13 @@ function Ongoing({ exam, today }: { exam: PortalExam; today: string }) {
           <span className="label"><CalendarDays />{late ? 'A previsão era' : 'Resultado previsto'}</span>
           <strong>{mediumDate(exam.due_on)}</strong>
           <span>{weekday(exam.due_on)}</span>
+        </div>
+      )}
+      {scheduled && (
+        <div className="forecast">
+          <span className="label"><CalendarDays />Exame marcado para</span>
+          <strong>{mediumDate(scheduled)}</strong>
+          <span>{weekday(scheduled)}</span>
         </div>
       )}
       <p>{!exam.due_on ? 'O exame ainda vai ser feito. A previsão do resultado aparece aqui depois.'
@@ -102,6 +133,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
       {error && <p className="error" role="alert">{error}</p>}
       {!main ? <h1>Nenhum exame por aqui ainda</h1>
         : main.report_id ? <Ready key={main.id} exam={main} onSignedOut={onSignedOut} /> : <Ongoing exam={main} today={home.today} />}
+      {main?.unit_phone && <ClinicContact phone={main.unit_phone} />}
       {others.length > 0 && (
         <section className="others">
           <h2>Outros exames</h2>
@@ -109,7 +141,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
             {others.map((item) => (
               <li key={item.id}>
                 <button onClick={() => open(item.id)}>
-                  <span><strong>{item.pet}</strong>{item.type}, {shortDate(item.performed_on ?? item.requested_on)}</span>
+                  <span><strong>{item.pet}</strong>{item.type}, {shortDate(item.performed_on ?? item.scheduled_on ?? item.requested_on)}</span>
                   <span className={item.report_id ? 'ready' : 'muted'}>{item.report_id ? <CircleCheck /> : <Hourglass />}{item.report_id ? 'Pronto' : 'Em andamento'}<ChevronRight /></span>
                 </button>
               </li>
@@ -117,7 +149,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
           </ul>
         </section>
       )}
-      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span></footer>
+      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span>{home.privacy_notice && <Privacy organization={home.organization} text={home.privacy_notice} />}</footer>
     </main>
   );
 }

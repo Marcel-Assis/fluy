@@ -7,6 +7,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "assets": { "directory": "../web/dist", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
+  // Aviso diário às 7h de Brasília.
+  "triggers": { "crons": ["0 10 * * *"] },
   // Dez tentativas de entrada por minuto em cada origem.
   "ratelimits": [{ "name": "LOGIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }]
 }

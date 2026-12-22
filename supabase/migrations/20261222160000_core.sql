@@ -18,6 +18,8 @@ create table core.organizations (
   brand_color text check (brand_color ~ '^#[0-9a-f]{6}$'),
   -- Falso: cada unidade só encontra os clientes que ela mesma atendeu. Pode mudar a qualquer momento, sem perda.
   share_customers boolean not null default true,
+  -- Texto que a própria empresa aprovou; nulo não mostra nada ao cliente.
+  privacy_notice text check (length(trim(privacy_notice)) between 1 and 6000),
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -32,6 +34,8 @@ create table core.units (
   organization_id uuid not null references core.organizations(id),
   id uuid not null default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 80),
+  -- WhatsApp que o cliente usa para falar com a unidade. Pode ser fixo.
+  contact_phone text check (contact_phone ~ '^[1-9]{2}[0-9]{8,9}$'),
   active boolean not null default true,
   created_at timestamptz not null default now(),
   primary key (organization_id, id)
@@ -384,6 +388,17 @@ begin
   return jsonb_build_object('organization', link.name, 'brand_color', link.brand_color, 'reused', reused);
 end $$;
 
+-- Quem atende o cliente de um link que não abre mais, para ele poder pedir outro. Nulo se o código nunca existiu.
+create function core.link_contacts(p_token_hash bytea) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('organization', o.name, 'brand_color', o.brand_color, 'contacts', (
+    select coalesce(jsonb_agg(jsonb_build_object('unit', u.name, 'phone', u.contact_phone) order by u.name), '[]')
+    from core.customer_units x join core.units u on u.organization_id = x.organization_id and u.id = x.unit_id
+    where x.organization_id = l.organization_id and x.customer_id = l.customer_id and u.active and u.contact_phone is not null))
+  from core.access_links l join core.organizations o on o.id = l.organization_id
+  where l.token_hash = p_token_hash and o.active
+$$;
+
 do $$
 declare t record;
 begin
@@ -419,4 +434,4 @@ grant execute on function core.current_organization(), core.current_staff(), cor
   core.require_permission(text), core.staff_units(), core.shares_customers(), core.customers_in_unit(uuid), core.audit(text, uuid, text, text, jsonb), core.name_key(text),
   core.resolve_customer(uuid, text, text, uuid, boolean), core.change_customer_phone(uuid, bigint, text),
   core.revoke_links_on_phone_change(), core.issue_access_link(uuid, bytea, integer, uuid), core.revoke_access_links(uuid),
-  core.open_access_link(bytea, bytea, bytea) to fluy_api;
+  core.open_access_link(bytea, bytea, bytea), core.link_contacts(bytea) to fluy_api;

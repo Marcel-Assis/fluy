@@ -1,6 +1,6 @@
 import type { Organization } from '@fluy/contracts/api';
 import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
-import { Copy, CopyCheck, MessageCircle, Pencil, X } from 'lucide-react';
+import { Check, Copy, CopyCheck, MessageCircle, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { portalLink } from '../../link.ts';
@@ -9,12 +9,13 @@ import { tutorMessage, whatsappLink } from './message.ts';
 export interface Contact { examId: string; phone: string; ready: boolean }
 
 /** Mensagem pronta com o link do tutor. Quem envia é a equipe, pelo próprio WhatsApp. */
-export function LinkDialog({ organization, contact, onSignedOut, onClose, onPhoneChanged }: {
-  organization: Organization; contact: Contact; onSignedOut: () => void; onClose: () => void; onPhoneChanged: (contact: Contact) => void;
+export function LinkDialog({ organization, contact, onSignedOut, onClose, onNotified, onPhoneChanged }: {
+  organization: Organization; contact: Contact; onSignedOut: () => void; onClose: () => void; onNotified: () => void; onPhoneChanged: (contact: Contact) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
+  const [opened, setOpened] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,10 +53,24 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onPhon
     setBusy(false);
   }
 
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await api('POST', '/api/exams/notified', { id: contact.examId }, organization.id);
+      onNotified();
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
+      setError(messageOf(failure));
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(message);
       setCopied(true);
+      setOpened(true);
     } catch {
       setError('Não foi possível copiar. Selecione o texto da mensagem.');
     }
@@ -77,8 +92,9 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onPhon
         ) : message ? (
           <>
             <p className="message">{message}</p>
-            <a className="button primary" href={whatsappLink(contact.phone, message)} target="_blank" rel="noreferrer"><MessageCircle />Abrir no WhatsApp</a>
+            <a className={`button ${opened && contact.ready ? 'secondary' : 'primary'}`} onClick={() => setOpened(true)} href={whatsappLink(contact.phone, message)} target="_blank" rel="noreferrer"><MessageCircle />Abrir no WhatsApp</a>
             <button type="button" className="secondary" onClick={copy}>{copied ? <CopyCheck /> : <Copy />}{copied ? 'Mensagem copiada' : 'Copiar mensagem'}</button>
+            {contact.ready && <button type="button" className={opened ? 'primary large' : 'secondary'} disabled={busy} onClick={confirm}><Check />{busy ? 'Salvando' : 'Já avisei o tutor'}</button>}
             {organization.permissions.includes('core.customers') && <button type="button" className="link" onClick={() => setCorrecting(true)}><Pencil />Corrigir o número</button>}
           </>
         ) : !error && <p className="hint">Preparando o link</p>}

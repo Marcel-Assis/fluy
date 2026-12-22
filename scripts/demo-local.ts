@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { handle } from '../apps/api/src/app.ts';
 import type { Services } from '../apps/api/src/core/services.ts';
+import { sendDailyNotices } from '../apps/api/src/modules/exams/daily.ts';
 import { createClinic, createDatabase, fakeAuth, fakeFiles, register } from '../supabase/tests/database.ts';
 
 const port = Number(process.env.PORT ?? 8788);
@@ -29,12 +30,14 @@ for (const [pet, tutor, phone, days] of samples) {
     due_on = performed_on + $2::int, original_due_on = performed_on + $2::int where id = $1`, [exams[0]!.id, days]);
 }
 await register(pool, clinic, { beneficiary_name: 'Luna', phone: '11955550101', type_ids: [clinic.bloodTest], performed_on: null });
+// Dia marcado que já passou: a lista pergunta se o exame foi feito.
+await pool.query('update exams.exams set scheduled_on = requested_on - 1, requested_on = requested_on - 5 where organization_id = $1 and performed_on is null', [clinic.org]);
+await pool.query("update core.units set contact_phone = '1155550100' where organization_id = $1", [clinic.org]);
 await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });
 
 const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }, pool);
-// Aqui nenhum e-mail sai: o link de convite ou de senha aparece no terminal.
-const invite = auth.invite, recover = auth.recover;
-auth.invite = async (email) => { const user = await invite(email); show('invite', email); return user; };
+// Aqui nenhum e-mail sai: o link de senha esquecida e o aviso diário aparecem no terminal.
+const recover = auth.recover;
 auth.recover = async (email) => { await recover(email); show('recovery', email); };
 function show(kind: string, email: string) {
   const code = auth.mailbox.get(email);
@@ -61,6 +64,8 @@ async function assets(request: Request): Promise<Response> {
     return new Response('Rode npm run build antes.', { status: 404 });
   }
 }
+
+await sendDailyNotices(services, async ({ to, subject, text }) => console.log(`Aviso diário para ${to}\nAssunto: ${subject}\n${text}\n`), `http://localhost:${port}`);
 
 const server = createServer(async (incoming, outgoing) => {
   const chunks: Buffer[] = [];

@@ -37,6 +37,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   const [sender, setSender] = useState('');
   const [performed, setPerformed] = useState(true);
   const [performedOn, setPerformedOn] = useState(panel.today);
+  const [scheduledOn, setScheduledOn] = useState('');
   const [error, setError] = useState('');
   const [repeated, setRepeated] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,7 +62,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     return () => { current = false; };
   }, [validPhone, unit, organization.id, onSignedOut]);
   // Qualquer mudança desfaz o aviso de exame repetido, para a confirmação valer só para o que foi avisado.
-  useEffect(() => { setRepeated(false); setError(''); }, [phone, customerId, petId, petName, types, performed, performedOn]);
+  useEffect(() => { setRepeated(false); setError(''); }, [phone, customerId, petId, petName, types, performed, performedOn, scheduledOn]);
 
   const customer = customers?.find((item) => item.id === customerId);
   const typingPet = customers?.length === 0 || (customer && (petId === another || !customer.pets.length));
@@ -81,6 +82,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     const separateSender = performed && otherSender;
     if (separateSender && !sender) return setError('Escolha quem vai enviar o resultado.');
     if (performed && (!performedOn || performedOn > panel.today)) return setError('A data do exame não pode ser no futuro.');
+    if (!performed && (!scheduledOn || scheduledOn < panel.today)) return setError('Informe a data marcada, de hoje em diante.');
     const [kind, id] = (separateSender ? sender : responsible).split(':') as [string, string];
     const [performerKind, performerId] = responsible.split(':') as [string, string];
     const input: RegisterInput = {
@@ -93,6 +95,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
       ...(kind === 'professional' ? { professional_id: id } : { laboratory_id: id }),
       ...(separateSender && (performerKind === 'professional' ? { performer_professional_id: performerId } : { performer_laboratory_id: performerId })),
       performed_on: performed ? performedOn : null,
+      ...(!performed && { scheduled_on: scheduledOn }),
       ...(repeated && { confirm_repeated: true }),
     };
     // A mesma chave acompanha as novas tentativas do mesmo envio, para a falta de internet não duplicar o exame.
@@ -168,6 +171,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         </fieldset>
         {performed && <label>Data do exame<input type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} /></label>}
         <label className="check"><input type="checkbox" checked={!performed} onChange={(event) => setPerformed(!event.target.checked)} />O exame ainda não foi feito</label>
+        {!performed && <label>Data marcada<input type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} /></label>}
         <label>{performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'}
           <select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
         </label>

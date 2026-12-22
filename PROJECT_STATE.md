@@ -1,5 +1,5 @@
 # Estado vivo do Fluy — seção vigente
-**Atualização 2026-12-22 | Central de exames | etapas 1 (base) e 2 (banco) concluídas, etapa 3 (equipe) concluídas, etapas 4 (laudo e imagens) e 5 (página do tutor) em revisão, visual novo e etapa 6 (administração) em revisão**
+**Atualização 2026-12-22 | Central de exames | etapas 1 a 6 na main, acompanhamento dos exames antes do piloto em revisão**
 
 ## Retomada rápida
 Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetura dos módulos](docs/arquitetura-modulos.md), [plano de migração](docs/exames/migracao.md) e [decisões](docs/mvp/decisoes.md). Conferir branch e pull requests abertos.
@@ -12,7 +12,7 @@ Ler AGENTS.md, [escopo da central de exames](docs/exames/README.md), [arquitetur
 - P026 a P032: propostas técnicas e pendências, ainda sem aprovação do fundador.
 
 ## Próximo passo
-Tela de administração da clínica (equipe, unidades, tipos de exame, feriados e cor). Depois, criar o projeto Supabase com autorização do fundador e testar tudo nele.
+Revisar o acompanhamento dos exames, ligar o projeto Supabase de teste e publicar um endereço de teste, só com dados fictícios.
 
 ## Etapa 1 — base do repositório
 Pastas da arquitetura proposta, interface e API mínimas (só página inicial e `/api/health`), regras puras de celular, prazo e urgência em `packages/contracts`, verificação de fronteiras entre módulos e CI. Prazos e celular foram reescritos a partir do `central-exames` (`e8b03c9`) e da demonstração de 22/12; nenhum arquivo foi copiado. Não há login, banco, envio de arquivos nem publicação.
@@ -47,7 +47,7 @@ Falta: limpar arquivos de envios interrompidos, que ficam guardados sem aparecer
 - Número errado: a equipe corrige em "Avisar tutor", e os links enviados antes param de funcionar.
 - O código fica depois do `#` do endereço, então não chega ao servidor no pedido da página nem aos registros dele.
 - Validade do link: 90 dias (`linkDays`), proposta a confirmar com o fundador e a clínica.
-Falta: saber se o tutor já viu o resultado.
+A equipe vê quando o tutor abriu a página depois da publicação.
 
 ## Visual e etapas do exame
 - Visual "Limpo", escolhido pelo fundador em 22/12/2026 entre três opções: fundo branco, linhas finas e a cor da empresa só em botões e destaques. Ícones Lucide (`lucide-react`), sempre junto do texto.
@@ -55,7 +55,7 @@ Falta: saber se o tutor já viu o resultado.
 
 ## Etapa 6 — administração da clínica
 - Em Configurações, para quem tem `core.manage`: equipe (convite, função, permissões e unidades), unidades, tipos de exame e prazos, profissionais, laboratórios, feriados, nome, cor e compartilhamento de cadastros entre unidades.
-- Convite e "Esqueci a senha" por e-mail, com a página `/senha`. Falta configurar os modelos de e-mail no Supabase.
+- Convite e nova senha por link que a administração copia e envia, porque não há domínio para e-mail na fase de testes. "Esqueci a senha" continua por e-mail e depende de configurar os modelos no Supabase.
 - Ninguém tira o próprio acesso de administração, e a clínica sempre tem uma unidade ativa.
 
 ## Quem vê cada exame
@@ -163,3 +163,13 @@ Fundador esclarece motor não limitado a pet: duração conforme atributos (ex. 
 
 ## D020 — jornada, liderança, identidade e pendências (28/11/2026)
 Fundador requer templates editáveis, jornada clara ao consumidor, líderes de agenda, CPF para cadastro unificado, alertas e pendências duráveis. Doc 23 detalha fluxo, papéis, ausência, CPF opcional conforme finalidade e sem autenticação por CPF, ficha 360, tarefas e cobrança segura. CRM inbox exclusivo Business, app/Web original não exibe nossos alertas nativamente. Nenhum código/teste; UX e privacidade a validar.
+
+## Etapa 7 — acompanhamento dos exames
+Oito itens escolhidos pelo fundador em 22/12/2026 para entrar antes do piloto:
+- Enquanto não há resultado publicado, "Alterar" muda a previsão, o responsável ou a data marcada, corrige pet, tipo e data, ou cancela. Corrigir e cancelar pedem motivo; a auditoria guarda o valor anterior.
+- "Falta avisar o tutor" reúne resultados publicados até a equipe confirmar o aviso ou o tutor abrir a página. Um aviso vale para todos os resultados prontos do mesmo tutor.
+- Exame a fazer tem data marcada. Chegado o dia, aparece em "Hoje"; depois dele, a lista pergunta se já foi feito.
+- WhatsApp por unidade, no botão "Falar com a clínica" da página do tutor, inclusive em link vencido.
+- Feriados nacionais calculados no banco; a clínica inclui os locais e marca os nacionais em que trabalha. Carnaval e Corpus Christi não são feriados nacionais por lei e ficam por conta dela.
+- Aviso de privacidade no rodapé da página do tutor, com texto que a clínica aprova. Sem texto salvo, não aparece.
+- Aviso diário às 7h de Brasília: atrasados e vencimentos do dia para cada médico, atrasados da equipe para a administração. Nenhum e-mail sai sem `APP_URL`, `RESEND_API_KEY` e `MAIL_FROM`; o envio real nunca foi testado.

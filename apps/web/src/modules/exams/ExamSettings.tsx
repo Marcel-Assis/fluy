@@ -42,6 +42,16 @@ function EditHoliday({ item, organizationId, ...rest }: EditProps & { item?: Set
   const [day, setDay] = useState(item?.day ?? '');
   const [description, setDescription] = useState(item?.description ?? '');
   const [remove, setRemove] = useState(false);
+  const [works, setWorks] = useState(item?.works ?? false);
+  if (item?.national) {
+    return (
+      <EditDialog {...rest} title={item.description} save={() => api('POST', '/api/exams/settings/holidays', { day, description, works, remove: !works }, organizationId)}>
+        <p>Feriado nacional, {longDate(day)} de {day.slice(0, 4)}.</p>
+        <Check checked={works} onChange={setWorks}>A clínica trabalha neste dia</Check>
+        <p className="hint">Marcado, o dia conta nos prazos em dias úteis dos próximos exames.</p>
+      </EditDialog>
+    );
+  }
   return (
     <EditDialog {...rest} title={item ? 'Editar feriado' : 'Novo feriado'} action={remove ? 'Remover feriado' : 'Salvar'}
       save={() => api('POST', '/api/exams/settings/holidays', { day, description, remove }, organizationId)}>
@@ -64,8 +74,8 @@ export function ExamSettings({ settings, organizationId, onSaved, onSignedOut }:
         items={settings.professionals.map((item) => ({ key: item.id, name: item.name, detail: item.userId ? 'Com acesso ao Fluy' : 'Sem acesso ao Fluy', off: !item.active, open: () => setEditing({ kind: 'professional', item }) }))} />
       <Records title="Laboratórios" icon={FlaskConical} hint="Só se a clínica manda exames para fora." add="Novo laboratório" onAdd={() => setEditing({ kind: 'laboratory' })} empty="Nenhum laboratório."
         items={settings.laboratories.map((item) => ({ key: item.id, name: item.name, off: !item.active, open: () => setEditing({ kind: 'laboratory', item }) }))} />
-      <Records title="Feriados" icon={CalendarOff} hint="Não contam nos prazos em dias úteis." add="Novo feriado" onAdd={() => setEditing({ kind: 'holiday' })} empty="Nenhum feriado cadastrado."
-        items={settings.holidays.map((item) => ({ key: item.day, name: item.description, detail: `${longDate(item.day)} de ${item.day.slice(0, 4)}`, open: () => setEditing({ kind: 'holiday', item }) }))} />
+      <Records title="Feriados" icon={CalendarOff} hint="Não contam nos prazos em dias úteis. Os nacionais já vêm prontos; inclua os da sua cidade e estado, e o Carnaval e o Corpus Christi, se a clínica fechar." add="Novo feriado" onAdd={() => setEditing({ kind: 'holiday' })} empty="Nenhum feriado cadastrado."
+        items={settings.holidays.map((item) => ({ key: item.day, name: item.description, detail: `${longDate(item.day)} de ${item.day.slice(0, 4)}${item.national ? `, nacional${item.works ? ', a clínica trabalha' : ''}` : ''}`, open: () => setEditing({ kind: 'holiday', item }) }))} />
       {editing?.kind === 'type' && <EditType {...props} item={editing.item} />}
       {editing?.kind === 'professional' && <EditName {...props} item={editing.item} title={editing.item ? 'Editar profissional' : 'Novo profissional'} path="/api/exams/settings/professionals" extra={{ userId: editing.item?.userId }} />}
       {editing?.kind === 'laboratory' && <EditName {...props} item={editing.item} title={editing.item ? 'Editar laboratório' : 'Novo laboratório'} path="/api/exams/settings/laboratories" />}
