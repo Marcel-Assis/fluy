@@ -1,0 +1,216 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type pg from 'pg';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { dueDate } from '../../packages/contracts/src/exams.ts';
+import { asApi, createClinic, createDatabase, register, stageReport, type Clinic } from './database.ts';
+
+let database: Awaited<ReturnType<typeof createDatabase>>;
+let pool: pg.Pool;
+beforeAll(async () => { database = await createDatabase(); pool = database.pool; });
+afterAll(() => database?.drop());
+
+const hash = (value: string) => createHash('sha256').update(value).digest();
+const denied = { code: '42501' };
+
+async function issueLink(clinic: Clinic, customer: string) {
+  const token = randomBytes(32).toString('base64url');
+  await asApi(pool, clinic, (db) => db.query('select core.issue_access_link($1, $2, 90)', [customer, hash(token)]));
+  return token;
+}
+async function confirm(token: string, pet: string) {
+  const session = randomBytes(32).toString('base64url');
+  const { rows } = await asApi(pool, null, (db) => db.query('select core.confirm_access_link($1, $2, $3) as ok', [hash(token), pet, hash(session)]));
+  return rows[0].ok ? session : null;
+}
+async function portal(session: string) {
+  const { rows } = await asApi(pool, null, (db) => db.query('select exams.portal_exams($1) as r', [hash(session)]));
+  return rows[0].r as { id: string; pet: string; stage: string; report_id: string | null; image_ids: string[] }[];
+}
+const publish = (clinic: Clinic, exam: string, version: number, report: string, reason: string | null = null) =>
+  asApi(pool, clinic, (db) => db.query('select exams.publish_report($1, $2, $3, $4)', [exam, version, report, reason]));
+const change = (clinic: Clinic, exam: string, version: number, command: object) =>
+  asApi(pool, clinic, (db) => db.query('select exams.change_exam($1, $2, $3)', [exam, version, command]));
+
+test('todas as tabelas têm RLS forçada e uma empresa nunca vê a outra', async () => {
+  const a = await createClinic(pool), b = await createClinic(pool);
+  const created = await register(pool, b);
+  await stageReport(pool, b, created.exams[0]!.id);
+  await issueLink(b, created.customer_id);
+  const { rows: tables } = await pool.query(`select n.nspname || '.' || c.relname as name, c.relrowsecurity and c.relforcerowsecurity as secured,
+    has_table_privilege('fluy_api', c.oid, 'select') as readable,
+    exists (select 1 from pg_attribute where attrelid = c.oid and attname = 'organization_id') as scoped
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('core', 'exams') and c.relkind = 'r'`);
+  expect(tables.length).toBeGreaterThan(15);
+  expect(tables.filter((t) => !t.secured)).toEqual([]);
+  // Sem leitura completa pela API: códigos de link e sessões.
+  expect(tables.filter((t) => !t.readable).map((t) => t.name).sort()).toEqual(['core.access_links', 'core.access_sessions']);
+  for (const { name, scoped } of tables.filter((t) => t.readable)) {
+    const column = scoped ? 'organization_id' : 'id';
+    const other = await asApi(pool, a, (db) => db.query(`select 1 from ${name} where ${column} = $1`, [b.org]));
+    const none = await asApi(pool, null, (db) => db.query(`select 1 from ${name}`));
+    expect([name, other.rowCount, none.rowCount]).toEqual([name, 0, 0]);
+  }
+  const links = await asApi(pool, a, (db) => db.query('select id from core.access_links'));
+  expect(links.rowCount).toBe(0);
+});
+
+test('operações com registros de outra empresa são recusadas', async () => {
+  const a = await createClinic(pool), b = await createClinic(pool);
+  const theirs = await register(pool, b);
+  await expect(asApi(pool, { org: b.org, user: a.user }, async () => {})).rejects.toMatchObject(denied);
+  await expect(register(pool, a, { professional_id: b.professional })).rejects.toMatchObject({ code: '22023' });
+  await expect(register(pool, a, { type_ids: [b.radiography] })).rejects.toMatchObject({ code: '22023' });
+  await expect(register(pool, a, { customer_id: theirs.customer_id })).rejects.toMatchObject(denied);
+  await expect(change(a, theirs.exams[0]!.id, 1, { kind: 'cancel', reason: 'teste' })).rejects.toMatchObject(denied);
+  await expect(issueLink(a, theirs.customer_id)).rejects.toMatchObject(denied);
+  await expect(asApi(pool, a, (db) => db.query('insert into core.customers (organization_id, phone) values ($1, $2)', [b.org, '11955550101'])))
+    .rejects.toMatchObject(denied);
+  // A chave composta barra a mistura mesmo para quem ignora RLS.
+  await expect(pool.query("insert into core.beneficiaries (organization_id, customer_id, name) values ($1, $2, 'Thor')", [a.org, theirs.customer_id]))
+    .rejects.toMatchObject({ code: '23503' });
+});
+
+test('permissões da recepção, pessoa desativada e módulo desligado', async () => {
+  const desk = await createClinic(pool, ['exams.register']);
+  const { exams: [exam] } = await register(pool, desk);
+  const report = await stageReport(pool, desk, exam!.id);
+  await expect(publish(desk, exam!.id, 1, report.id)).rejects.toMatchObject(denied);
+  await expect(change(desk, exam!.id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject(denied);
+  await pool.query('delete from core.organization_modules where organization_id = $1', [desk.org]);
+  await expect(register(pool, desk, { beneficiary_name: 'Luna' })).rejects.toMatchObject(denied);
+  await pool.query('update core.memberships set active = false where organization_id = $1', [desk.org]);
+  await expect(asApi(pool, desk, async () => {})).rejects.toMatchObject(denied);
+});
+
+test('celular reaproveita tutor e pet, e pede escolha quando há dúvida', async () => {
+  const clinic = await createClinic(pool);
+  const first = await register(pool, clinic, { customer_name: 'Maria Oliveira' });
+  const same = await register(pool, clinic, { beneficiary_name: ' THÓR ', type_ids: [clinic.bloodTest] });
+  expect([same.customer_id, same.beneficiary_id]).toEqual([first.customer_id, first.beneficiary_id]);
+  const luna = await register(pool, clinic, { beneficiary_name: 'Luna' });
+  expect(luna.customer_id).toBe(first.customer_id);
+  expect(luna.beneficiary_id).not.toBe(first.beneficiary_id);
+  await expect(register(pool, clinic, { customer_name: 'João Mendes', beneficiary_name: 'Pipoca' })).rejects.toMatchObject({ code: 'FL001' });
+  const joao = await register(pool, clinic, { customer_name: 'João Mendes', beneficiary_name: 'Pipoca', new_customer: true });
+  expect(joao.customer_id).not.toBe(first.customer_id);
+  await expect(register(pool, clinic, { beneficiary_name: 'Nina' })).rejects.toMatchObject({ code: 'FL001' });
+  await expect(register(pool, clinic, { phone: '1133334444' })).rejects.toMatchObject({ code: '22023' });
+  await expect(register(pool, clinic, { customer_id: first.customer_id })).rejects.toMatchObject({ code: 'FL002' });
+  await register(pool, clinic, { customer_id: first.customer_id, confirm_repeated: true });
+});
+
+test('dois registros simultâneos do mesmo celular criam um só tutor', async () => {
+  const clinic = await createClinic(pool);
+  const results = await Promise.all(['Thor', 'Luna', 'Nina', 'Thor'].map((beneficiary_name, i) =>
+    register(pool, clinic, { beneficiary_name, type_ids: [i === 3 ? clinic.bloodTest : clinic.radiography] })));
+  expect(new Set(results.map((r) => r.customer_id)).size).toBe(1);
+  expect(new Set(results.map((r) => r.beneficiary_id)).size).toBe(3);
+});
+
+test('repetir o mesmo envio não duplica, inclusive em paralelo', async () => {
+  const clinic = await createClinic(pool), key = randomUUID();
+  const [a, b] = await Promise.all([register(pool, clinic, {}, key), register(pool, clinic, {}, key)]);
+  expect(a).toEqual(b);
+  const { rows } = await pool.query('select count(*)::int as n from exams.exams where organization_id = $1', [clinic.org]);
+  expect(rows[0].n).toBe(1);
+  await expect(register(pool, clinic, { beneficiary_name: 'Luna' }, key)).rejects.toMatchObject({ code: 'FL004' });
+});
+
+test('prazo no banco é igual ao do código compartilhado', async () => {
+  const holidays = ['2026-12-25', '2027-01-01'];
+  for (const start of ['2026-12-18', '2026-12-24', '2026-12-26', '2026-12-31']) for (const businessDays of [true, false]) for (const days of [0, 1, 5, 30]) {
+    const { rows } = await pool.query('select exams.compute_due($1, $2, $3, $4)::text as d', [start, days, businessDays, JSON.stringify(holidays)]);
+    expect(rows[0].d).toBe(dueDate(start, { days, businessDays, holidays }));
+  }
+});
+
+test('regra do profissional vale no lugar da regra do tipo', async () => {
+  const clinic = await createClinic(pool);
+  await pool.query('insert into exams.exam_rules (organization_id, type_id, professional_id, days) values ($1, $2, $3, 10)', [clinic.org, clinic.radiography, clinic.professional]);
+  const { exams: [exam] } = await register(pool, clinic);
+  const { rows } = await pool.query('select due_on - performed_on as days from exams.exams where id = $1', [exam!.id]);
+  expect(rows[0].days).toBe(10);
+});
+
+test('etapas, remarcação com motivo e proteção contra edição simultânea', async () => {
+  const clinic = await createClinic(pool);
+  const { exams: [exam] } = await register(pool, clinic, { performed: false });
+  const id = exam!.id;
+  const { rows: [{ today }] } = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as today");
+  await expect(change(clinic, id, 1, { kind: 'stage', stage: 'review' })).rejects.toMatchObject({ code: '22023' });
+  await change(clinic, id, 1, { kind: 'stage', stage: 'waiting' });
+  await change(clinic, id, 2, { kind: 'perform', date: today });
+  await expect(change(clinic, id, 3, { kind: 'reschedule', date: '2030-01-10' })).rejects.toMatchObject({ code: '22023' });
+  const race = await Promise.allSettled([1, 2].map(() => change(clinic, id, 3, { kind: 'reschedule', date: '2030-01-10', reason: 'Equipamento parado' })));
+  expect(race.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+  expect(race.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'FL003' } });
+  const { rows } = await pool.query('select stage, due_on::text, original_due_on < due_on as kept from exams.exams where id = $1', [id]);
+  expect(rows[0]).toEqual({ stage: 'processing', due_on: '2030-01-10', kept: true });
+  await change(clinic, id, 4, { kind: 'cancel', reason: 'Desistência' });
+  await expect(change(clinic, id, 5, { kind: 'stage', stage: 'review' })).rejects.toMatchObject({ code: '22023' });
+});
+
+test('tutor acompanha pelo link e só vê arquivos publicados, dos próprios pets', async () => {
+  const clinic = await createClinic(pool);
+  const mine = await register(pool, clinic);
+  await register(pool, clinic, { phone: '11955550202', beneficiary_name: 'Pipoca' });
+  const exam = mine.exams[0]!.id;
+  const token = await issueLink(clinic, mine.customer_id);
+  const { rows } = await asApi(pool, null, (db) => db.query('select core.open_access_link($1) as r', [hash(token)]));
+  expect(rows[0].r).toEqual({ organization: 'Clínica Exemplo' });
+  const session = (await confirm(token, 'thor'))!;
+  const unchecked = await stageReport(pool, clinic, exam, 1, false);
+  await expect(publish(clinic, exam, 1, unchecked.id)).rejects.toMatchObject({ code: '22023' });
+  expect(await portal(session)).toMatchObject([{ id: exam, pet: 'Thor', stage: 'processing', report_id: null, image_ids: [] }]);
+
+  const first = await stageReport(pool, clinic, exam, 2);
+  await publish(clinic, exam, 1, first.id);
+  expect(await portal(session)).toMatchObject([{ stage: 'published', report_id: first.id, image_ids: [first.image] }]);
+  const second = await stageReport(pool, clinic, exam, 3);
+  await expect(publish(clinic, exam, 2, second.id)).rejects.toMatchObject({ code: '22023' });
+  await publish(clinic, exam, 2, second.id, 'Laudo corrigido');
+  expect(await portal(session)).toMatchObject([{ report_id: second.id, image_ids: [second.image] }]);
+  await asApi(pool, clinic, (db) => db.query("select exams.withdraw_report($1, 3, 'Laudo de outro pet')", [exam]));
+  expect(await portal(session)).toMatchObject([{ stage: 'review', report_id: null, image_ids: [] }]);
+});
+
+test('nome errado cinco vezes bloqueia o link', async () => {
+  const clinic = await createClinic(pool);
+  const token = await issueLink(clinic, (await register(pool, clinic)).customer_id);
+  for (let i = 0; i < 5; i++) expect(await confirm(token, 'Rex')).toBeNull();
+  expect(await confirm(token, 'Thor')).toBeNull();
+  const { rows } = await asApi(pool, null, (db) => db.query('select core.open_access_link($1) as r', [hash(token)]));
+  expect(rows[0].r ?? null).toBeNull();
+});
+
+test('trocar o celular, cancelar ou vencer o link encerra também quem já entrou', async () => {
+  const clinic = await createClinic(pool);
+  const { customer_id: customer } = await register(pool, clinic);
+  const enter = async () => (await confirm(await issueLink(clinic, customer), 'Thor'))!;
+  const steps = [
+    () => asApi(pool, clinic, (db) => db.query("select core.change_customer_phone($1, 1, '11955550303')", [customer])),
+    () => asApi(pool, clinic, (db) => db.query('select core.revoke_access_links($1)', [customer])),
+    () => pool.query("update core.access_links set created_at = now() - interval '2 days', expires_at = now() - interval '1 day' where customer_id = $1", [customer]),
+  ];
+  for (const step of steps) {
+    const session = await enter();
+    expect(await portal(session)).toHaveLength(1);
+    await step();
+    await expect(portal(session)).rejects.toMatchObject(denied);
+  }
+});
+
+test('a API não lê códigos, não apaga histórico e não chama função interna', async () => {
+  const clinic = await createClinic(pool);
+  await register(pool, clinic);
+  for (const sql of ['select token_hash from core.access_links', 'select * from core.access_sessions', 'delete from core.audit_events',
+    "update core.audit_events set action = 'x'", "select * from core.session_customer('\\x00')", 'update core.membership_permissions set permission = permission']) {
+    await expect(asApi(pool, clinic, (db) => db.query(sql)), sql).rejects.toMatchObject(denied);
+  }
+});
+
+test('ninguém além da API tem acesso', async () => {
+  const { rows } = await pool.query(`select p.oid::regprocedure::text as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('core', 'exams') and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)`);
+  expect(rows).toEqual([]);
+});

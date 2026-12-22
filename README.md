@@ -14,7 +14,7 @@ npm ci
 npm run dev     # interface local
 npm run check   # fronteiras, tipos, testes e build
 ```
-Hoje há só a base do repositório: ainda sem login, banco ou publicação. Usar somente dados fictícios.
+Hoje há a base do repositório e o [banco](supabase/README.md), testado só localmente: ainda sem login, telas ou publicação. Usar somente dados fictícios.
 
 ## Comece aqui
 - [AGENTS.md](AGENTS.md): regras permanentes para colaboradores e IAs.
