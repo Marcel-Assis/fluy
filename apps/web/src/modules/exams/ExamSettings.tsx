@@ -32,7 +32,7 @@ function EditName({ item, title, path, organizationId, extra, ...rest }: EditPro
   const [active, setActive] = useState(item?.active ?? true);
   return (
     <EditDialog {...rest} title={title} save={() => api('POST', path, { id: item?.id, name, active, ...extra }, organizationId)}>
-      <label>Nome<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label>Nome<input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
       {item && <Check checked={active} onChange={setActive}>Disponível para novos exames</Check>}
     </EditDialog>
   );
