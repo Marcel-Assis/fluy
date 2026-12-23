@@ -34,6 +34,18 @@ legend { padding: 0 0 6px; font-weight: 600; }
 .button.secondary { color: inherit; }
 .buttons { display: flex; gap: 10px; }
 .buttons > * { flex: 1; }
+input[data-invalid], select[data-invalid] { border-color: var(--late) !important; box-shadow: 0 0 0 1px var(--late); }
+fieldset[data-invalid] .chips button { border-color: var(--late); }
+.field-error { color: var(--late); font-size: 15px; font-weight: 600; }
+.steps { padding: 20px; border: 1px solid var(--line); border-radius: 16px; }
+.steps ol { margin: 8px 0 0; padding: 0; list-style: none; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps li > * { width: 100%; padding: 12px 0; display: flex; align-items: center; gap: 14px; text-align: left; font-weight: 400; }
+.steps li span { flex: 1; color: var(--muted); }
+.steps li strong { display: block; color: var(--ink); }
+.steps li svg:first-child { color: var(--strong); font-size: 20px; }
+.finished strong { font-weight: 400; }
+.empty { display: flex; flex-direction: column; color: var(--muted); }
 .muted, .hint { color: var(--muted); }
 .error, .notice { padding: 12px 16px; border-radius: 10px; font-weight: 600; }
 .error { background: var(--late-soft); color: #7a2100; }

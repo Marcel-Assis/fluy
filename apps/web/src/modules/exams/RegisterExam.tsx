@@ -4,6 +4,8 @@ import { Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
+import { useFields } from '../../fields.tsx';
+import { PhoneInput } from '../../PhoneInput.tsx';
 import { remember, remembered } from '../../remember.ts';
 import { longDate, plain } from './format.ts';
 import type { Contact } from './LinkDialog.tsx';
@@ -107,19 +109,22 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   // Também para quem já tem cadastro sem nome: o primeiro nome informado completa o cadastro.
   const askTutorName = customers?.length === 0 || (customer && !customer.name);
 
+  const separateSender = performed && otherSender;
+  const { form, refuse, mark, note } = useFields({
+    unit: !unit && 'Escolha a unidade.',
+    phone: !validPhone ? 'Confira o celular: DDD e 9 números.' : !!unit && !customers && 'Aguarde a busca pelo celular terminar.',
+    customer: !!customers?.length && !customer && 'Escolha o cadastro do tutor.',
+    pet: !!customers && (typingPet ? !petName.trim() && 'Informe o nome do pet.' : !!customer && !petId && 'Escolha o pet.'),
+    types: !types.length && 'Escolha o tipo de exame.',
+    day: performed && (!performedOn ? 'Informe a data do exame.' : performedOn > panel.today && 'A data do exame não pode ser no futuro.'),
+    scheduled: !performed && (!scheduledOn || scheduledOn < panel.today) && 'Informe a data marcada, de hoje em diante.',
+    responsible: !responsible && (performed ? 'Escolha quem fez o exame.' : 'Escolha quem vai cuidar do exame.'),
+    sender: separateSender && !sender && 'Escolha quem vai enviar o resultado.',
+  });
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!unit) return setError('Escolha a unidade.');
-    if (!validPhone) return setError('Confira o celular: DDD e 9 números.');
-    if (!customers) return setError('Aguarde a busca pelo celular terminar.');
-    if (customers.length && !customer) return setError('Escolha o cadastro do tutor.');
-    if (typingPet ? !petName.trim() : !petId) return setError('Escolha ou informe o pet.');
-    if (!types.length) return setError('Escolha o tipo de exame.');
-    if (!responsible) return setError(performed ? 'Escolha quem fez o exame.' : 'Escolha quem vai cuidar do exame.');
-    const separateSender = performed && otherSender;
-    if (separateSender && !sender) return setError('Escolha quem vai enviar o resultado.');
-    if (performed && (!performedOn || performedOn > panel.today)) return setError('A data do exame não pode ser no futuro.');
-    if (!performed && (!scheduledOn || scheduledOn < panel.today)) return setError('Informe a data marcada, de hoje em diante.');
+    if (refuse() || !validPhone) return;
     const [kind, id] = (separateSender ? sender : responsible).split(':') as [string, string];
     const [performerKind, performerId] = responsible.split(':') as [string, string];
     const input: RegisterInput = {
@@ -164,17 +169,19 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
 
   return (
     <Dialog title="Registrar exame" dirty={!!(phone || petName || tutorName || types.length || otherSender || !performed)} busy={busy} question="Descartar este registro?" onClose={onClose}>
-      <form onSubmit={submit} noValidate>
+      <form ref={form} onSubmit={submit} noValidate>
         {organization.units.length > 1 && (
           <label>Unidade
-            <select value={unit} onChange={(event) => setUnit(event.target.value)}>
+            <select {...mark('unit')} value={unit} onChange={(event) => setUnit(event.target.value)}>
               <option value="">Escolha</option>
               {organization.units.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
+            {note('unit')}
           </label>
         )}
         <label>WhatsApp do tutor
-          <input type="tel" inputMode="tel" autoComplete="off" placeholder="(11) 90000-0000" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          <PhoneInput {...mark('phone')} autoComplete="off" value={phone} onChange={setPhone} />
+          {note('phone')}
         </label>
         <div role="status" className="hint">
           {customers?.length === 0 && 'Primeiro exame deste celular.'}
@@ -182,37 +189,42 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
           {customers && customers.length > 1 && 'Há mais de um cadastro com este celular.'}
         </div>
         {customers && customers.length > 1 && (
-          <fieldset><legend>Cadastro</legend>
+          <fieldset {...mark('customer')}><legend>Cadastro</legend>
             <div className="chips">
               {customers.map((item) => <button key={item.id} type="button" aria-pressed={customerId === item.id} onClick={() => { setCustomerId(item.id); setPetId(''); }}>{item.name ?? (item.pets.map((pet) => pet.name).join(', ') || 'Sem pets')}</button>)}
             </div>
+            {note('customer')}
           </fieldset>
         )}
         {customer && customer.pets.length > 0 && (
-          <fieldset><legend>Pet</legend>
+          <fieldset {...(!typingPet && mark('pet'))}><legend>Pet</legend>
             <div className="chips">
               {customer.pets.map((pet) => <button key={pet.id} type="button" aria-pressed={petId === pet.id} onClick={() => setPetId(pet.id)}>{pet.name}</button>)}
               <button type="button" aria-pressed={petId === another} onClick={() => setPetId(another)}>Outro pet</button>
             </div>
+            {!typingPet && note('pet')}
           </fieldset>
         )}
-        {typingPet && <label>Nome do pet<input value={petName} maxLength={80} autoComplete="off" onChange={(event) => setPetName(event.target.value)} /></label>}
+        {typingPet && <label>Nome do pet<input {...mark('pet')} value={petName} maxLength={80} autoComplete="off" onChange={(event) => setPetName(event.target.value)} />{note('pet')}</label>}
         {askTutorName && <label>Nome do tutor (opcional)<input value={tutorName} maxLength={120} autoComplete="off" onChange={(event) => setTutorName(event.target.value)} /></label>}
-        <fieldset><legend>Exame</legend>
+        <fieldset {...mark('types')}><legend>Exame</legend>
           {panel.types.length ? (
             <TypeChoice types={panel.types} chosen={types} onChange={setTypes} />
-          ) : <p>Nenhum tipo de exame cadastrado.</p>}
+          ) : <p>Nenhum tipo de exame cadastrado. {organization.permissions.includes('core.manage') ? 'Inclua o primeiro em Configurações, Exames.' : 'Peça a quem administra a clínica.'}</p>}
+          {note('types')}
         </fieldset>
-        {performed && <label>Data do exame<input type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} /></label>}
+        {performed && <label>Data do exame<input {...mark('day')} type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} />{note('day')}</label>}
         <label className="check"><input type="checkbox" checked={!performed} onChange={(event) => setPerformed(!event.target.checked)} />O exame ainda não foi feito</label>
-        {!performed && <label>Data marcada<input type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} /></label>}
+        {!performed && <label>Data marcada<input {...mark('scheduled')} type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} />{note('scheduled')}</label>}
         <label>{performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'}
-          <select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
+          <select {...mark('responsible')} value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
+          {note('responsible')}
         </label>
         {performed && <label className="check"><input type="checkbox" checked={otherSender} onChange={(event) => setOtherSender(event.target.checked)} />Outra pessoa vai enviar o resultado</label>}
         {performed && otherSender && (
           <label>Quem vai enviar o resultado
-            <select value={sender} onChange={(event) => setSender(event.target.value)}>{people}</select>
+            <select {...mark('sender')} value={sender} onChange={(event) => setSender(event.target.value)}>{people}</select>
+            {note('sender')}
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}

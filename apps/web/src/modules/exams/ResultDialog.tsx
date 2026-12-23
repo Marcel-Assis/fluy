@@ -4,6 +4,7 @@ import { FileText, MessageCircle, RefreshCw, Undo2, Upload } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
+import { useFields } from '../../fields.tsx';
 import { useFiles } from './files.ts';
 import { longDate } from './format.ts';
 
@@ -48,24 +49,27 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
     return () => URL.revokeObjectURL(url);
   }, [report]);
 
+  const { form, refuse, mark, note } = useFields({
+    report: !report && 'Escolha o laudo em PDF.',
+    images: images.length > maxImages && `Escolha até ${maxImages} imagens.`,
+    reason: replacing && !reason.trim() && 'Informe o motivo da substituição.',
+    checked: !!report && !checked && 'Abra o laudo e confirme que ele é deste pet.',
+  });
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!report) return setError('Escolha o laudo em PDF.');
-    if (images.length > maxImages) return setError(`Escolha até ${maxImages} imagens.`);
-    if (replacing && !reason.trim()) return setError('Informe o motivo da substituição.');
-    if (!checked) return setError('Abra o laudo e confirme que ele é deste pet.');
+    if (refuse() || !report) return;
     setError('');
     try {
-      // Cada tentativa começa um laudo novo. O tutor só vê algo depois da publicação, então nada fica pela metade para ele.
+      // Cada tentativa começa um laudo novo. O tutor só vê algo depois do último passo, então nada fica pela metade para ele.
       setProgress('Enviando o laudo');
       const { id } = await api<{ id: string }>('POST', `/api/exams/reports?exam=${exam.id}`, report, organization.id);
       for (const [index, image] of images.entries()) {
         setProgress(`Enviando a imagem ${index + 1} de ${images.length}`);
         await api('POST', `/api/exams/images?report=${id}`, image, organization.id);
       }
-      setProgress('Publicando');
+      setProgress('Concluindo o envio');
       await api('POST', '/api/exams/publish', { id: exam.id, version: exam.version, report: id, ...(replacing && { reason: reason.trim() }) }, organization.id);
-      onDone(`Resultado de ${exam.pet} ${replacing ? 'substituído' : 'publicado'}.`);
+      onDone(`Resultado de ${exam.pet} ${replacing ? 'substituído' : 'enviado'}.`);
     } catch (failure) {
       setProgress('');
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
@@ -75,39 +79,42 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
 
   return (
     <Dialog title={replacing ? 'Substituir resultado' : 'Enviar resultado'} dirty={!!report || images.length > 0 || !!reason} busy={!!progress} question="Descartar este envio?" onClose={onClose}>
-      <form onSubmit={submit} noValidate>
+      <form ref={form} onSubmit={submit} noValidate>
         <Who exam={exam} />
         <fieldset disabled={!!progress}>
           <label>Laudo em PDF
-            <input type="file" accept="application/pdf,.pdf" onChange={(event) => setReport(event.target.files?.[0])} />
+            <input {...mark('report')} type="file" accept="application/pdf,.pdf" onChange={(event) => setReport(event.target.files?.[0])} />
+            {note('report')}
           </label>
           {report && <p className="hint">{megabytes(report.size)}. <a href={preview} target="_blank" rel="noreferrer">Abrir para conferir</a></p>}
           <label>Imagens (opcional)
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => { setImages([...event.target.files ?? []]); setChecked(false); }} />
+            <input {...mark('images')} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => { setImages([...event.target.files ?? []]); setChecked(false); }} />
+            {note('images')}
           </label>
           {images.length > 0 && <p className="hint">{images.length === 1 ? '1 imagem escolhida' : `${images.length} imagens escolhidas`}, {megabytes(images.reduce((sum, image) => sum + image.size, 0))}</p>}
-          {replacing && <label>Motivo da substituição<input value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} /></label>}
-          {report && <label className="check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />Conferi: o laudo e as imagens são de {exam.pet}</label>}
+          {replacing && <label>Motivo da substituição<input {...mark('reason')} value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} />{note('reason')}</label>}
+          {report && <div><label className="check"><input {...mark('checked')} type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />Conferi: o laudo e as imagens são de {exam.pet}</label>{note('checked')}</div>}
         </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         <p role="status" className="hint">{progress}</p>
-        <button className="primary large" disabled={!!progress}><Upload />{progress ? 'Enviando' : replacing ? 'Substituir resultado' : 'Publicar resultado'}</button>
+        <button className="primary large" disabled={!!progress}><Upload />{progress ? 'Enviando' : replacing ? 'Substituir resultado' : 'Enviar resultado'}</button>
       </form>
     </Dialog>
   );
 }
 
-/** Mostra o que foi publicado e permite substituir ou retirar. */
+/** Mostra o que foi enviado e permite substituir ou retirar. */
 export function PublishedResult({ organization, exam, onSignedOut, onClose, onDone, onReplace, onLink }: Props & { onReplace: () => void; onLink: () => void }) {
   const { report, images, error: failure } = useFiles('/api/exams/files', exam.reportId, exam.imageIds, onSignedOut, organization);
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const { form, refuse, mark, note } = useFields({ reason: !reason.trim() && 'Informe o motivo da retirada.' });
   const [error, setError] = useState('');
 
   async function withdraw(event: FormEvent) {
     event.preventDefault();
-    if (!reason.trim()) return setError('Informe o motivo.');
+    if (refuse()) return;
     setBusy(true);
     setError('');
     try {
@@ -121,8 +128,8 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
   }
 
   return (
-    <Dialog title="Resultado publicado" dismiss="Fechar" dirty={withdrawing && !!reason} busy={busy} onClose={onClose}>
-      <form onSubmit={withdraw} noValidate>
+    <Dialog title="Resultado enviado" dismiss="Fechar" dirty={withdrawing && !!reason} busy={busy} onClose={onClose}>
+      <form ref={form} onSubmit={withdraw} noValidate>
         <Who exam={exam} />
         {report ? <a className="button secondary" href={report} target="_blank" rel="noreferrer"><FileText />Abrir laudo</a> : !failure && <p className="hint">Carregando o laudo</p>}
         {exam.imageIds.length > 0 && (
@@ -131,7 +138,7 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
           </ul>
         )}
         {organization.permissions.includes('core.links') && !withdrawing && <button type="button" className="primary" onClick={onLink}><MessageCircle />Avisar tutor</button>}
-        {withdrawing && <label>Motivo da retirada<input autoFocus value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} /></label>}
+        {withdrawing && <label>Motivo da retirada<input {...mark('reason')} autoFocus value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} />{note('reason')}</label>}
         {(error || failure) && <p className="error" role="alert">{error || failure}</p>}
         {organization.permissions.includes('exams.publish') && (withdrawing
           ? <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>

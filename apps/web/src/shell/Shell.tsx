@@ -5,7 +5,8 @@ import { api, ApiError, messageOf } from '../api.ts';
 import { applyBrand } from '../brand.ts';
 import { useBack } from '../Dialog.tsx';
 import { ExamsHome } from '../modules/exams/ExamsHome.tsx';
-import { Settings } from './Settings.tsx';
+import { beforeLeaving } from '../unsaved.tsx';
+import { Settings, type SettingsTab } from './Settings.tsx';
 import { SignIn } from './SignIn.tsx';
 
 /** Cobre a tela inteira, inclusive outra janela aberta, sem desmontar o que está atrás. */
@@ -25,7 +26,7 @@ export function Shell() {
   const [session, setSession] = useState<Session | null>();
   const [expired, setExpired] = useState(false);
   const [selected, setSelected] = useState('');
-  const [configuring, setConfiguring] = useState(false);
+  const [configuring, setConfiguring] = useState<SettingsTab>();
   const [error, setError] = useState('');
 
   // Com a tela aberta, só pede para entrar de novo; o que estava preenchido fica na memória da página.
@@ -46,7 +47,7 @@ export function Shell() {
     // Outra pessoa entrou: nada do que a anterior deixou aberto pode aparecer.
     if (next.user !== session?.user) {
       setSelected('');
-      setConfiguring(false);
+      setConfiguring(undefined);
     }
     setSession(next);
     setExpired(false);
@@ -56,7 +57,7 @@ export function Shell() {
     try {
       await api('DELETE', '/api/session');
       setSession(null);
-      setConfiguring(false);
+      setConfiguring(undefined);
     } catch (failure) {
       setError(messageOf(failure));
     }
@@ -76,24 +77,24 @@ export function Shell() {
         <span className="logo">fluy</span>
         {session.organizations.length > 1 ? (
           <label className="organization">Clínica
-            <select value={organization.id} onChange={(event) => setSelected(event.target.value)}>
+            <select value={organization.id} onChange={({ target: { value } }) => beforeLeaving(() => setSelected(value))}>
               {session.organizations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
         ) : <span className="organization">{organization.name}</span>}
         {manages && (
           <nav aria-label="Principal">
-            <button aria-current={configuring ? undefined : 'page'} onClick={() => setConfiguring(false)}><ClipboardList /><span>Exames</span></button>
-            <button aria-current={configuring ? 'page' : undefined} onClick={() => setConfiguring(true)}><SettingsIcon /><span>Configurações</span></button>
+            <button aria-current={configuring ? undefined : 'page'} onClick={() => beforeLeaving(() => setConfiguring(undefined))}><ClipboardList /><span>Exames</span></button>
+            <button aria-current={configuring ? 'page' : undefined} onClick={() => setConfiguring((now) => now ?? 'people')}><SettingsIcon /><span>Configurações</span></button>
           </nav>
         )}
-        <button className="sign-out" onClick={signOut}><LogOut />Sair</button>
+        <button className="sign-out" onClick={() => beforeLeaving(() => void signOut())}><LogOut />Sair</button>
       </header>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
         {configuring && manages
-          ? <Settings key={organization.id} organizationId={organization.id} onChanged={load} onSignedOut={signedOut} />
-          : <ExamsHome key={organization.id} organization={organization} onSignedOut={signedOut} />}
+          ? <Settings key={organization.id} start={configuring} organizationId={organization.id} onChanged={load} onSignedOut={signedOut} />
+          : <ExamsHome key={organization.id} organization={organization} onSignedOut={signedOut} onConfigure={setConfiguring} />}
       </main>
       {expired && <Expired onSignIn={signIn} />}
     </div>

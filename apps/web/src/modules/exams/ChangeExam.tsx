@@ -13,11 +13,11 @@ interface Props {
 }
 
 const actions: Record<Change, [string, LucideIcon]> = {
-  perform: ['Já foi feito', CalendarCheck], schedule: ['Data marcada', CalendarDays], reschedule: ['Previsão', CalendarDays],
+  perform: ['Já foi feito', CalendarCheck], schedule: ['Data marcada', CalendarDays], reschedule: ['Prazo', CalendarDays],
   assign: ['Responsável', UserRound], correct: ['Corrigir', Pencil], cancel: ['Cancelar exame', CircleX],
 };
 
-/** Tudo o que pode mudar em um exame que ainda não tem resultado publicado. */
+/** Tudo o que pode mudar em um exame que ainda não tem resultado enviado. */
 export function ChangeExam({ organization, panel, exam, start, onSignedOut, onClose, onDone }: Props) {
   const waiting = exam.stage === 'requested';
   const [kind, setKind] = useState(start);
@@ -32,7 +32,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
     if (change === 'perform') return exam.scheduledOn && exam.scheduledOn < panel.today ? exam.scheduledOn : panel.today;
     if (change === 'schedule') return exam.scheduledOn && exam.scheduledOn >= panel.today ? exam.scheduledOn : panel.today;
     if (change === 'correct') return exam.performedOn ?? '';
-    // Previsão vencida não serve de ponto de partida.
+    // Prazo vencido não serve de ponto de partida.
     return exam.dueOn && exam.dueOn >= panel.today ? exam.dueOn : '';
   }
   function choose(next: Change) {
@@ -54,7 +54,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
   }
   const messages: Record<Change, string> = {
     perform: `Exame de ${exam.pet} marcado como feito.`, schedule: `Exame de ${exam.pet} marcado para ${date && longDate(date)}.`,
-    reschedule: `Nova previsão de ${exam.pet}: ${date && longDate(date)}.`, assign: `Exame de ${exam.pet} passado para ${people.find(([key]) => key === responsible)?.[1]}.`,
+    reschedule: `Novo prazo de ${exam.pet}: ${date && longDate(date)}.`, assign: `Exame de ${exam.pet} passado para ${people.find(([key]) => key === responsible)?.[1]}.`,
     correct: `Exame de ${pet.trim()} corrigido.`, cancel: `Exame de ${exam.pet} cancelado.`,
   };
   return (
@@ -71,8 +71,8 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
       {kind === 'perform' && <label>Quando foi feito<input type="date" required max={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
       {kind === 'schedule' && <label>Nova data marcada<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
       {kind === 'reschedule' && <>
-        <label>Nova previsão do resultado<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>
-        <p className="hint">O tutor vê a nova data na página dele.</p>
+        <label>Novo prazo do resultado<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <p className="hint">O tutor vê a nova data como previsão na página dele.</p>
       </>}
       {kind === 'assign' && <label>Quem vai enviar o resultado
         <select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
@@ -81,7 +81,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
         <label>Nome do pet<input required maxLength={80} autoComplete="off" value={pet} onChange={(event) => setPet(event.target.value)} /></label>
         <label>Tipo de exame<select value={typeId} onChange={(event) => setTypeId(event.target.value)}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
         {!waiting && <label>Data do exame<input type="date" required max={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
-        <p className="hint">Mudar o tipo ou a data recalcula a previsão. O número do tutor se corrige em “Avisar tutor”.</p>
+        <p className="hint">Mudar o tipo ou a data recalcula o prazo. O número do tutor se corrige em “Avisar tutor”.</p>
       </>}
       {kind === 'cancel' && <p className="hint">O exame sai da lista e da página do tutor.</p>}
       {(kind === 'correct' || kind === 'cancel') && <label>Motivo<input required maxLength={240} value={reason} onChange={(event) => setReason(event.target.value)} /></label>}

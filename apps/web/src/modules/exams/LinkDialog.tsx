@@ -4,6 +4,8 @@ import { Check, Copy, CopyCheck, MessageCircle, Pencil, RefreshCw } from 'lucide
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
+import { useFields } from '../../fields.tsx';
+import { PhoneInput } from '../../PhoneInput.tsx';
 import { portalLink, portalPath } from '../../link.ts';
 import { tutorMessage, whatsappLink } from './message.ts';
 
@@ -20,6 +22,7 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onNoti
   const [hasCode, setHasCode] = useState(false);
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
+  const canCorrect = organization.permissions.includes('core.customers');
   const [error, setError] = useState('');
 
   const prepare = useCallback(({ code, entry }: TutorAccess) => {
@@ -42,10 +45,11 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onNoti
     return () => { current = false; };
   }, [contact, organization, onSignedOut, prepare]);
 
+  const valid = normalizePhone(phone);
+  const { form, refuse, mark, note } = useFields({ phone: !valid && 'Confira o celular: DDD e 9 números.' });
   async function correct(event: FormEvent) {
     event.preventDefault();
-    const valid = normalizePhone(phone);
-    if (!valid) return setError('Confira o celular: DDD e 9 números.');
+    if (refuse() || !valid) return;
     setBusy(true);
     setError('');
     try {
@@ -107,8 +111,8 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onNoti
           <div className="buttons"><button type="button" className="primary" disabled={busy} onClick={renew}>{busy ? 'Trocando' : 'Trocar código'}</button><button type="button" className="secondary" onClick={() => { setCorrecting(undefined); setError(''); }}>Voltar</button></div>
         </>
       ) : correcting ? (
-        <form onSubmit={correct} noValidate>
-          <label>WhatsApp correto<input type="tel" inputMode="tel" autoComplete="off" autoFocus placeholder="(11) 90000-0000" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+        <form ref={form} onSubmit={correct} noValidate>
+          <label>WhatsApp correto<PhoneInput {...mark('phone')} autoComplete="off" autoFocus value={phone} onChange={setPhone} />{note('phone')}</label>
           <p className="hint">Os links e o código enviados antes para este tutor param de funcionar.</p>
           <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Salvando' : 'Salvar número'}</button><button type="button" className="secondary" onClick={() => { setCorrecting(undefined); setError(''); }}>Voltar</button></div>
         </form>
@@ -118,8 +122,13 @@ export function LinkDialog({ organization, contact, onSignedOut, onClose, onNoti
           <a className={`button ${opened && contact.ready ? 'secondary' : 'primary'}`} onClick={() => setOpened(true)} href={whatsappLink(contact.phone, message)} target="_blank" rel="noreferrer"><MessageCircle />Abrir no WhatsApp</a>
           <button type="button" className="secondary" onClick={copy}>{copied ? <CopyCheck /> : <Copy />}{copied ? 'Mensagem copiada' : 'Copiar mensagem'}</button>
           {contact.ready && <button type="button" className={opened ? 'primary large' : 'secondary'} disabled={busy} onClick={confirm}><Check />{busy ? 'Salvando' : 'Já avisei o tutor'}</button>}
-          {organization.permissions.includes('core.customers') && <button type="button" className="link" onClick={() => setCorrecting('phone')}><Pencil />Corrigir o número</button>}
-          {hasCode && <button type="button" className="link" onClick={() => setCorrecting('code')}><RefreshCw />Trocar o código do tutor</button>}
+          {(canCorrect || hasCode) && (
+            <details>
+              <summary>Mais opções</summary>
+              {canCorrect && <button type="button" className="link" onClick={() => setCorrecting('phone')}><Pencil />Corrigir o número</button>}
+              {hasCode && <button type="button" className="link" onClick={() => setCorrecting('code')}><RefreshCw />Trocar o código do tutor</button>}
+            </details>
+          )}
         </>
       ) : !error && <p className="hint">Preparando o link</p>}
     </Dialog>

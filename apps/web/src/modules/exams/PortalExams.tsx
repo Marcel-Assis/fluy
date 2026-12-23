@@ -1,9 +1,10 @@
-import type { PortalExam, PortalHome } from '@fluy/contracts/api';
-import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images, MessageCircle } from 'lucide-react';
+import type { PortalContacts, PortalExam, PortalHome } from '@fluy/contracts/api';
+import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images, MessageCircle, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
 import { Dialog } from '../../Dialog.tsx';
+import { forget, remember, remembered } from '../../remember.ts';
 import { useFiles } from './files.ts';
 import { longDate, mediumDate, shortDate, weekday } from './format.ts';
 import { whatsappLink } from './message.ts';
@@ -14,6 +15,27 @@ const recent = (exam: PortalExam) => !!exam.published_at && Date.now() - Date.pa
 function firstExam(exams: PortalExam[]): PortalExam | undefined {
   return exams.filter(recent).sort((a, b) => b.published_at!.localeCompare(a.published_at!))[0]
     ?? exams.filter((exam) => exam.stage !== 'published').sort((a, b) => (a.due_on ?? '9').localeCompare(b.due_on ?? '9'))[0] ?? exams[0];
+}
+
+/** Guarda no aparelho só a clínica e o WhatsApp dela, para quem perder o código saber com quem falar. */
+function rememberClinic({ organization, exams }: PortalHome) {
+  const phone = exams.find((exam) => exam.unit_phone)?.unit_phone;
+  if (phone) remember('clinic', JSON.stringify({ organization, phone }));
+}
+export function lastClinic(): Pick<PortalContacts, 'organization' | 'contacts'> | undefined {
+  try {
+    const { organization, phone } = JSON.parse(remembered('clinic') ?? '') as { organization: unknown; phone: unknown };
+    return typeof organization === 'string' && typeof phone === 'string' ? { organization, contacts: [{ unit: organization, phone }] } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Situação na lista de outros exames. */
+function status(exam: PortalExam, today: string): [string, LucideIcon] {
+  if (exam.report_id) return ['Pronto', CircleCheck];
+  if (exam.stage !== 'requested') return ['Em andamento', Hourglass];
+  return [exam.scheduled_on && exam.scheduled_on >= today ? `Marcado para ${shortDate(exam.scheduled_on)}` : 'Ainda não feito', CalendarDays];
 }
 
 /** Conversa com a unidade que atende o exame. */
@@ -99,6 +121,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
       const data = await api<PortalHome>('GET', '/api/portal/exams');
       applyBrand(data.brand_color);
       setHome(data);
+      rememberClinic(data);
       setError('');
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'signed_out') onSignedOut();
@@ -127,6 +150,8 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
   async function leave() {
     try {
       await api('DELETE', '/api/portal/session');
+      // Quem sai pode estar em um aparelho emprestado.
+      forget('clinic');
       history.replaceState(null, '', location.pathname);
       onSignedOut();
     } catch (failure) {
@@ -146,14 +171,17 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
         <section className="others">
           <h2>Outros exames</h2>
           <ul>
-            {others.map((item) => (
-              <li key={item.id}>
-                <button onClick={() => open(item.id)}>
-                  <span><strong>{item.pet}</strong>{item.type}, {shortDate(item.performed_on ?? item.scheduled_on ?? item.requested_on)}</span>
-                  <span className={item.report_id ? 'ready' : 'muted'}>{item.report_id ? <CircleCheck /> : <Hourglass />}{item.report_id ? 'Pronto' : 'Em andamento'}<ChevronRight /></span>
-                </button>
-              </li>
-            ))}
+            {others.map((item) => {
+              const [label, Icon] = status(item, home.today);
+              return (
+                <li key={item.id}>
+                  <button onClick={() => open(item.id)}>
+                    <span><strong>{item.pet}</strong>{item.type}{item.performed_on && `, ${shortDate(item.performed_on)}`}</span>
+                    <span className={item.report_id ? 'ready' : 'muted'}><Icon />{label}<ChevronRight /></span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

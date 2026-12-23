@@ -5,3 +5,6 @@ export function remember(key: string, value: string): void {
 export function remembered(key: string): string | null {
   try { return localStorage.getItem(`fluy.${key}`); } catch { return null; }
 }
+export function forget(key: string): void {
+  try { localStorage.removeItem(`fluy.${key}`); } catch { /* nada guardado */ }
+}
