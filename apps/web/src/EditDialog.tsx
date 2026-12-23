@@ -1,16 +1,15 @@
-import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, messageOf } from './api.ts';
+import { Dialog } from './Dialog.tsx';
 
-/** Janela com um formulário curto. Fecha pelo botão, pela tecla Esc ou depois de salvar. */
-export function EditDialog({ title, save, onSaved, onClose, onSignedOut, children, action = 'Salvar', dismiss = 'Cancelar' }: {
-  title: string; save: () => Promise<unknown>; onSaved: () => void; onClose: () => void; onSignedOut: () => void; children: ReactNode; action?: string; dismiss?: string;
+/** Janela com um formulário curto. `changed` cobre as mudanças feitas por botões, que o formulário não percebe sozinho. */
+export function EditDialog({ title, save, onSaved, onClose, onSignedOut, children, changed = false, action = 'Salvar', dismiss = 'Cancelar' }: {
+  title: string; save: () => Promise<unknown>; onSaved: () => void; onClose: () => void; onSignedOut: () => void; children: ReactNode; changed?: boolean; action?: string; dismiss?: string;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -19,21 +18,19 @@ export function EditDialog({ title, save, onSaved, onClose, onSignedOut, childre
       await save();
       onSaved();
     } catch (failure) {
+      setBusy(false);
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
       setError(messageOf(failure));
-      setBusy(false);
     }
   }
   return (
-    <dialog ref={dialog} className="register" aria-label={title} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
-      <form onSubmit={submit}>
-        <button type="button" className="link" disabled={busy} onClick={() => dialog.current?.close()}><X />{dismiss}</button>
-        <h1>{title}</h1>
+    <Dialog title={title} dismiss={dismiss} dirty={touched || changed} busy={busy} onClose={onClose}>
+      <form onSubmit={submit} onChange={() => setTouched(true)}>
         {children}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary large" disabled={busy}>{busy ? 'Salvando' : action}</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

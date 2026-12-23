@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dueText, matches, scheduleText } from './format.ts';
+import { dueText, plain, scheduleText } from './format.ts';
 
 test('texto do prazo', () => {
   const today = '2026-12-31';
@@ -12,8 +12,6 @@ test('situação do exame ainda não feito', () => {
     .toEqual(['Sem data marcada', 'Já foi feito?', 'Marcado para hoje', 'Marcado para 05/01']);
 });
 
-test('busca por nome sem acento e por celular formatado', () => {
-  const exam = { pet: 'Thór', tutor: 'João Mendes', phone: '11955550101', type: 'Radiografia' };
-  for (const term of ['', 'thor', 'JOAO', '95555-0101', '(11) 9555']) expect(matches(exam, term), term).toBe(true);
-  for (const term of ['luna', '0202', '1']) expect(matches(exam, term), term).toBe(false);
+test('nomes se comparam sem acento nem maiúscula', () => {
+  expect(plain('Ecocardiografía ÇÃO')).toBe('ecocardiografia cao');
 });

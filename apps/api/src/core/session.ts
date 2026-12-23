@@ -73,7 +73,7 @@ export function staffRoute<P = undefined>(
 
 async function sessionOf(services: Services, user: string): Promise<Session> {
   const { rows } = await transaction(services, (db) => db.query('select core.staff_organizations($1) as list', [user]));
-  return { organizations: rows[0]!.list as Session['organizations'] };
+  return { user, organizations: rows[0]!.list as Session['organizations'] };
 }
 
 async function limitAttempts(request: Request, services: Services): Promise<void> {

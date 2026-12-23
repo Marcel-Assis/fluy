@@ -70,6 +70,16 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Quem vê só os próprios exames envia apenas o link, porque o código abre todos os exames do tutor.
 - Testes locais em 22/12/2026: `npm run check` (20 de 20), `npm run test:db` (38 de 38) e o percurso no Chrome em 1280, 390 e 320 pixels.
 
+## Etapa 9 — melhorias de uso, primeira parte
+- O fundador escolheu em 23/12/2026 construir as 14 melhorias da avaliação pelas heurísticas de Nielsen. Esta parte traz as 6 graves.
+- As janelas usam `apps/web/src/Dialog.tsx`: perguntam antes de descartar o que foi preenchido, e o botão voltar do celular fecha só a janela.
+- Acesso vencido com a tela aberta pede para entrar de novo por cima dela. O que estava preenchido fica só na memória da página e some se outra pessoa entrar.
+- “Já foi feito” pode ser desfeito (`exams.undo_perform`) enquanto for a última mudança do exame e não houver laudo enviado.
+- A busca (`/api/exams/search`) alcança todas as situações e respeita as mesmas políticas de acesso da lista.
+- O registro mostra os 6 tipos mais usados e busca os outros quando há mais de 8. A última unidade usada fica guardada no aparelho.
+- Quem vê todos os exames filtra por médico. Cada grupo começa com 5 exames.
+- Testes locais em 23/12/2026: `npm run check` (20 de 20), `npm run test:db` (40 de 40) e o percurso no Chrome em 1280, 390 e 320 pixels.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

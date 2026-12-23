@@ -1,8 +1,9 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { FileText, MessageCircle, RefreshCw, Undo2, Upload, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { FileText, MessageCircle, RefreshCw, Undo2, Upload } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
+import { Dialog } from '../../Dialog.tsx';
 import { useFiles } from './files.ts';
 import { longDate } from './format.ts';
 
@@ -29,7 +30,6 @@ function Who({ exam }: { exam: PanelExam }) {
 
 /** Envia o laudo e as imagens. Se já houver um laudo no ar, ele é substituído. */
 export function SendResult({ organization, exam, onSignedOut, onClose, onDone }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [report, setReport] = useState<File>();
   const [preview, setPreview] = useState('');
   const [images, setImages] = useState<File[]>([]);
@@ -39,7 +39,6 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
   const [error, setError] = useState('');
   const replacing = exam.stage === 'published';
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     setChecked(false);
     setError('');
@@ -68,17 +67,15 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
       await api('POST', '/api/exams/publish', { id: exam.id, version: exam.version, report: id, ...(replacing && { reason: reason.trim() }) }, organization.id);
       onDone(`Resultado de ${exam.pet} ${replacing ? 'substituído' : 'publicado'}.`);
     } catch (failure) {
+      setProgress('');
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
       setError(messageOf(failure));
-      setProgress('');
     }
   }
 
   return (
-    <dialog ref={dialog} className="register" aria-labelledby="send-title" onClose={onClose} onCancel={(event) => { if (progress) event.preventDefault(); }}>
+    <Dialog title={replacing ? 'Substituir resultado' : 'Enviar resultado'} dirty={!!report || images.length > 0 || !!reason} busy={!!progress} question="Descartar este envio?" onClose={onClose}>
       <form onSubmit={submit} noValidate>
-        <button type="button" className="link" disabled={!!progress} onClick={() => dialog.current?.close()}><X />Cancelar</button>
-        <h1 id="send-title">{replacing ? 'Substituir resultado' : 'Enviar resultado'}</h1>
         <Who exam={exam} />
         <fieldset disabled={!!progress}>
           <label>Laudo em PDF
@@ -96,20 +93,18 @@ export function SendResult({ organization, exam, onSignedOut, onClose, onDone }:
         <p role="status" className="hint">{progress}</p>
         <button className="primary large" disabled={!!progress}><Upload />{progress ? 'Enviando' : replacing ? 'Substituir resultado' : 'Publicar resultado'}</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 
 /** Mostra o que foi publicado e permite substituir ou retirar. */
 export function PublishedResult({ organization, exam, onSignedOut, onClose, onDone, onReplace, onLink }: Props & { onReplace: () => void; onLink: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const { report, images, error: failure } = useFiles('/api/exams/files', exam.reportId, exam.imageIds, onSignedOut, organization.id);
+  const { report, images, error: failure } = useFiles('/api/exams/files', exam.reportId, exam.imageIds, onSignedOut, organization);
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
   async function withdraw(event: FormEvent) {
     event.preventDefault();
     if (!reason.trim()) return setError('Informe o motivo.');
@@ -119,17 +114,15 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
       await api('POST', '/api/exams/withdraw', { id: exam.id, version: exam.version, reason: reason.trim() }, organization.id);
       onDone(`Resultado de ${exam.pet} retirado. O exame voltou para a lista em andamento.`);
     } catch (caught) {
+      setBusy(false);
       if (caught instanceof ApiError && caught.code === 'signed_out') return onSignedOut();
       setError(messageOf(caught));
-      setBusy(false);
     }
   }
 
   return (
-    <dialog ref={dialog} className="register" aria-labelledby="result-title" onClose={onClose}>
+    <Dialog title="Resultado publicado" dismiss="Fechar" dirty={withdrawing && !!reason} busy={busy} onClose={onClose}>
       <form onSubmit={withdraw} noValidate>
-        <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Fechar</button>
-        <h1 id="result-title">Resultado publicado</h1>
         <Who exam={exam} />
         {report ? <a className="button secondary" href={report} target="_blank" rel="noreferrer"><FileText />Abrir laudo</a> : !failure && <p className="hint">Carregando o laudo</p>}
         {exam.imageIds.length > 0 && (
@@ -144,6 +137,6 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
           ? <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>
           : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}><RefreshCw />Substituir</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}><Undo2 />Retirar</button></div>)}
       </form>
-    </dialog>
+    </Dialog>
   );
 }

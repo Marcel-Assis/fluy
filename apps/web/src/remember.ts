@@ -1,0 +1,7 @@
+/** Preferências guardadas no aparelho. Nunca dados de tutor, pet ou exame. O navegador pode recusar; aí nada é lembrado. */
+export function remember(key: string, value: string): void {
+  try { localStorage.setItem(`fluy.${key}`, value); } catch { /* segue sem lembrar */ }
+}
+export function remembered(key: string): string | null {
+  try { return localStorage.getItem(`fluy.${key}`); } catch { return null; }
+}
