@@ -11,7 +11,7 @@ import { RegisterExam } from './RegisterExam.tsx';
 import { PublishedResult, SendResult } from './ResultDialog.tsx';
 
 const groups: [Urgency, string, LucideIcon][] = [['late', 'Atrasados', CircleAlert], ['today', 'Hoje', Clock], ['published', 'Falta avisar o tutor', BellRing], ['on_time', 'Próximos', CalendarDays], ['waiting', 'A fazer', ClipboardList]];
-/** Quantos exames cada grupo mostra antes de “Ver todos”. */
+/** Quantos exames cada grupo mostra antes de “Ver todos”. Atrasados e os de hoje aparecem sempre inteiros. */
 const groupSize = 5;
 
 /** O que oferecer junto do aviso: falar com o tutor ou desfazer. */
@@ -26,10 +26,10 @@ function Situation({ exam, today }: { exam: PanelExam; today: string }) {
 }
 
 /** Grupo de exames que começa curto. */
-function Rows({ exams, row }: { exams: PanelExam[]; row: (exam: PanelExam) => ReactNode }) {
+function Rows({ exams, whole = false, row }: { exams: PanelExam[]; whole?: boolean; row: (exam: PanelExam) => ReactNode }) {
   const [all, setAll] = useState(false);
   // Esconder um só não economiza espaço: o botão ocuparia o lugar dele.
-  const short = exams.length > groupSize + 1;
+  const short = !whole && exams.length > groupSize + 1;
   return (
     <>
       <ul>{(short && !all ? exams.slice(0, groupSize) : exams).map(row)}</ul>
@@ -40,7 +40,9 @@ function Rows({ exams, row }: { exams: PanelExam[]; row: (exam: PanelExam) => Re
 
 export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   const [panel, setPanel] = useState<Panel>();
+  // `error` é de leitura e some na próxima que der certo. `refused` é de uma ação e fica até a pessoa fechar ou agir de novo.
   const [error, setError] = useState('');
+  const [refused, setRefused] = useState('');
   const [notice, setNoticeText] = useState('');
   const [suggested, setSuggested] = useState<Next>();
   const [contact, setContact] = useState<Contact>();
@@ -58,9 +60,9 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const [busy, setBusy] = useState('');
   const can = (permission: string) => organization.permissions.includes(permission);
 
-  const failed = useCallback((failure: unknown) => {
+  const failed = useCallback((failure: unknown, show = setError) => {
     if (failure instanceof ApiError && failure.code === 'signed_out') onSignedOut();
-    else setError(messageOf(failure));
+    else show(messageOf(failure));
   }, [onSignedOut]);
   const load = useCallback(async () => {
     try {
@@ -101,6 +103,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   /** Aviso sempre à vista, com o próximo passo quando houver. */
   function setNotice(message: string, next?: Next) {
     setNoticeText(message);
+    setRefused('');
     setSuggested(next);
   }
   function finished(message: string, next?: Next) {
@@ -122,7 +125,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
     } catch (failure) {
       // Recarrega antes de avisar, para a pessoa já ver o que mudou.
       if (failure instanceof ApiError && failure.code === 'stale') await load();
-      failed(failure);
+      failed(failure, setRefused);
     } finally {
       setBusy('');
     }
@@ -137,7 +140,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
       await load();
     } catch (failure) {
       if (failure instanceof ApiError && failure.code !== 'signed_out') await load();
-      failed(failure);
+      failed(failure, setRefused);
     } finally {
       setBusy('');
     }
@@ -214,19 +217,26 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           <button aria-pressed={!searching && showPublished} disabled={searching} onClick={() => setShowPublished(true)}><CircleCheck />Prontos</button>
         </div>
       </div>
-      <div role="status" className="floating">
-        {notice && (
-          <div className="notice">
-            <p><CircleCheck />{notice}</p>
-            <div>
-              {suggested?.contact && can('core.links') && <button className="primary" onClick={() => setContact(suggested.contact)}><MessageCircle />Avisar tutor</button>}
-              {suggested?.undo && <button className="primary" onClick={() => undo(suggested.undo!)}><Undo2 />Desfazer</button>}
-              <button className="link" aria-label="Fechar aviso" onClick={() => setNotice('')}><X /></button>
+      <div className="floating">
+        <div role="status">
+          {notice && (
+            <div className="notice">
+              <p><CircleCheck />{notice}</p>
+              <div>
+                {suggested?.contact && can('core.links') && <button className="primary" onClick={() => setContact(suggested.contact)}><MessageCircle />Avisar tutor</button>}
+                {suggested?.undo && <button className="primary" onClick={() => undo(suggested.undo!)}><Undo2 />Desfazer</button>}
+                <button className="link" aria-label="Fechar aviso" onClick={() => setNotice('')}><X /></button>
+              </div>
             </div>
+          )}
+        </div>
+        {(refused || error) && (
+          <div className="notice error" role="alert">
+            <p><CircleAlert />{refused || error}</p>
+            <div><button className="link" aria-label="Fechar erro" onClick={() => { setRefused(''); setError(''); }}><X /></button></div>
           </div>
         )}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
       {searching && (
         <section className="group" aria-label="Resultado da busca">
           <p className="muted" role="status">{!results ? 'Buscando' : results.exams.length ? `${results.more ? `Os primeiros ${results.exams.length} exames encontrados. Para achar outro, escreva mais.` : results.exams.length === 1 ? '1 exame encontrado, em qualquer situação.' : `${results.exams.length} exames encontrados, em qualquer situação.`}` : `Nenhum exame encontrado para “${results.term}”.`}</p>
@@ -241,7 +251,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
         </section>
       ) : groups.map(([kind, title, Icon]) => {
         const exams = visible.filter((exam) => urgency(exam, panel.today) === kind);
-        return exams.length > 0 && <section key={kind} className={`group ${kind}`}><h2><Icon />{title}<span>{exams.length}</span></h2><Rows key={`${personKey}:${unitId}`} exams={exams} row={row} /></section>;
+        return exams.length > 0 && <section key={kind} className={`group ${kind}`}><h2><Icon />{title}<span>{exams.length}</span></h2><Rows key={`${personKey}:${unitId}`} exams={exams} whole={kind === 'late' || kind === 'today'} row={row} /></section>;
       })}
       {opened && (
         <PublishedResult organization={organization} exam={opened} onSignedOut={onSignedOut} onClose={() => setOpened(undefined)} onDone={finished}
