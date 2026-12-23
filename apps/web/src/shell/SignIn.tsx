@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { api, messageOf } from '../api.ts';
 import { portalPath } from '../link.ts';
 
-export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
+/** `expired`: a sessão acabou com a tela aberta, e o que estava preenchido continua atrás desta entrada. */
+export function SignIn({ onSignIn, expired = false }: { onSignIn: (session: Session) => void; expired?: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -33,6 +34,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
     <main className="sign-in">
       <span className="logo">fluy</span>
       <h1>{forgot ? 'Esqueci a senha' : 'Entrar'}</h1>
+      {expired && !forgot && <p className="notice">Seu acesso venceu. Entre de novo para continuar.</p>}
       {sent ? <p role="status">Se houver uma conta com este e-mail, você vai receber um link para criar outra senha. Se ele não chegar, peça um link a quem administra a clínica.</p> : <form onSubmit={submit}>
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
         {!forgot && <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>}
@@ -40,7 +42,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
         <button className="primary" disabled={busy}>{forgot ? <Mail /> : <LogIn />}{forgot ? (busy ? 'Enviando' : 'Enviar link') : busy ? 'Entrando' : 'Entrar'}</button>
       </form>}
       <button className="link" onClick={() => { setForgot(!forgot); setSent(false); setError(''); }}>{forgot ? 'Voltar para a entrada' : 'Esqueci a senha'}</button>
-      <a className="link" href={portalPath}>Sou tutor e quero ver os exames</a>
+      {!expired && <a className="link" href={portalPath}>Sou tutor e quero ver os exames</a>}
     </main>
   );
 }

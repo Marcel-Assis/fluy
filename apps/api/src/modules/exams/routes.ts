@@ -1,4 +1,4 @@
-import type { KnownCustomer, Panel, TutorAccess } from '@fluy/contracts/api';
+import type { ExamSearch, KnownCustomer, Panel, TutorAccess } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { receiveFile, type FileStore, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
@@ -37,13 +37,14 @@ with today as (select (now() at time zone timezone)::date as day from core.organ
 select (select day::text from today) as today,
   (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage <> 'cancelled' and (e.stage <> 'published' or e.notified_at is null)) x
     where x.stage <> 'published' or x."seenAt" is null) as exams,
-  (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.exam_types where active) as types,
+  (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days')) order by t.name), '[]') from exams.exam_types t where t.active) as types,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
     from exams.professionals where active) as professionals,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.laboratories where active) as laboratories`;
 
 /** Validade do link do tutor, em dias. Proposta a confirmar com o fundador e a clínica. */
 const linkDays = 90;
+const searchLimit = 50;
 
 async function fileResponse(files: FileStore, file?: Record<string, unknown>): Promise<Response> {
   const body = file ? await files.get(file.object_key as string) : null;
@@ -76,6 +77,24 @@ export const examRoutes: readonly Route[] = [
     const { id, version, command } = await readJson(request);
     const { rows } = await db.query('select exams.change_exam($1, $2, $3) as version', [id, version, command]);
     return { version: Number(rows[0]!.version) };
+  }),
+  // Desfaz o último “Já foi feito”.
+  staffRoute('POST', '/api/exams/undo', 'exams.manage', async (db, request) => {
+    const { id, version } = await readJson(request);
+    const { rows } = await db.query('select exams.undo_perform($1, $2) as version', [id, version]);
+    return { version: Number(rows[0]!.version) };
+  }),
+  // POST para o nome e o celular não ficarem em endereço nem em registro de acesso.
+  staffRoute('POST', '/api/exams/search', 'exams.view', async (db, request, staff) => {
+    const { term } = await readJson(request);
+    if (typeof term !== 'string' || term.trim().length < 2 || term.length > 100) throw new Refusal(400, 'Digite pelo menos 2 letras ou números.', 'invalid');
+    const digits = /\p{L}/u.test(term) ? '' : term.replace(/\D/g, '');
+    const { rows } = await db.query(`${examsSql}
+      and (not exists (select 1 from unnest(string_to_array(core.name_key($3), ' ')) word
+          where strpos(core.name_key(concat_ws(' ', b.name, c.name, e.rule_snapshot->>'type_name')), word) = 0)
+        or (length($4) >= 3 and strpos(c.phone, $4) > 0))
+      order by e.stage in ('published', 'cancelled'), coalesce(r.published_at, e.created_at) desc limit $5`, [staff.organization, staff.user, term, digits, searchLimit + 1]);
+    return { exams: rows.slice(0, searchLimit) as unknown as ExamSearch['exams'], more: rows.length > searchLimit } satisfies ExamSearch;
   }),
   staffRoute('GET', '/api/exams/published', 'exams.view', async (db, _request, staff) => {
     const { rows } = await db.query(`${examsSql} and e.stage = 'published' order by r.published_at desc limit 100`, [staff.organization, staff.user]);

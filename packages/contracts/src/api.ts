@@ -2,7 +2,7 @@ import type { ExamStage } from './exams.ts';
 
 /** Formatos trocados entre a interface e a API. */
 export interface Organization { id: string; name: string; brandColor: string | null; person: string; units: Option[]; permissions: string[] }
-export interface Session { organizations: Organization[] }
+export interface Session { user: string; organizations: Organization[] }
 
 export interface PanelExam {
   id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
@@ -19,10 +19,13 @@ export interface Panel {
   /** Data de hoje no fuso da empresa. */
   today: string;
   exams: PanelExam[];
-  types: Option[];
+  /** `uses`: registros dos últimos 180 dias que a pessoa pode ver. */
+  types: (Option & { uses: number })[];
   professionals: (Option & { mine: boolean })[];
   laboratories: Option[];
 }
+/** Busca em todas as situações. `more` avisa que há exames além dos mostrados. */
+export interface ExamSearch { exams: PanelExam[]; more: boolean }
 export interface KnownCustomer { id: string; name: string | null; pets: Option[] }
 
 export interface RegisterInput {

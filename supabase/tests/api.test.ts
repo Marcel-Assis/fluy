@@ -447,3 +447,61 @@ test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta d
   expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred/);
   expect(idle.org).not.toBe(clinic.org);
 });
+
+test('"Já foi feito" pode ser desfeito só enquanto for a última mudança', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  const session = (await signIn()).body as Session;
+  expect(session.user).toBe(clinic.user);
+  await call('POST', '/api/exams', input(clinic, { performed_on: null }));
+  const read = async () => (await call('GET', '/api/exams')).body as Panel;
+  const { today, exams: [before] } = await read();
+  const perform = async (version: number) => (await call('POST', '/api/exams/change', { id: before!.id, version, command: { kind: 'perform', date: today } })).body.version as number;
+  const undo = (version: number) => call('POST', '/api/exams/undo', { id: before!.id, version });
+  expect((await undo(1)).status).toBe(400);
+  expect(await perform(1)).toBe(2);
+  expect((await undo(1)).body.code).toBe('stale');
+  expect((await undo(2)).body).toEqual({ version: 3 });
+  expect((await read()).exams[0]).toEqual({ ...before, version: 3 });
+  const { rows } = await pool.query("select action from core.audit_events where entity_id = $1 order by created_at", [before!.id]);
+  expect(rows.map((row) => row.action).slice(-2)).toEqual(['perform', 'perform_undone']);
+  // Outra mudança depois, ou um laudo já enviado, impede desfazer.
+  await perform(3);
+  await call('POST', '/api/exams/change', { id: before!.id, version: 4, command: { kind: 'reschedule', date: today } });
+  expect((await undo(5)).body.error).toContain('Não dá mais para desfazer');
+  await pool.query("delete from core.audit_events where entity_id = $1 and action = 'reschedule'", [before!.id]);
+  expect((await call('POST', `/api/exams/reports?exam=${before!.id}`, '%PDF-1.7 laudo %%EOF')).status).toBe(200);
+  expect((await undo(5)).status).toBe(400);
+  await pool.query("delete from core.membership_permissions where user_id = $1 and permission = 'exams.manage'", [clinic.user]);
+  expect((await undo(5)).body.code).toBe('denied');
+});
+
+test('busca acha qualquer situação, por nome ou celular, sem mostrar exame de colega', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const add = async (extra: object) => (await call('POST', '/api/exams', input(clinic, extra))).body.exams[0].id as string;
+  const thor = await add({ beneficiary_name: 'Thór', customer_name: 'João Mendes' });
+  const luna = await add({ beneficiary_name: 'Luna', phone: '11955550202', type_ids: [clinic.bloodTest], performed_on: null });
+  await call('POST', '/api/exams/change', { id: luna, version: 1, command: { kind: 'cancel', reason: 'Desistiu' } });
+  const report = (await call('POST', `/api/exams/reports?exam=${thor}`, '%PDF-1.7 laudo %%EOF')).body.id;
+  expect((await call('POST', '/api/exams/publish', { id: thor, version: 1, report })).status).toBe(200);
+  await call('POST', '/api/exams/notified', { id: thor });
+  expect((await call('GET', '/api/exams')).body.exams).toEqual([]);
+  expect((await call('GET', '/api/exams')).body.types.map((type: { uses: number }) => type.uses)).toEqual([1, 1]);
+  const search = async (term: string) => (await call('POST', '/api/exams/search', { term })).body.exams?.map((exam: { id: string; stage: string }) => [exam.id, exam.stage]);
+  for (const term of ['thor', 'JOAO radio', '95555-0101', '(11) 95555 0101']) expect(await search(term), term).toEqual([[thor, 'published']]);
+  expect(await search('hemograma')).toEqual([[luna, 'cancelled']]);
+  for (const term of ['thor hemograma', '%', '__', '0303']) expect(await search(term) ?? [], term).toEqual([]);
+  expect((await call('POST', '/api/exams/search', { term: 'a' })).status).toBe(400);
+  // O exame passa a ser de outra pessoa, e esta deixa de ver os dos colegas.
+  const other = randomUUID(), professional = randomUUID();
+  await pool.query('insert into auth.users values ($1)', [other]);
+  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Dr. Bruno')", [clinic.org, other]);
+  await pool.query("insert into exams.professionals (organization_id, id, name) values ($1, $2, 'Dr. Bruno')", [clinic.org, professional]);
+  await pool.query('update exams.exams set created_by = $2, professional_id = $3, performer_professional_id = $3 where id = $1', [thor, other, professional]);
+  expect(await search('thor')).toHaveLength(1);
+  await pool.query("delete from core.membership_permissions where user_id = $1 and permission = 'exams.view_all'", [clinic.user]);
+  expect(await search('thor')).toEqual([]);
+  expect(await search('luna')).toHaveLength(1);
+});

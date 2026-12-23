@@ -1,8 +1,9 @@
 import type { PortalExam, PortalHome } from '@fluy/contracts/api';
-import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images, MessageCircle, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarDays, ChevronRight, CircleCheck, Download, FileText, Hourglass, Images, MessageCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
+import { Dialog } from '../../Dialog.tsx';
 import { useFiles } from './files.ts';
 import { longDate, mediumDate, shortDate, weekday } from './format.ts';
 import { whatsappLink } from './message.ts';
@@ -21,18 +22,16 @@ export function ClinicContact({ phone, unit }: { phone: string; unit?: string })
 }
 
 function Privacy({ organization, text }: { organization: string; text: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="link" onClick={() => dialog.current?.showModal()}>Privacidade</button>
-      <dialog ref={dialog} className="register" aria-labelledby="privacy-title">
-        <div className="content">
-          <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Fechar</button>
-          <h1 id="privacy-title">Privacidade</h1>
+      <button className="link" onClick={() => setOpen(true)}>Privacidade</button>
+      {open && (
+        <Dialog title="Privacidade" dismiss="Fechar" onClose={() => setOpen(false)}>
           <p className="muted">{organization}</p>
           <p className="text">{text}</p>
-        </div>
-      </dialog>
+        </Dialog>
+      )}
     </>
   );
 }

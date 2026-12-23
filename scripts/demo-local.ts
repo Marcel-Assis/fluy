@@ -35,7 +35,19 @@ await pool.query('update exams.exams set scheduled_on = requested_on - 1, reques
 await pool.query("update core.units set contact_phone = '1155550100' where organization_id = $1", [clinic.org]);
 await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });
 
-const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' } }, pool);
+// Uma clínica com movimento: muitos tipos de exame e um grupo longo.
+for (const name of ['Bioquímico', 'Citologia', 'Ecocardiograma', 'Eletrocardiograma', 'Endoscopia', 'Eletroencefalograma', 'Histopatológico', 'Mielograma', 'Sorologia', 'Tomografia', 'Ultrassom abdominal', 'Urinálise']) {
+  await pool.query('insert into exams.exam_types (organization_id, name, days) values ($1, $2, 3)', [clinic.org, name]);
+}
+for (const [index, pet] of ['Belinha', 'Chico', 'Duque', 'Frida', 'Gaia', 'Jade', 'Kiko', 'Lola'].entries()) {
+  await register(pool, clinic, { beneficiary_name: pet, phone: `1195555${String(200 + index).padStart(4, '0')}`, type_ids: [clinic.bloodTest], ...(index % 2 && { professional_id: colleague }) });
+}
+const desk = randomUUID();
+await pool.query('insert into auth.users values ($1, $2)', [desk, 'recepcao@exemplo.test']);
+await pool.query("insert into core.memberships (organization_id, user_id, display_name, all_units) values ($1, $2, 'Recepção', true)", [clinic.org, desk]);
+await pool.query("insert into core.membership_permissions select $1, $2, p from unnest(array['exams.view', 'exams.view_all', 'exams.register', 'exams.manage', 'exams.publish', 'core.links', 'core.customers']) p", [clinic.org, desk]);
+
+const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@exemplo.test': { user: desk, password: 'demonstracao' } }, pool);
 // Aqui nenhum e-mail sai: o link de senha esquecida e o aviso diário aparecem no terminal.
 const recover = auth.recover;
 auth.recover = async (email) => { await recover(email); show('recovery', email); };

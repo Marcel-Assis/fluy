@@ -1,15 +1,15 @@
 import type { ExamCommand, Organization, Panel, PanelExam } from '@fluy/contracts/api';
 import { CalendarCheck, CalendarDays, CircleX, Pencil, UserRound, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../api.ts';
 import { EditDialog } from '../../EditDialog.tsx';
 import { longDate } from './format.ts';
-import type { Contact } from './LinkDialog.tsx';
+import type { Next } from './ExamsHome.tsx';
 
 export type Change = ExamCommand['kind'];
 interface Props {
   organization: Organization; panel: Panel; exam: PanelExam; start: Change;
-  onSignedOut: () => void; onClose: () => void; onDone: (message: string, contact?: Contact) => void;
+  onSignedOut: () => void; onClose: () => void; onDone: (message: string, next?: Next) => void;
 }
 
 const actions: Record<Change, [string, LucideIcon]> = {
@@ -26,6 +26,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
   const [pet, setPet] = useState(exam.pet);
   const [typeId, setTypeId] = useState(exam.typeId);
   const [reason, setReason] = useState('');
+  const version = useRef(exam.version);
 
   function dateFor(change: Change): string {
     if (change === 'perform') return exam.scheduledOn && exam.scheduledOn < panel.today ? exam.scheduledOn : panel.today;
@@ -57,8 +58,9 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
     correct: `Exame de ${pet.trim()} corrigido.`, cancel: `Exame de ${exam.pet} cancelado.`,
   };
   return (
-    <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} onSaved={() => onDone(messages[kind], kind === 'reschedule' || kind === 'schedule' ? { examId: exam.id, phone: exam.phone, ready: false } : undefined)}
-      save={() => api('POST', '/api/exams/change', { id: exam.id, version: exam.version, command: command() }, organization.id)}>
+    <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} changed={pet !== exam.pet || typeId !== exam.typeId}
+      onSaved={() => onDone(messages[kind], kind === 'perform' ? { undo: { id: exam.id, version: version.current, pet: exam.pet } } : kind === 'reschedule' || kind === 'schedule' ? { contact: { examId: exam.id, phone: exam.phone, ready: false } } : undefined)}
+      save={async () => { version.current = (await api<{ version: number }>('POST', '/api/exams/change', { id: exam.id, version: exam.version, command: command() }, organization.id)).version; }}>
       <div className="who"><strong>{exam.pet}</strong><span>{exam.type}, com {exam.responsible}</span></div>
       <div className="chips" role="group" aria-label="O que mudar">
         {(waiting ? ['perform', 'schedule', 'assign', 'correct', 'cancel'] as const : ['reschedule', 'assign', 'correct', 'cancel'] as const).map((item) => {

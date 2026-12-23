@@ -55,7 +55,7 @@ function EditPerson({ person, professional, units, organizationId, onAccess, ...
     }
   }
   return (
-    <EditDialog {...rest} title={person ? 'Editar pessoa' : 'Convidar pessoa'} action={person ? 'Salvar' : 'Criar convite'} save={save}>
+    <EditDialog {...rest} title={person ? 'Editar pessoa' : 'Convidar pessoa'} action={person ? 'Salvar' : 'Criar convite'} changed={!sameAccess(permissions, person?.permissions ?? doctor)} save={save}>
       <label>Nome<input required maxLength={100} placeholder="Dra. Camila" value={name} onChange={(event) => setName(event.target.value)} /></label>
       {person ? <p className="hint">{person.email}</p>
         : <label>E-mail<input type="email" required maxLength={254} autoComplete="off" value={email} disabled={!!saved} onChange={(event) => setEmail(event.target.value)} /></label>}
@@ -117,9 +117,9 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
       setStatus('saved');
       onSaved();
     } catch (failure) {
+      setStatus('');
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
       setError(messageOf(failure));
-      setStatus('');
     }
   }
   return (

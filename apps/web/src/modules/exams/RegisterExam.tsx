@@ -1,9 +1,11 @@
 import type { KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
-import { X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
-import { longDate } from './format.ts';
+import { Dialog } from '../../Dialog.tsx';
+import { remember, remembered } from '../../remember.ts';
+import { longDate, plain } from './format.ts';
 import type { Contact } from './LinkDialog.tsx';
 
 interface Props {
@@ -17,11 +19,41 @@ interface Props {
 }
 
 const another = 'another';
+const fewTypes = 8;
+const frequentTypes = 6;
+
+/** Com muitos tipos, mostra os mais usados e os escolhidos; os outros aparecem na busca. */
+function TypeChoice({ types, chosen, onChange }: { types: Panel['types']; chosen: string[]; onChange: (chosen: string[]) => void }) {
+  const [term, setTerm] = useState('');
+  const many = types.length > fewTypes;
+  const wanted = plain(term.trim());
+  const listed = !many ? types
+    : wanted ? types.filter((type) => plain(type.name).includes(wanted)).slice(0, fewTypes)
+      : [...types].sort((a, b) => b.uses - a.uses).slice(0, frequentTypes);
+  const toggle = (id: string) => { onChange(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id]); setTerm(''); };
+  return (
+    <>
+      {many && (
+        <label className="search">{wanted ? 'Resultado da busca' : types.some((type) => type.uses) ? 'Mais usados, ou busque pelo nome' : 'Busque pelo nome'}
+          <span className="with-icon"><Search /><input type="search" autoComplete="off" placeholder="Nome do exame" value={term} onChange={(event) => setTerm(event.target.value)}
+            // Enter escolhe o único encontrado, em vez de enviar o formulário.
+            onKeyDown={(event) => { if (event.key !== 'Enter') return; event.preventDefault(); if (wanted && listed.length === 1 && !chosen.includes(listed[0]!.id)) toggle(listed[0]!.id); }} /></span>
+        </label>
+      )}
+      <div className="chips">
+        {types.filter((type) => listed.includes(type) || chosen.includes(type.id)).map((type) => <button key={type.id} type="button" aria-pressed={chosen.includes(type.id)} onClick={() => toggle(type.id)}>{type.name}</button>)}
+      </div>
+      {wanted && !listed.length && <p className="hint" role="status">Nenhum tipo de exame com este nome.</p>}
+    </>
+  );
+}
 
 export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose, onRegistered }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef({ body: '', key: '' });
-  const [unit, setUnit] = useState(unitId || (organization.units.length === 1 ? organization.units[0]!.id : ''));
+  const [unit, setUnit] = useState(() => {
+    const last = remembered(`unit.${organization.id}`);
+    return unitId || (organization.units.length === 1 ? organization.units[0] : organization.units.find((item) => item.id === last))?.id || '';
+  });
   const [phone, setPhone] = useState('');
   const [customers, setCustomers] = useState<KnownCustomer[]>();
   const [customerId, setCustomerId] = useState('');
@@ -43,24 +75,29 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   const [busy, setBusy] = useState(false);
   const validPhone = normalizePhone(phone);
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  const searched = useRef('');
   useEffect(() => {
-    setCustomers(undefined);
-    setCustomerId('');
-    setPetId('');
+    // Ao entrar de novo, a mesma busca se repete sem perder o tutor e o pet escolhidos.
+    const key = `${unit}:${validPhone}`;
+    if (searched.current !== key) {
+      searched.current = key;
+      setCustomers(undefined);
+      setCustomerId('');
+      setPetId('');
+    }
     if (!validPhone || !unit) return;
     let current = true;
     api<KnownCustomer[]>('POST', '/api/exams/customers', { phone: validPhone, unit_id: unit }, organization.id).then((found) => {
       if (!current) return;
       setCustomers(found);
-      setCustomerId(found.length === 1 ? found[0]!.id : '');
+      setCustomerId((now) => (found.some((item) => item.id === now) ? now : found.length === 1 ? found[0]!.id : ''));
     }, (failure) => {
       if (!current) return;
       if (failure instanceof ApiError && failure.code === 'signed_out') onSignedOut();
       else setError(messageOf(failure));
     });
     return () => { current = false; };
-  }, [validPhone, unit, organization.id, onSignedOut]);
+  }, [validPhone, unit, organization, onSignedOut]);
   // Qualquer mudança desfaz o aviso de exame repetido, para a confirmação valer só para o que foi avisado.
   useEffect(() => { setRepeated(false); setError(''); }, [phone, customerId, petId, petName, types, performed, performedOn, scheduledOn]);
 
@@ -107,12 +144,13 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
       const result = await api<{ exams: { id: string; due_on: string | null }[] }>('POST', '/api/exams', { key: request.current.key, ...input }, organization.id);
       const pet = typingPet ? petName.trim() : customer!.pets.find((item) => item.id === petId)!.name;
       const due = result.exams.map((exam) => exam.due_on).filter((day) => day !== null).sort()[0];
+      remember(`unit.${organization.id}`, unit);
       onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` Primeiro prazo: ${longDate(due)}.` : ''}`, { examId: result.exams[0]!.id, phone: validPhone, ready: false });
     } catch (failure) {
+      setBusy(false);
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
       if (failure instanceof ApiError && failure.code === 'repeated_exam') setRepeated(true);
       setError(messageOf(failure));
-      setBusy(false);
     }
   }
 
@@ -125,10 +163,8 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   );
 
   return (
-    <dialog ref={dialog} className="register" aria-labelledby="register-title" onClose={onClose}>
+    <Dialog title="Registrar exame" dirty={!!(phone || petName || tutorName || types.length || otherSender || !performed)} busy={busy} question="Descartar este registro?" onClose={onClose}>
       <form onSubmit={submit} noValidate>
-        <button type="button" className="link" onClick={() => dialog.current?.close()}><X />Cancelar</button>
-        <h1 id="register-title">Registrar exame</h1>
         {organization.units.length > 1 && (
           <label>Unidade
             <select value={unit} onChange={(event) => setUnit(event.target.value)}>
@@ -164,9 +200,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         {askTutorName && <label>Nome do tutor (opcional)<input value={tutorName} maxLength={120} autoComplete="off" onChange={(event) => setTutorName(event.target.value)} /></label>}
         <fieldset><legend>Exame</legend>
           {panel.types.length ? (
-            <div className="chips">
-              {panel.types.map((type) => <button key={type.id} type="button" aria-pressed={types.includes(type.id)} onClick={() => setTypes(types.includes(type.id) ? types.filter((id) => id !== type.id) : [...types, type.id])}>{type.name}</button>)}
-            </div>
+            <TypeChoice types={panel.types} chosen={types} onChange={setTypes} />
           ) : <p>Nenhum tipo de exame cadastrado.</p>}
         </fieldset>
         {performed && <label>Data do exame<input type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} /></label>}
@@ -184,6 +218,6 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary large" disabled={busy}>{busy ? 'Registrando' : repeated ? 'Registrar mesmo assim' : 'Registrar exame'}</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
