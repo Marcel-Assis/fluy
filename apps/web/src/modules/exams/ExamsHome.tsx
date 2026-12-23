@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { ChangeExam, type Change } from './ChangeExam.tsx';
 import { dueText, greeting, scheduleText, shortDate } from './format.ts';
+import { FirstSteps } from './FirstSteps.tsx';
 import { LinkDialog, type Contact } from './LinkDialog.tsx';
 import { RegisterExam } from './RegisterExam.tsx';
 import { PublishedResult, SendResult } from './ResultDialog.tsx';
@@ -20,7 +21,7 @@ export interface Next { contact?: Contact; undo?: { id: string; version: number;
 /** Situação de um exame encontrado na busca, que mistura todas elas. */
 function Situation({ exam, today }: { exam: PanelExam; today: string }) {
   const kind = urgency(exam, today);
-  const [label, Icon]: [string, LucideIcon] = kind === 'late' ? ['Atrasado', CircleAlert] : kind === 'published' ? ['Pronto', CircleCheck] : kind === 'cancelled' ? ['Cancelado', CircleX]
+  const [label, Icon]: [string, LucideIcon] = kind === 'late' ? ['Atrasado', CircleAlert] : kind === 'published' ? ['Enviado', CircleCheck] : kind === 'cancelled' ? ['Cancelado', CircleX]
     : exam.stage === 'requested' ? ['A fazer', ClipboardList] : ['Em andamento', Hourglass];
   return <span className={`situation ${kind}`}><Icon />{label}</span>;
 }
@@ -38,7 +39,7 @@ function Rows({ exams, whole = false, row }: { exams: PanelExam[]; whole?: boole
   );
 }
 
-export function ExamsHome({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
+export function ExamsHome({ organization, onSignedOut, onConfigure }: { organization: Organization; onSignedOut: () => void; onConfigure: (tab: 'people' | 'exams') => void }) {
   const [panel, setPanel] = useState<Panel>();
   // `error` é de leitura e some na próxima que der certo. `refused` é de uma ação e fica até a pessoa fechar ou agir de novo.
   const [error, setError] = useState('');
@@ -162,6 +163,9 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
   const visible = (showPublished ? published ?? [] : scoped).filter(inScope);
   // Enquanto a resposta não chega, o resultado anterior continua na tela.
   const results = searching ? found : undefined;
+  const filtered = !!(unitId || personKey);
+  // Só para quem administra, até sair o primeiro exame.
+  const starting = can('core.manage') && !panel.exams.length && (!panel.types.length || !people.length || panel.types.every((type) => !type.uses));
   const change = (exam: PanelExam, start: Change) => { setNotice(''); setChanging({ exam, start }); };
   const row = (exam: PanelExam) => {
     return (
@@ -169,7 +173,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
         <div className="pet">{searching && <Situation exam={exam} today={panel.today} />}<strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && (searching || !unitId) && `, ${exam.unit}`}</span>{exam.performedOn && <span>Feito em {shortDate(exam.performedOn)} por {exam.performer}</span>}</div>
         <div className="tutor">{exam.tutor && <b>{exam.tutor}</b>}<span>{formatPhone(exam.phone)}</span></div>
         {exam.publishedAt
-          ? <div className="due"><strong>{exam.seenAt ? `Tutor abriu em ${localDay(exam.seenAt)}` : exam.notifiedAt ? `Avisado em ${localDay(exam.notifiedAt)}` : 'Tutor não avisado'}</strong><span>Publicado em {localDay(exam.publishedAt)}</span></div>
+          ? <div className="due"><strong>{exam.seenAt ? `Tutor abriu em ${localDay(exam.seenAt)}` : exam.notifiedAt ? `Avisado em ${localDay(exam.notifiedAt)}` : 'Tutor não avisado'}</strong><span>Enviado em {localDay(exam.publishedAt)}</span></div>
           : exam.stage === 'cancelled' ? <div className="due" />
           : <div className="due"><strong>{exam.dueOn ? dueText(exam.dueOn, panel.today) : scheduleText(exam.scheduledOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `${exam.scheduledOn && exam.scheduledOn < panel.today ? `Marcado para ${shortDate(exam.scheduledOn)}, com` : 'Com'} ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
         <div className="action">
@@ -194,6 +198,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
         </div>
         {can('exams.register') && organization.units.length > 0 && <button className="primary large" onClick={() => { setNotice(''); setRegistering(true); }}><Plus />Registrar exame</button>}
       </div>
+      {starting && <FirstSteps panel={panel} onConfigure={onConfigure} />}
       <div className="filters">
         <label className="search">Buscar<span className="with-icon"><Search /><input type="search" placeholder="Pet, tutor ou celular" value={search} onChange={(event) => setSearch(event.target.value)} /></span></label>
         {organization.units.length > 1 && (
@@ -214,7 +219,7 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
         )}
         <div className="chips" role="group" aria-label="Situação dos exames">
           <button aria-pressed={!searching && !showPublished} disabled={searching} onClick={() => setShowPublished(false)}><Hourglass />Em andamento</button>
-          <button aria-pressed={!searching && showPublished} disabled={searching} onClick={() => setShowPublished(true)}><CircleCheck />Prontos</button>
+          <button aria-pressed={!searching && showPublished} disabled={searching} onClick={() => setShowPublished(true)}><CircleCheck />Enviados</button>
         </div>
       </div>
       <div className="floating">
@@ -243,7 +248,12 @@ export function ExamsHome({ organization, onSignedOut }: { organization: Organiz
           {results && <ul>{results.exams.map(row)}</ul>}
         </section>
       )}
-      {!searching && !visible.length && <p className="empty">{showPublished ? (published ? 'Nenhum resultado publicado.' : 'Carregando') : 'Nenhum exame em andamento.'}</p>}
+      {!searching && !visible.length && !starting && (
+        <div className="empty">
+          <p>{showPublished && !published ? 'Carregando' : filtered ? 'Nenhum exame com estes filtros.' : showPublished ? 'Os resultados enviados aparecem aqui.' : `Nenhum exame em andamento.${can('exams.register') ? ' Quando fizer o próximo, toque em “Registrar exame”.' : ''}`}</p>
+          {filtered && <button className="link" onClick={() => { setUnitId(''); setPerson(''); }}>Limpar filtros</button>}
+        </div>
+      )}
       {searching ? null : showPublished ? visible.length > 0 && (
         <section className="group">
           {published!.length === 100 && <p className="muted">Os 100 resultados mais recentes. Para ver outros, use a busca.</p>}

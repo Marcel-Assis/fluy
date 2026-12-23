@@ -1,18 +1,20 @@
 import type { ExamSettings as ExamSettingsData, OrganizationSettings, PersonSettings, ProfessionalSettings, UnitSettings } from '@fluy/contracts/api';
 import { defaultBrand } from '@fluy/contracts/brand';
 import type { Permission } from '@fluy/contracts/permissions';
-import { formatPhone } from '@fluy/contracts/phone';
+import { formatTyping, formatPhone } from '@fluy/contracts/phone';
 import { Building2, FileText, KeyRound, MapPin, Save, TestTubes, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../api.ts';
 import { Check, EditDialog } from '../EditDialog.tsx';
 import { ExamSettings } from '../modules/exams/ExamSettings.tsx';
+import { PhoneInput } from '../PhoneInput.tsx';
 import { Records } from '../Records.tsx';
+import { beforeLeaving, Unsaved } from '../unsaved.tsx';
 import { AccessLink, type Access } from './AccessLink.tsx';
 import { suggestedPrivacy } from './privacy.ts';
 
 const access: [Permission, string][] = [
-  ['exams.view', 'Ver os próprios exames'], ['exams.view_all', 'Ver os exames de todos os médicos'], ['exams.register', 'Registrar exames'], ['exams.manage', 'Marcar como feito, mudar previsão, corrigir e cancelar'],
+  ['exams.view', 'Ver os próprios exames'], ['exams.view_all', 'Ver os exames de todos os médicos'], ['exams.register', 'Registrar exames'], ['exams.manage', 'Marcar como feito, mudar prazo, corrigir e cancelar'],
   ['exams.publish', 'Enviar, substituir e retirar resultados'], ['core.links', 'Avisar o tutor pelo WhatsApp'],
   ['core.customers', 'Corrigir o WhatsApp do tutor'], ['core.manage', 'Administrar a clínica: equipe, unidades e prazos'],
 ];
@@ -89,11 +91,11 @@ function EditPerson({ person, professional, units, organizationId, onAccess, ...
 function EditUnit({ unit, organizationId, ...rest }: EditProps & { unit?: UnitSettings | undefined }) {
   const [name, setName] = useState(unit?.name ?? '');
   const [active, setActive] = useState(unit?.active ?? true);
-  const [phone, setPhone] = useState(unit?.phone ? formatPhone(unit.phone) : '');
+  const [phone, setPhone] = useState(formatTyping(unit?.phone ?? ''));
   return (
     <EditDialog {...rest} title={unit ? 'Editar unidade' : 'Nova unidade'} save={() => api('POST', '/api/settings/units', { id: unit?.id, name, active, phone }, organizationId)}>
       <label>Nome<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label>WhatsApp para os tutores (opcional)<input type="tel" inputMode="tel" maxLength={20} placeholder="(11) 90000-0000" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+      <label>WhatsApp para os tutores (opcional)<PhoneInput maxLength={20} value={phone} onChange={setPhone} /></label>
       <p className="hint">Aparece na página do tutor no botão “Falar com a clínica”.</p>
       {unit && <Check checked={active} onChange={setActive}>Recebe novos exames</Check>}
     </EditDialog>
@@ -105,6 +107,8 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
   const [color, setColor] = useState(settings.brandColor);
   const [privacy, setPrivacy] = useState(settings.privacyNotice ?? '');
   const [share, setShare] = useState(settings.shareCustomers);
+  const current = JSON.stringify([name, color, privacy, share]);
+  const [stored, setStored] = useState(current);
   const [status, setStatus] = useState<'' | 'saving' | 'saved'>('');
   const [error, setError] = useState('');
 
@@ -114,6 +118,7 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
     setError('');
     try {
       await api('POST', '/api/settings/organization', { name, brandColor: color, shareCustomers: share, privacyNotice: privacy }, organizationId);
+      setStored(current);
       setStatus('saved');
       onSaved();
     } catch (failure) {
@@ -140,16 +145,19 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={status === 'saving'}><Save />{status === 'saving' ? 'Salvando' : 'Salvar'}</button>
-      <p role="status" className="hint">{status === 'saved' && 'Alterações salvas.'}</p>
+      <p role="status" className="hint">{current !== stored ? status !== 'saving' && 'Há mudanças não salvas.' : status === 'saved' && 'Alterações salvas.'}</p>
+      <Unsaved dirty={current !== stored} />
     </form>
   );
 }
 
 const tabs = [['people', 'Equipe', Users], ['units', 'Unidades', MapPin], ['exams', 'Exames', TestTubes], ['clinic', 'Clínica', Building2]] as const;
 
+export type SettingsTab = (typeof tabs)[number][0];
+
 /** Configurações da clínica, para quem administra. */
-export function Settings({ organizationId, onChanged, onSignedOut }: { organizationId: string; onChanged: () => void; onSignedOut: () => void }) {
-  const [tab, setTab] = useState<(typeof tabs)[number][0]>('people');
+export function Settings({ start, organizationId, onChanged, onSignedOut }: { start: SettingsTab; organizationId: string; onChanged: () => void; onSignedOut: () => void }) {
+  const [tab, setTab] = useState(start);
   const [settings, setSettings] = useState<OrganizationSettings>();
   const [exams, setExams] = useState<ExamSettingsData>();
   const [error, setError] = useState('');
@@ -182,13 +190,13 @@ export function Settings({ organizationId, onChanged, onSignedOut }: { organizat
     <>
       <h1>Configurações</h1>
       <div className="chips tabs" role="group" aria-label="O que configurar">
-        {tabs.map(([id, title, Icon]) => <button key={id} aria-pressed={tab === id} onClick={() => { setTab(id); setNotice(''); }}><Icon />{title}</button>)}
+        {tabs.map(([id, title, Icon]) => <button key={id} aria-pressed={tab === id} onClick={() => { if (id !== tab) beforeLeaving(() => { setTab(id); setNotice(''); }); }}><Icon />{title}</button>)}
       </div>
       <div role="status">{notice && <p className="notice">{notice}</p>}</div>
       {error && <p className="error" role="alert">{error}</p>}
-      {tab === 'people' && <Records title="Equipe" icon={Users} add="Convidar" onAdd={() => { setNotice(''); setEditing({ kind: 'person' }); }} empty="Ninguém na equipe."
+      {tab === 'people' && <Records title="Equipe" icon={Users} add="Convidar" onAdd={() => { setNotice(''); setEditing({ kind: 'person' }); }} empty="Ninguém na equipe. Convide a primeira pessoa pelo e-mail."
         items={people.map((item) => ({ key: item.id, name: item.name, detail: `${roleOf(item.permissions)}${units.length > 1 ? `, ${unitsOf(item)}` : ''}`, off: !item.active, open: () => { setNotice(''); setEditing({ kind: 'person', item }); } }))} />}
-      {tab === 'units' && <Records title="Unidades" icon={MapPin} add="Nova unidade" onAdd={() => setEditing({ kind: 'unit' })} empty="Nenhuma unidade."
+      {tab === 'units' && <Records title="Unidades" icon={MapPin} add="Nova unidade" onAdd={() => setEditing({ kind: 'unit' })} empty="Nenhuma unidade. Cadastre pelo menos uma para registrar exames."
         items={units.map((item) => ({ key: item.id, name: item.name, detail: item.phone ? `WhatsApp ${formatPhone(item.phone)}` : 'Sem WhatsApp para os tutores', off: !item.active, open: () => setEditing({ kind: 'unit', item }) }))} />}
       {tab === 'exams' && <ExamSettings settings={exams} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} />}
       {tab === 'clinic' && <Clinic settings={settings} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} />}

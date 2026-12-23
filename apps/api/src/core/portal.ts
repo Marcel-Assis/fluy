@@ -54,10 +54,14 @@ export const portalRoutes: readonly Route[] = [
       if (!number || typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new Refusal(400, 'Informe o WhatsApp e o código de 6 números.', 'invalid');
       const session = createCode();
       const { rows } = await transaction(services, async (db) => db.query('select core.enter_with_code($1, $2, $3) as entry', [number, code, await hashCode(session)]));
-      const entry = rows[0]!.entry as PortalEntry | { blocked: true } | null;
+      const entry = rows[0]!.entry as PortalEntry | { blocked: true; minutes: number } | null;
       // A mesma resposta com ou sem cadastro neste número.
       if (!entry) throw new Refusal(401, 'WhatsApp ou código incorreto.', 'signed_out');
-      if ('blocked' in entry) throw new Refusal(429, 'Muitas tentativas com este número. Tente mais tarde ou abra o link que a clínica enviou.');
+      if ('blocked' in entry) {
+        const { minutes } = entry;
+        const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} horas` : minutes === 1 ? '1 minuto' : `${minutes} minutos`;
+        throw new Refusal(429, `Muitas tentativas com este número. Tente de novo em ${wait} ou abra o link que a clínica enviou.`);
+      }
       const response = json(entry);
       writeCookie(response, sessionCookie, session, 30);
       return response;

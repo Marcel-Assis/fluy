@@ -40,7 +40,7 @@ export function dailyMail({ day, person, organization, own, undone, unwarned, te
       late.length && `Atrasados:\n${list(late)}`,
       today.length && `Vencem hoje:\n${list(today)}`,
       undone.length && `Já foi feito?\n${list(undone, 'marcado para')}`,
-      unwarned.length && `Falta avisar o tutor:\n${list(unwarned, 'publicado em')}`,
+      unwarned.length && `Falta avisar o tutor:\n${list(unwarned, 'enviado em')}`,
       byPerson.length && `Atrasados da equipe\n\n${byPerson.join('\n\n')}`,
       `Abrir a lista: ${address}`,
     ].filter(Boolean).join('\n\n'),

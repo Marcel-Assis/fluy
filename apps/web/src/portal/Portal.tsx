@@ -2,7 +2,7 @@ import type { PortalContacts, PortalEntry } from '@fluy/contracts/api';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../api.ts';
 import { applyBrand } from '../brand.ts';
-import { ClinicContact, PortalExams } from '../modules/exams/PortalExams.tsx';
+import { ClinicContact, lastClinic, PortalExams } from '../modules/exams/PortalExams.tsx';
 import { TutorSignIn } from './TutorSignIn.tsx';
 
 /** O link basta para entrar. Sem ele, o tutor usa o WhatsApp e o código fixo. */
@@ -41,6 +41,7 @@ export function Portal() {
     setInside(false);
     setAsking(true);
   }, []);
+  const known = clinic ?? lastClinic();
   const enter = (entry: PortalEntry) => {
     applyBrand(entry.brand_color);
     // O link que não abriu sai do endereço, para recarregar a página não voltar a ele.
@@ -60,7 +61,7 @@ export function Portal() {
       <h1>Exames do seu pet</h1>
       {error && <p className="error" role="alert">{error}</p>}
       <TutorSignIn onEnter={enter} />
-      {clinic?.contacts.map(({ unit, phone }) => <ClinicContact key={unit} phone={phone} {...(clinic.contacts.length > 1 && { unit })} />)}
+      {known?.contacts.map(({ unit, phone }) => <ClinicContact key={unit} phone={phone} {...(clinic ? clinic.contacts.length > 1 && { unit } : { unit: known.organization })} />)}
       <a className="link" href="/">Sou da equipe da clínica</a>
     </main>
   );

@@ -256,7 +256,14 @@ test('cinco erros travam o celular, mesmo com o código certo e mesmo sem cadast
     const results = await Promise.all(Array.from({ length: 8 }, () => call('POST', '/api/portal/enter', { phone: number, code: wrong })));
     expect(results.map(({ status }) => status).sort()).toEqual([401, 401, 401, 401, 401, 429, 429, 429]);
   }
-  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).status).toBe(429);
+  expect(await call('POST', '/api/portal/enter', { phone, code: entry })).toMatchObject({ status: 429, body: { error: expect.stringContaining('de novo em 15 minutos') } });
+  // Vinte erros em um dia travam por mais tempo, contado do mais antigo deles.
+  await pool.query("update core.code_attempts set tried_at = now() - interval '20 hours'");
+  await pool.query('insert into core.code_attempts select phone_hash, tried_at from core.code_attempts, generate_series(1, 3)');
+  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).body.error).toContain('de novo em 4 horas');
+  await pool.query('delete from core.code_attempts');
+  await pool.query("insert into core.code_attempts select sha256($1::bytea), now() - interval '10 minutes' from generate_series(1, 5)", [phone]);
+  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).body.error).toContain('de novo em 5 minutos');
   // O link não depende disso.
   expect((await call('POST', '/api/portal/open', { code })).status).toBe(200);
   await pool.query("update core.code_attempts set tried_at = tried_at - interval '16 minutes'");

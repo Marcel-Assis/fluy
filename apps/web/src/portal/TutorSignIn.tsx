@@ -3,19 +3,27 @@ import { normalizePhone } from '@fluy/contracts/phone';
 import { LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, messageOf } from '../api.ts';
+import { useFields } from '../fields.tsx';
+import { PhoneInput } from '../PhoneInput.tsx';
 
 /** Entrada do tutor sem o link: WhatsApp e o código fixo que vai em toda mensagem da clínica. */
 export function TutorSignIn({ onEnter }: { onEnter: (entry: PortalEntry) => void }) {
+  const [typed, setTyped] = useState('');
+  const [digits, setDigits] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const phone = normalizePhone(typed);
+  const code = digits.replace(/\D/g, '');
+  const { form, refuse, mark, note } = useFields({
+    phone: !phone && 'Confira o WhatsApp: DDD e 9 números.',
+    code: code.length !== 6 && 'O código tem 6 números.',
+  });
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const phone = normalizePhone(String(data.get('phone')));
-    const code = String(data.get('code')).replace(/\D/g, '');
-    if (!phone) return setError('Confira o WhatsApp: DDD e 9 números.');
-    if (code.length !== 6) return setError('O código tem 6 números.');
+    setError('');
+    if (refuse()) return;
     setBusy(true);
     setError('');
     try {
@@ -27,10 +35,10 @@ export function TutorSignIn({ onEnter }: { onEnter: (entry: PortalEntry) => void
   }
 
   return (
-    <form onSubmit={submit} noValidate>
-      <label>Seu WhatsApp<input name="phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(11) 90000-0000" /></label>
-      <label>Código de 6 números<input name="code" inputMode="numeric" autoComplete="off" maxLength={7} /></label>
-      <p className="hint">O código está na mensagem que a clínica enviou. Se não encontrar, peça à clínica.</p>
+    <form ref={form} onSubmit={submit} noValidate>
+      <label>Seu WhatsApp<PhoneInput {...mark('phone')} name="phone" autoComplete="tel-national" value={typed} onChange={setTyped} />{note('phone')}</label>
+      <label>Código de 6 números<input {...mark('code')} name="code" inputMode="numeric" autoComplete="off" maxLength={7} value={digits} onChange={(event) => setDigits(event.target.value)} />{note('code')}</label>
+      <p className="hint">O código está na mensagem que a clínica enviou. Se não encontrar, peça à clínica pelo WhatsApp.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}><LogIn />{busy ? 'Entrando' : 'Ver exames'}</button>
     </form>
