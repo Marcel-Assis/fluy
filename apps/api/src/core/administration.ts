@@ -1,6 +1,7 @@
+import type { OrganizationSettings } from '@fluy/contracts/api';
 import { isUsername, loginEmail } from '@fluy/contracts/login';
 import { isPermission } from '@fluy/contracts/permissions';
-import { normalizeContactPhone } from '@fluy/contracts/phone';
+import { normalizeContactPhone, normalizePhone } from '@fluy/contracts/phone';
 import { backupStatus } from './backup.ts';
 import { readJson, Refusal } from './http.ts';
 import type { Route } from './router.ts';
@@ -12,9 +13,10 @@ const userByEmail = async (db: Queryable, email: string) => ((await db.query('se
 const taken = () => new Refusal(409, 'Este usuário já existe. Escolha outro, por exemplo com um número no final.', 'invalid');
 
 export const administrationRoutes: readonly Route[] = [
-  staffRoute('GET', '/api/settings', 'core.manage', async (db) => ({
-    ...((await db.query('select core.administration() as r')).rows[0]!.r as object), backup: await backupStatus(db),
-  })),
+  staffRoute('GET', '/api/settings', 'core.manage', async (db) => {
+    const { r, phones } = (await db.query('select core.administration() as r, core.member_phones() as phones')).rows[0] as { r: OrganizationSettings; phones: Record<string, string> };
+    return { ...r, people: r.people.map((item) => ({ ...item, phone: phones[item.id] ?? null })), backup: await backupStatus(db) } satisfies OrganizationSettings;
+  }),
   staffRoute('POST', '/api/settings/organization', 'core.manage', async (db, request) => {
     const { name, brandColor, shareCustomers, privacyNotice } = await readJson(request);
     await db.query('select core.save_organization($1, $2, $3, $4)', [name, brandColor ?? null, shareCustomers === true, privacyNotice ?? null]);
@@ -27,14 +29,20 @@ export const administrationRoutes: readonly Route[] = [
     return { id: (await db.query('select core.save_unit($1, $2, $3, $4) as id', [id ?? null, name, active !== false, contact])).rows[0]!.id };
   }),
   staffRoute('POST', '/api/settings/people', 'core.manage', async (db, request, _staff, { auth }) => {
-    const { id, login, password, name, active, allUnits, unitIds, permissions } = await readJson(request);
+    const { id, login, password, name, active, allUnits, unitIds, permissions, phone } = await readJson(request);
     // Tudo é conferido antes de criar a conta, que fica em outro servidor e não volta atrás com a transação.
     if (typeof name !== 'string' || !name.trim() || name.length > 120) throw new Refusal(400, 'Informe o nome.', 'invalid');
     if (!Array.isArray(permissions) || !permissions.every(isPermission)) throw new Refusal(400, 'Permissão inválida.', 'invalid');
     if (!Array.isArray(unitIds) || (!allUnits && !unitIds.length)) throw new Refusal(400, 'Escolha pelo menos uma unidade.', 'invalid');
     const email = typeof login === 'string' ? loginEmail(login) : null;
     if (!email && (!id || login !== undefined)) throw new Refusal(400, invalidLogin, 'invalid');
-    const save = (user: unknown) => db.query('select core.save_member($1, $2, $3, $4, $5, $6, $7)', [user, !id, name, active !== false, allUnits === true, unitIds, permissions]);
+    // Sem o campo, o número guardado continua como está; vazio, sai.
+    const whatsapp = typeof phone === 'string' && phone.trim() ? normalizePhone(phone) : null;
+    if (phone && !whatsapp) throw new Refusal(400, 'Confira o WhatsApp da pessoa: DDD e 9 números.', 'invalid');
+    const save = async (user: unknown) => {
+      await db.query('select core.save_member($1, $2, $3, $4, $5, $6, $7)', [user, !id, name, active !== false, allUnits === true, unitIds, permissions]);
+      if (phone !== undefined) await db.query('select core.set_member_phone($1, $2)', [user, whatsapp]);
+    };
     if (id) {
       await save(id);
       if (email) {

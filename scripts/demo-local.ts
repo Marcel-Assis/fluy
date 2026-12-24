@@ -58,7 +58,15 @@ for (const [index, [pet, tutor]] of ([['Mel', 'Ana Souza'], ['Toby', 'Rita Alves
 
 await pool.query("insert into backup.runs (object_key, bytes) values ('banco/demonstracao.json', 1)");
 
-const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@equipe.fluy.invalid': { user: desk, password: 'demonstracao' } }, pool);
+await pool.query("insert into core.member_phones values ($1, $2, '11955550900')", [clinic.org, clinic.user]);
+
+// Clínica recém-criada, para ver os primeiros passos.
+const fresh = await createClinic(pool);
+await pool.query("update core.organizations set name = 'Clínica Nova' where id = $1", [fresh.org]);
+await pool.query("update core.memberships set display_name = 'Dra. Helena' where organization_id = $1", [fresh.org]);
+await pool.query("update exams.professionals set name = 'Dra. Helena' where organization_id = $1", [fresh.org]);
+
+const auth = fakeAuth({ 'nova@exemplo.test': { user: fresh.user, password: 'demonstracao' }, 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@equipe.fluy.invalid': { user: desk, password: 'demonstracao' } }, pool);
 // Aqui nenhum e-mail sai: o link de senha esquecida e o aviso diário aparecem no terminal.
 const recover = auth.recover;
 auth.recover = async (email) => { await recover(email); show('recovery', email); };
@@ -101,5 +109,5 @@ const server = createServer(async (incoming, outgoing) => {
   for (const [name, value] of response.headers) if (name !== 'set-cookie') outgoing.setHeader(name, value);
   outgoing.setHeader('set-cookie', response.headers.getSetCookie());
   outgoing.writeHead(response.status).end(Buffer.from(await response.arrayBuffer()));
-}).listen(port, '127.0.0.1', () => console.log(`Demonstração em http://localhost:${port}  camila@exemplo.test ou recepcao, senha demonstracao`));
+}).listen(port, '127.0.0.1', () => console.log(`Demonstração em http://localhost:${port}  camila@exemplo.test, recepcao ou nova@exemplo.test, senha demonstracao`));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => server.close(() => void drop().then(() => process.exit(0))).closeAllConnections());

@@ -22,13 +22,16 @@ with last as materialized (
   where k.organization_id = $1 and k.kind = 'chased' order by k.exam_id, k.created_at desc, k.id
 ), listed as (${examsSql} and (((e.stage = 'processing' or e.report_pending) and e.due_on < ${todaySql})
   or exists (select 1 from last w where w.customer_id = e.customer_id and w.follow_up_on is not null and (e.stage <> 'cancelled' or e.id = w.exam_id))))
-select ${todaySql}::text as today, (select coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('lastContact', l.contact, 'lastChase', h.contact) order by x."dueOn" nulls last, x.pet), '[]')
+select ${todaySql}::text as today, exams.chase_phones() as phones, (select coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('lastContact', l.contact, 'lastChase', h.contact) order by x."dueOn" nulls last, x.pet), '[]')
   from listed x left join last l on l.customer_id = x."customerId" left join chases h on h.exam_id = x.id) as exams`;
 
 export const receptionRoutes: readonly Route[] = [
   staffRoute('GET', '/api/exams/reception', 'exams.view_all', async (db, _request, staff) => {
     const { rows } = await db.query(receptionSql, [staff.organization, staff.user]);
-    return rows[0] as unknown as Reception;
+    const { today, exams, phones } = rows[0] as unknown as Reception;
+    // Só os números de quem está nesta lista.
+    const owing = exams.flatMap(({ responsibleKey: key }): [string, string][] => { const phone = phones[key.replace('professional:', '')]; return phone ? [[key, phone]] : []; });
+    return { today, exams, phones: Object.fromEntries(owing) } satisfies Reception;
   }),
   // Quem só vê os próprios exames recebe a ficha só com eles.
   staffRoute('POST', '/api/exams/customer', 'exams.view', async (db, request, staff) => {

@@ -7,7 +7,7 @@ import { useBack } from '../Dialog.tsx';
 import { ExamsHome } from '../modules/exams/ExamsHome.tsx';
 import { beforeLeaving } from '../unsaved.tsx';
 import { Account, FirstPassword } from './Account.tsx';
-import { Settings, type SettingsTab } from './Settings.tsx';
+import { Settings, type SettingsStart } from './Settings.tsx';
 import { SignIn } from './SignIn.tsx';
 
 /** Cobre a tela inteira, inclusive outra janela aberta, sem desmontar o que está atrás. */
@@ -27,7 +27,7 @@ export function Shell() {
   const [session, setSession] = useState<Session | null>();
   const [expired, setExpired] = useState(false);
   const [selected, setSelected] = useState('');
-  const [configuring, setConfiguring] = useState<SettingsTab>();
+  const [configuring, setConfiguring] = useState<SettingsStart>();
   const [account, setAccount] = useState(false);
   const [error, setError] = useState('');
 

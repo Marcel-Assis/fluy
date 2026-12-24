@@ -82,10 +82,12 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
 const tabs = [['people', 'Equipe', Users], ['units', 'Unidades', MapPin], ['exams', 'Tipos de exame', TestTubes], ['clinic', 'Clínica', Building2]] as const;
 
 export type SettingsTab = (typeof tabs)[number][0];
+/** Onde abrir: uma aba ou o cartaz do balcão, no fim da aba Clínica. */
+export type SettingsStart = SettingsTab | 'poster';
 
 /** Configurações da clínica, para quem administra. */
-export function Settings({ start, user, organizationId, onChanged, onSignedOut }: { start: SettingsTab; user: string; organizationId: string; onChanged: () => void; onSignedOut: () => void }) {
-  const [tab, setTab] = useState(start);
+export function Settings({ start, user, organizationId, onChanged, onSignedOut }: { start: SettingsStart; user: string; organizationId: string; onChanged: () => void; onSignedOut: () => void }) {
+  const [tab, setTab] = useState<SettingsTab>(start === 'poster' ? 'clinic' : start);
   const [settings, setSettings] = useState<OrganizationSettings>();
   const [exams, setExams] = useState<ExamSettingsData>();
   const [error, setError] = useState('');
@@ -131,7 +133,7 @@ export function Settings({ start, user, organizationId, onChanged, onSignedOut }
       {tab === 'units' && <Records title="Unidades" icon={MapPin} add="Nova unidade" onAdd={() => setEditing({ kind: 'unit' })} empty="Nenhuma unidade. Cadastre pelo menos uma para registrar exames."
         items={units.map((item) => ({ key: item.id, name: item.name, detail: item.phone ? `WhatsApp ${formatPhone(item.phone)}` : 'Sem WhatsApp para os tutores', off: !item.active, open: () => setEditing({ kind: 'unit', item }) }))} />}
       {tab === 'exams' && <ExamSettings settings={exams} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} />}
-      {tab === 'clinic' && <><Clinic settings={settings} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} /><BackupStatus backup={settings.backup} /><TutorAddress organization={settings.name} /></>}
+      {tab === 'clinic' && <><Clinic settings={settings} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} /><BackupStatus backup={settings.backup} /><TutorAddress organization={settings.name} organizationId={organizationId} focus={start === 'poster'} /></>}
       {access && !editing && <AccessCard access={access} organization={settings.name} onClose={() => setAccess(undefined)} />}
       {editing?.kind === 'person' && <EditPerson {...props} onAccess={setAccess} onExisting={() => setNotice('Pessoa incluída na equipe. Ela já usa o Fluy em outra clínica e entra com a senha que já tem.')} person={editing.item} units={units} professionals={exams.professionals} self={editing.item?.id === user}
         onPassword={() => editing.item && setEditing({ kind: 'password', item: editing.item })} onRemove={() => editing.item && setEditing({ kind: 'remove', item: editing.item })} />}

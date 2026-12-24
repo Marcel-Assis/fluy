@@ -10,7 +10,7 @@ export const contactText: Record<ExamContact['kind'], string> = { notified: 'Lin
 /** O que falta enviar: o resultado inteiro ou só o laudo. */
 export const sendText = (exam: PanelExam) => (exam.reportPending ? 'Enviar laudo' : 'Enviar resultado');
 
-const tasksOf = (data: ReceptionData, unitId: string) => receptionTasks(data.exams.filter((exam) => !unitId || exam.unitId === unitId), data.today);
+const tasksOf = (data: ReceptionData, unitId: string) => receptionTasks(data.exams.filter((exam) => !unitId || exam.unitId === unitId), data.today, data.phones);
 
 /** Dia a dia da recepção: retornos combinados com tutores e o que cobrar de quem deve resultado. */
 export function Reception({ data, unitId, canPublish, onOpen, onNote, onChase, onSend }: {
