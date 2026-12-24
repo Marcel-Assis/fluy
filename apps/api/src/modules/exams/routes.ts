@@ -198,6 +198,18 @@ export const examRoutes: readonly Route[] = [
     // Só os exames que portal_exams liberou recebem as mudanças.
     return { ...home, exams: home.exams.map((exam) => ({ ...exam, ...changes[exam.id] })) } satisfies PortalHome;
   }),
+  // Lembrete para a agenda do próprio tutor. Outras pessoas podem ver a agenda, então não cita pet, exame nem clínica.
+  portalRoute('/api/portal/reminder', async (db, session, request) => {
+    const home = (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home as PortalHome;
+    const day = query(request, 'date');
+    if (!day || !home.exams.some((exam) => exam.due_on === day)) throw new Refusal(404, 'Lembrete não encontrado.');
+    const compact = (date: string) => date.replaceAll('-', '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fluy//Exames//PT', 'BEGIN:VEVENT', `UID:${crypto.randomUUID()}@fluy`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${compact(day)}`,
+      'SUMMARY:Ver se o resultado saiu', `DESCRIPTION:Entre em ${new URL('/ver', request.url).href}`, `URL:${new URL('/ver', request.url).href}`, 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Ver se o resultado saiu', 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+    return new Response(`${lines.join('\r\n')}\r\n`, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="lembrete.ics"', 'cache-control': 'no-store' } });
+  }),
   portalRoute('/api/portal/files', async (db, session, request, { files }) => {
     const id = query(request, 'id');
     const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, id]);

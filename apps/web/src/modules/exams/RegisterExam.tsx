@@ -1,7 +1,7 @@
 import type { ExamCategory, KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
 import { formatCpf, normalizeCpf } from '@fluy/contracts/document';
 import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
-import { Check, ChevronLeft, Search } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, CircleCheck, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
@@ -285,16 +285,17 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         <fieldset {...mark('types')}><legend>Exame</legend>
           {panel.types.length ? (
             <TypeChoice types={panel.types} chosen={types} onChange={setTypes} />
-          ) : <p>Nenhum tipo de exame cadastrado. {organization.permissions.includes('core.manage') ? 'Inclua o primeiro em Configurações, Exames.' : 'Peça a quem administra a clínica.'}</p>}
+          ) : <p>Nenhum tipo de exame cadastrado. {organization.permissions.includes('core.manage') ? 'Inclua o primeiro em Configurações, Tipos de exame.' : 'Peça a quem administra a clínica.'}</p>}
           {note('types')}
         </fieldset>
-        {more && (
-          <>
-            {performed && <label>Data do exame<input {...mark('day')} type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} />{note('day')}</label>}
-            <label className="check"><input type="checkbox" checked={!performed} onChange={(event) => setPerformed(!event.target.checked)} />O exame ainda não foi feito</label>
-            {!performed && <label>Data marcada<input {...mark('scheduled')} type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} />{note('scheduled')}</label>}
-          </>
-        )}
+        <fieldset><legend>O exame já foi feito?</legend>
+          <div className="chips">
+            <button type="button" aria-pressed={performed} onClick={() => setPerformed(true)}><CircleCheck />Já foi feito</button>
+            <button type="button" aria-pressed={!performed} onClick={() => setPerformed(false)}><CalendarDays />Ainda vai ser feito</button>
+          </div>
+        </fieldset>
+        {!performed && <label>Data marcada<input {...mark('scheduled')} type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} />{note('scheduled')}</label>}
+        {more && performed && <label>Data do exame<input {...mark('day')} type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} />{note('day')}</label>}
         {(askResponsible || more) && (
           <label>{performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'}
             <select {...mark('responsible')} value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
@@ -308,9 +309,9 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
             {note('sender')}
           </label>
         )}
-        {!more && (
+        {!more && (performed || !askResponsible) && (
           <div className="defaults">
-            <p className="hint">{['Feito hoje', !askResponsible && `por ${panel.professionals.find((item) => `professional:${item.id}` === responsible)?.name}`].filter(Boolean).join(' ')}{!askUnit && organization.units.length > 1 && `, ${organization.units.find((item) => item.id === unit)?.name}`}.</p>
+            <p className="hint">{[performed ? 'Feito hoje' : 'Responsável:', !askResponsible && `${performed ? 'por ' : ''}${panel.professionals.find((item) => `professional:${item.id}` === responsible)?.name}`].filter(Boolean).join(' ')}{!askUnit && organization.units.length > 1 && `, ${organization.units.find((item) => item.id === unit)?.name}`}.</p>
             <button type="button" className="link" onClick={() => setMore(true)}>Mudar</button>
           </div>
         )}

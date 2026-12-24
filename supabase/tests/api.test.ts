@@ -173,6 +173,12 @@ test('tutor entra pelo link, vê só o que é dele e perde o acesso se o celular
   expect((await tutor.call('POST', '/api/portal/open', { code: 'x'.repeat(43) })).status).toBe(404);
   expect((await tutor.call('POST', '/api/portal/open', { code })).body).toEqual({ organization: 'Clínica Exemplo', brand_color: null });
   expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ id, pet: 'Thor', report_id: null }]);
+  const [{ due_on: due }] = (await tutor.call('GET', '/api/portal/exams')).body.exams;
+  const reminder = await tutor.call('GET', `/api/portal/reminder?date=${due}`);
+  expect(reminder.status).toBe(200);
+  expect(reminder.body).toContain(`DTSTART;VALUE=DATE:${due.replaceAll('-', '')}\r\n`);
+  expect(reminder.body).not.toContain('Thor');
+  expect((await tutor.call('GET', '/api/portal/reminder?date=2020-01-01')).status).toBe(404);
   expect((await tutor.call('GET', '/api/exams')).status).toBe(401);
 
   const mine = await publish(id), theirs = await publish(other);

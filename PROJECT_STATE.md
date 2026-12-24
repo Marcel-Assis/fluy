@@ -252,8 +252,10 @@ Oito itens escolhidos pelo fundador em 22/12/2026 para entrar antes do piloto:
 
 ## Lista pronta de exames e página do tutor por pet
 Pedido do fundador em 24/12/2026: mais exames prontos, telas "intuitivas até demais" e ícones fáceis de entender.
-- 82 tipos de exame comuns, em dez categorias, entram prontos em toda clínica (`exams.common_types`). O que a clínica já tinha mantém nome, prazo e situação. A clínica edita, inclui e desativa em Configurações, Exames.
+- 82 tipos de exame comuns, em dez categorias, entram prontos em toda clínica (`exams.common_types`). O que a clínica já tinha mantém nome, prazo e situação. A clínica edita, inclui e desativa em Configurações, Tipos de exame.
 - Prazos iniciais em dias úteis. Os de laboratório partem de tabelas públicas de laboratórios veterinários; os outros são estimativas a confirmar com a clínica.
 - No registro: mais usados, busca que aceita outros nomes ("raio x", "ultrassom") e categorias com ícone.
 - Página do tutor: todos os exames por pet, cada um com situação e previsão no mesmo cartão; "Sair" no topo. Com um exame só, o resultado abre direto.
+- O tutor não é avisado, então pode baixar um lembrete para a própria agenda, sem nome de pet nem de exame.
+- No registro, "Já foi feito" e "Ainda vai ser feito" ficam à vista.
 - Migração `20261224230000_exam_catalog`: aplicar antes de publicar a API.

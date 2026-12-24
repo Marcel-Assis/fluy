@@ -78,7 +78,7 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
   );
 }
 
-const tabs = [['people', 'Equipe', Users], ['units', 'Unidades', MapPin], ['exams', 'Exames', TestTubes], ['clinic', 'Clínica', Building2]] as const;
+const tabs = [['people', 'Equipe', Users], ['units', 'Unidades', MapPin], ['exams', 'Tipos de exame', TestTubes], ['clinic', 'Clínica', Building2]] as const;
 
 export type SettingsTab = (typeof tabs)[number][0];
 

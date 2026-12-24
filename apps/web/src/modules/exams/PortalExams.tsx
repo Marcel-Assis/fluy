@@ -1,5 +1,5 @@
 import type { PortalContacts, PortalExam, PortalHome } from '@fluy/contracts/api';
-import { CalendarCheck, CalendarDays, ChevronLeft, CircleCheck, FileText, Hourglass, Images, Info, LogOut, MessageCircle, PawPrint, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarDays, CalendarPlus, ChevronLeft, CircleCheck, FileText, Hourglass, Images, Info, LogOut, MessageCircle, PawPrint, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
@@ -108,11 +108,14 @@ function PetExams({ pet, exams, today, onOpen }: { pet?: string; exams: PortalEx
   );
 }
 
+/** Próximo dia com resultado previsto. */
+const nextDue = (exams: PortalExam[], from: string) => exams.filter((exam) => ongoing(exam) && exam.due_on && exam.due_on >= from).map((exam) => exam.due_on!).sort()[0];
+
 /** Em uma frase, o que a pessoa veio saber. */
 function summary(exams: PortalExam[], today: string): string {
   const fresh = exams.filter(isNew).length;
   if (fresh) return fresh === 1 ? 'Há um resultado novo para você ver.' : `Há ${fresh} resultados novos para você ver.`;
-  const next = exams.filter((exam) => ongoing(exam) && exam.due_on && exam.due_on >= today).map((exam) => exam.due_on!).sort()[0];
+  const next = nextDue(exams, today);
   if (next) return `O próximo resultado está previsto para ${dayName(next, today)}. Ele aparece nesta página: volte a partir desse dia.`;
   return exams.some(ongoing) ? 'O resultado aparece nesta página quando ficar pronto.' : 'Todos os resultados estão prontos.';
 }
@@ -170,6 +173,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
   // Com um exame só, o resultado abre direto.
   const result = exams.find((exam) => exam.report_id && (exam.id === opened || exams.length === 1));
   const pets = [...new Set(exams.map((exam) => exam.pet))];
+  const reminder = nextDue(exams.filter((exam) => exam.due_on !== home.today), home.today);
   // Um botão por unidade, com a mensagem do exame aberto, do atrasado ou do único.
   const contacts = [...new Map((result ? [result] : exams).filter((exam) => exam.unit_phone).map((exam) => [exam.unit_phone!, exam.unit])).entries()];
   const messageTo = (phone: string) => {
@@ -188,6 +192,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
         : !exams.length ? <h1>Nenhum exame por aqui ainda</h1> : (
           <>
             <div><h1>{pets.length === 1 ? `Exames de ${pets[0]}` : 'Exames dos seus pets'}</h1><p>{summary(exams, home.today)}</p></div>
+            {reminder && !exams.some(isNew) && <a className="button secondary" href={`/api/portal/reminder?date=${reminder}`}><CalendarPlus />Lembrar na minha agenda</a>}
             {pets.map((pet) => <PetExams key={pet} {...(pets.length > 1 && { pet })} exams={exams.filter((exam) => exam.pet === pet)} today={home.today} onOpen={open} />)}
           </>
         )}
