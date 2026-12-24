@@ -233,3 +233,19 @@ select:disabled { opacity: .6; }
   .filters .chips svg { display: none; }
   .filters .chips button { flex: 1 1 auto; min-width: min-content; padding-inline: 6px; font-size: 15px; overflow-wrap: normal; }
 }
+
+.same-cpf { padding: 14px 16px; border-radius: 10px; background: var(--soft); display: flex; flex-direction: column; gap: 10px; }
+.same-cpf .secondary { background: #fff; }
+.defaults { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.counter { max-width: 420px; margin-top: 40px; display: flex; flex-direction: column; gap: 14px; }
+.counter-card { padding: 28px 24px; border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; overflow-wrap: anywhere; }
+.counter-card strong { font-size: 24px; line-height: 1.2; }
+.counter-card svg { width: 220px; }
+/* Só o cartão sai no papel. */
+@media print {
+  body:has(.counter-card) * { visibility: hidden; }
+  body .counter-card, body .counter-card * { visibility: visible !important; }
+  .counter-card { position: fixed; inset: 0; justify-content: center; gap: 24px; border: 0; font-size: 24px; }
+  .counter-card strong { font-size: 44px; }
+  .counter-card svg { width: 380px; }
+}

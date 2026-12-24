@@ -98,11 +98,12 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 ## Etapa 11 — acesso do tutor
 - Pedido do fundador em 24/12/2026: cobrir as nuances do acesso do tutor, tendo os concorrentes como guia. Referências lidas em 24/12/2026, só nas páginas públicas: [VetSoft](https://www.vetsoft.com.br/area-tutor), [SimplesVet](https://suporte.simples.vet/pt-BR/articles/741798-quais-informacoes-meus-clientes-poderao-visualizar-no-portal-simplespet), [Vello](https://software.idexx.com/vello), [Instinct](https://instinct.vet/blog/instinct-portal-introduction/) e [Diagno Prime](https://diagnoprime.com.br/exames-online). Nenhum produto foi testado.
 - O laudo abre direto do servidor, com nome de arquivo, e as imagens só são baixadas quando chegam perto da tela. Antes, tudo era baixado inteiro ao abrir a página.
-- “Enviar laudo a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.
+- “Enviar resultado a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.
 - Imagens em tela cheia, com ampliar, baixar e enviar.
 - “Tutor abriu” passa a valer por resultado (`exams.result_openings`): conta quando o laudo ou uma imagem daquele exame é carregada, não quando a página abre.
 - Resultados ainda não abertos ficam em destaque, os outros exames ficam separados por pet, e o tutor é avisado de resultado corrigido ou retirado e de previsão alterada. O motivo escrito pela equipe não aparece para ele.
 - Na entrada, dá para colar a mensagem inteira da clínica. O botão da clínica abre o WhatsApp já com o assunto.
+- Correção do fundador em 24/12/2026: a clínica não avisa pelo WhatsApp quando o resultado sai. A página não promete mais esse aviso, e os botões dizem “resultado”, porque o PDF pode ser o próprio exame.
 - A página já aceita `message`, `has_report` e `report_pending`, que vêm da etapa do fluxo do médico.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
 
@@ -118,15 +119,24 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Exame passado por um colega mostra quem passou. O histórico do exame aparece em “Alterar” e em “Ver resultado”.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (suíte completa, já com as contas da equipe e o acesso do tutor) e o percurso no Chrome em 1280, 390 e 320 pixels. Não testado em celular real nem no Safari. Falta aplicar no banco de teste, antes de publicar: `20261224150000_doctor_flow`.
 
-## Etapa 13 — fluxo da recepção
+## Etapa 13 — tutor entra com WhatsApp e CPF
+- D027, do fundador em 24/12/2026: a equipe não envia mais mensagens aos tutores. O tutor entra em `/ver` com o WhatsApp e o CPF. O link e o código de 6 números continuam aceitos, como reserva.
+- Registro: WhatsApp, CPF e nome do pet, mais o tipo de exame em um toque. Data (hoje), quem fez e unidade vêm preenchidos e ficam em “Mudar”; quem não tem profissional ligado ainda escolhe o responsável. O nome do tutor saiu do registro.
+- O cadastro existente é achado pelo WhatsApp e, se o número for novo, pelo CPF. Só entram pets e exames novos. Quem tem `core.customers` pode trocar o número ali mesmo.
+- O CPF (`core.customer_documents`) é conferido pelos dígitos verificadores e nunca volta para a tela. Registrar de novo não troca o CPF; corrigir troca e encerra os acessos abertos. O limite de tentativas é o mesmo do código.
+- Mesmo WhatsApp e CPF em mais de um cadastro: o tutor escolhe onde entrar.
+- Em Configurações, Clínica: cartão com endereço e QR code para o balcão. O endereço é o do site em uso; imprimir de novo quando o domínio mudar.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (46 de 46) e o percurso no Chrome em 390 pixels. Aplicar `20261224190000_customer_document` antes de publicar.
+
+## Etapa 14 — fluxo da recepção
 - Pedido do fundador em 24/12/2026. A visão “Recepção” traz os retornos combinados com tutores e os resultados atrasados, juntos por quem os deve, com mensagem pronta para cobrar.
-- Decisão do fundador em 24/12/2026: a equipe não avisa mais o tutor pelo WhatsApp. Saíram o grupo “Falta avisar o tutor” e os botões “Avisar tutor” da lista. Enquanto a entrada com WhatsApp e CPF não chega, o link continua como opção na ficha do tutor.
+- Decisão do fundador em 24/12/2026: a equipe não avisa mais o tutor pelo WhatsApp. Saíram o grupo “Falta avisar o tutor” e os botões “Avisar tutor” da lista. O link continua como opção na ficha do tutor.
 - Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
-- O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome e do número.
+- O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome, do número e do CPF. A ficha diz só se há CPF, nunca qual é.
 - `exams.contacts` guarda conversas, tentativas e cobranças (`chased`), com quem fez e quando. Cada linha pertence a um exame e segue o acesso dele. `exams.mark_notified` passou a gravar ali também.
 - A cobrança sai pelo WhatsApp de quem está na recepção, que confirma depois de enviar.
 - Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
-- Testes locais em 24/12/2026: já com as etapas 10 a 12, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception` e `20261224180000_no_tutor_notice`.
+- Testes locais em 24/12/2026: já com as etapas 10 a 13, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception` e `20261224180000_no_tutor_notice`.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).

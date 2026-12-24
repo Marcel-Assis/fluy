@@ -34,7 +34,7 @@ export const receptionRoutes: readonly Route[] = [
   staffRoute('POST', '/api/exams/customer', 'exams.view', async (db, request, staff) => {
     const { id } = await readJson(request);
     const { rows: exams } = await db.query(`${examsSql} and e.customer_id = $3 order by e.stage = 'cancelled', e.requested_on desc, e.created_at desc limit ${fileLimit}`, [staff.organization, staff.user, id]);
-    const { rows: [customer] } = await db.query(`select c.id, c.version::integer, c.name, c.phone, ${todaySql}::text as today from core.customers c where c.organization_id = $1 and c.id = $2`, [staff.organization, id]);
+    const { rows: [customer] } = await db.query(`select c.id, c.version::integer, c.name, c.phone, core.has_customer_document(c.id) as "hasDocument", ${todaySql}::text as today from core.customers c where c.organization_id = $1 and c.id = $2`, [staff.organization, id]);
     if (!customer || !exams.length) throw new Refusal(404, 'Tutor não encontrado.');
     const { rows: contacts } = await db.query(`select ${contactSql} as contact
       from exams.contacts k join exams.exams e on e.organization_id = k.organization_id and e.id = k.exam_id

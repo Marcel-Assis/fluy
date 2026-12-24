@@ -52,13 +52,15 @@ export interface ExamContact {
 export interface ReceptionExam extends PanelExam { lastContact: ExamContact | null; lastChase: ExamContact | null }
 export interface Reception { today: string; exams: ReceptionExam[] }
 /** Ficha do tutor. `contacts` vem do mais novo para o mais antigo. */
-export interface CustomerFile { id: string; version: number; name: string | null; phone: string; today: string; exams: PanelExam[]; contacts: ExamContact[] }
+export interface CustomerFile { id: string; version: number; name: string | null; phone: string; hasDocument: boolean; today: string; exams: PanelExam[]; contacts: ExamContact[] }
 
-export interface KnownCustomer { id: string; name: string | null; pets: Option[] }
+export interface KnownCustomer { id: string; name: string | null; phone: string; pets: Option[]; has_document: boolean }
 
 export interface RegisterInput {
   unit_id: string;
   phone: string;
+  /** CPF do tutor, que ele usa para entrar no site. Só é gravado se ele ainda não tiver um. */
+  document?: string;
   customer_id?: string;
   new_customer?: boolean;
   customer_name?: string;
@@ -125,6 +127,8 @@ export interface ExamSettings {
 
 /** O que o tutor vê pelo link. */
 export interface PortalHome { organization: string; brand_color: string | null; privacy_notice: string | null; today: string; exams: PortalExam[] }
+/** Lugares em que a pessoa é cliente, quando há mais de um. */
+export interface PortalChoice { id: string; organization: string; units: string[] }
 export interface PortalEntry { organization: string; brand_color: string | null }
 
 /** Código do link e, para quem vê todos os exames, o código fixo de entrada do tutor. */

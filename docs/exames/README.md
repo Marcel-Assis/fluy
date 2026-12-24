@@ -21,6 +21,8 @@ Médicos esquecem de enviar exames ou não sabem quais estão pendentes. O tutor
 Nome do tutor é opcional no registro e pode ser completado depois (proposta). Fora do piloto: CPF obrigatório, prontuário, IA, integração com laboratório, envio automático por WhatsApp.
 
 ## Acesso do tutor por link (D025)
+Desde 24/12/2026 o caminho principal é a entrada com WhatsApp e CPF (D027, em [decisões](../mvp/decisoes.md)). O link continua valendo, como reserva.
+
 Decidido pelo fundador: a equipe informa só o celular e o tutor entra por link enviado no WhatsApp. Enquanto o WhatsApp do Fluy não existir, a recepção envia a mensagem pronta com um toque.
 
 Regras técnicas propostas (P026):

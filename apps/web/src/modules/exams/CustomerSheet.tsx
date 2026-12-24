@@ -1,4 +1,5 @@
 import type { CustomerFile, Organization, PanelExam } from '@fluy/contracts/api';
+import { formatCpf, normalizeCpf } from '@fluy/contracts/document';
 import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
 import { MessageCircle, NotebookPen, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -26,7 +27,7 @@ export function CustomerSheet({ organization, customerId, onSignedOut, onClose, 
   onNotify: (contact: Contact) => void; onNote: (conversation: Conversation) => void; onChanged: (message: string) => void;
 }) {
   const [file, setFile] = useState<CustomerFile>();
-  const [editing, setEditing] = useState<'name' | 'phone'>();
+  const [editing, setEditing] = useState<'name' | 'phone' | 'document'>();
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
@@ -44,17 +45,23 @@ export function CustomerSheet({ organization, customerId, onSignedOut, onClose, 
   }, [customerId, organization, onSignedOut]);
 
   if (file && editing) {
-    const name = editing === 'name';
     return (
-      <EditDialog key={editing} title={name ? 'Nome do tutor' : 'WhatsApp do tutor'} onSignedOut={onSignedOut} onClose={() => setEditing(undefined)} onSaved={() => onChanged(name ? 'Nome do tutor salvo.' : 'WhatsApp do tutor corrigido.')}
+      <EditDialog key={editing} title={{ name: 'Nome do tutor', phone: 'WhatsApp do tutor', document: 'CPF do tutor' }[editing]} onSignedOut={onSignedOut} onClose={() => setEditing(undefined)} onSaved={() => onChanged({ name: 'Nome do tutor salvo.', phone: 'WhatsApp do tutor corrigido.', document: 'CPF do tutor salvo.' }[editing])}
         save={async () => {
-          if (name) return api('POST', '/api/exams/customer/name', { id: file.id, version: file.version, name: value.trim() }, organization.id);
+          if (editing === 'name') return api('POST', '/api/exams/customer/name', { id: file.id, version: file.version, name: value.trim() }, organization.id);
+          if (editing === 'document') {
+            const document = normalizeCpf(value);
+            if (!document) throw new Error('Confira o CPF: um dos números não bate.');
+            return api('POST', '/api/customers/document', { id: file.id, document }, organization.id);
+          }
           const phone = normalizePhone(value);
           if (!phone) throw new Error('Confira o celular: DDD e 9 números.');
-          return api('POST', '/api/exams/phone', { id: file.exams[0]!.id, phone }, organization.id);
+          return api('POST', '/api/customers/phone', { id: file.id, phone }, organization.id);
         }}>
-        {name ? <label>Nome<input required maxLength={120} autoComplete="off" autoFocus value={value} onChange={(event) => setValue(event.target.value)} /></label>
-          : <><label>WhatsApp correto<PhoneInput autoComplete="off" autoFocus value={value} onChange={setValue} /></label><p className="hint">Os acessos abertos com o número antigo param de funcionar.</p></>}
+        {editing === 'name' && <label>Nome<input required maxLength={120} autoComplete="off" autoFocus value={value} onChange={(event) => setValue(event.target.value)} /></label>}
+        {editing === 'phone' && <><label>WhatsApp correto<PhoneInput autoComplete="off" autoFocus value={value} onChange={setValue} /></label><p className="hint">Os acessos abertos com o número antigo param de funcionar.</p></>}
+        {editing === 'document' && <><label>{file.hasDocument ? 'CPF correto' : 'CPF'}<input required inputMode="numeric" placeholder="000.000.000-00" autoComplete="off" autoFocus value={value} onChange={(event) => setValue(formatCpf(event.target.value))} /></label>
+          <p className="hint">O tutor entra no site com o WhatsApp e o CPF.{file.hasDocument && ' Se o CPF mudar, os acessos abertos param de funcionar.'}</p></>}
       </EditDialog>
     );
   }
@@ -72,9 +79,11 @@ export function CustomerSheet({ organization, customerId, onSignedOut, onClose, 
               <div className="edits">
                 <button type="button" className="link" onClick={() => { setValue(file.name ?? ''); setEditing('name'); }}><Pencil />{file.name ? 'Corrigir nome' : 'Incluir nome'}</button>
                 <button type="button" className="link" onClick={() => { setValue(''); setEditing('phone'); }}><Pencil />Corrigir número</button>
+                <button type="button" className="link" onClick={() => { setValue(''); setEditing('document'); }}><Pencil />{file.hasDocument ? 'Corrigir CPF' : 'Incluir CPF'}</button>
               </div>
             )}
           </div>
+          <p className="hint">{file.hasDocument ? 'O tutor entra no site com este WhatsApp e o CPF dele.' : 'Sem CPF cadastrado, o tutor não consegue entrar no site com o WhatsApp.'}</p>
           {about && organization.permissions.includes('core.links') && (
             <div className="buttons">
               <button type="button" className="primary" onClick={() => onNote({ examId: about.id, tutor: file.name, phone: file.phone })}><NotebookPen />Anotar contato</button>

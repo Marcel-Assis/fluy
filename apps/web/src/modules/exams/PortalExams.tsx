@@ -96,7 +96,7 @@ function Ongoing({ exam, today }: { exam: PortalExam; today: string }) {
       )}
       <p>{!exam.due_on ? 'O exame ainda vai ser feito. A previsão do resultado aparece aqui depois.'
         : late ? 'O resultado está levando mais tempo que o previsto. Se tiver dúvida, fale com a clínica.'
-          : 'O exame já foi feito. A clínica avisa pelo WhatsApp quando o resultado sair.'}</p>
+          : 'O exame já foi feito. O resultado aparece nesta página quando ficar pronto. Volte a partir do dia previsto.'}</p>
     </>
   );
 }

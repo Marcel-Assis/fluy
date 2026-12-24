@@ -61,7 +61,7 @@ export function Portal() {
       <h1>Exames do seu pet</h1>
       {error && <p className="error" role="alert">{error}</p>}
       <TutorSignIn onEnter={enter} />
-      {known?.contacts.map(({ unit, phone }) => <ClinicContact key={unit} phone={phone} message="Olá! Preciso do link ou do código para ver os exames do meu pet." {...(clinic ? clinic.contacts.length > 1 && { unit } : { unit: known.organization })} />)}
+      {known?.contacts.map(({ unit, phone }) => <ClinicContact key={unit} phone={phone} message="Olá! Preciso de ajuda para entrar e ver os exames do meu pet." {...(clinic ? clinic.contacts.length > 1 && { unit } : { unit: known.organization })} />)}
       <a className="link" href="/">Sou da equipe da clínica</a>
     </main>
   );
