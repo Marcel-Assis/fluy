@@ -3,9 +3,11 @@ import { CalendarCheck, CalendarDays, CircleX, Pencil, StickyNote, UserRound, ty
 import { useRef, useState } from 'react';
 import { api } from '../../api.ts';
 import { EditDialog } from '../../EditDialog.tsx';
+import { useFields } from '../../fields.tsx';
 import { ExamHistory } from './ExamHistory.tsx';
 import { byCategory } from './categories.ts';
-import { longDate } from './format.ts';
+import { deadlineChoices } from './deadlines.ts';
+import { longDate, shortDate, weekday } from './format.ts';
 import type { Next } from './ExamsHome.tsx';
 
 export type Change = ExamCommand['kind'];
@@ -29,23 +31,29 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
   const [typeId, setTypeId] = useState(exam.typeId);
   const [note, setNote] = useState(exam.note ?? '');
   const [reason, setReason] = useState('');
+  const [otherDate, setOtherDate] = useState(false);
   const version = useRef(exam.version);
+  const fields = useFields({ deadline: kind === 'reschedule' && !date && 'Escolha o novo prazo.' });
 
   function dateFor(change: Change): string {
     if (change === 'perform') return exam.scheduledOn && exam.scheduledOn < panel.today ? exam.scheduledOn : panel.today;
     if (change === 'schedule') return exam.scheduledOn && exam.scheduledOn >= panel.today ? exam.scheduledOn : panel.today;
     if (change === 'correct') return exam.performedOn ?? '';
-    // Prazo vencido não serve de ponto de partida.
-    return exam.dueOn && exam.dueOn >= panel.today ? exam.dueOn : '';
+    // O prazo começa sem escolha, para ninguém salvar uma data sem querer.
+    return '';
   }
   function choose(next: Change) {
     setKind(next);
     setDate(dateFor(next));
+    setOtherDate(false);
   }
   const people: [string, string][] = [...panel.professionals.map((item) => [`professional:${item.id}`, item.name] as [string, string]), ...panel.laboratories.map((item) => [`laboratory:${item.id}`, item.name] as [string, string])];
   // Quem foi desativado continua aparecendo como o responsável atual.
   if (!people.some(([key]) => key === exam.responsibleKey)) people.unshift([exam.responsibleKey, exam.responsible]);
   const types = panel.types.some((type) => type.id === exam.typeId) ? panel.types : [{ id: exam.typeId, name: exam.type, category: 'other' as const }, ...panel.types];
+
+  // Tipo desativado não vem na lista: vale contar dias úteis, o padrão do cadastro.
+  const deadlines = deadlineChoices(panel.today, panel.types.find((type) => type.id === exam.typeId)?.businessDays ?? true, panel.holidays);
 
   function command(): ExamCommand {
     if (kind === 'assign') {
@@ -64,7 +72,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
     correct: `Exame de ${pet.trim()} corrigido.`, cancel: `Exame de ${exam.pet} cancelado.`,
   };
   return (
-    <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} changed={pet !== exam.pet || typeId !== exam.typeId}
+    <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} fields={fields} changed={pet !== exam.pet || typeId !== exam.typeId || (kind === 'reschedule' && !!date)}
       onSaved={() => onDone(messages[kind], kind === 'perform' ? { undo: { id: exam.id, version: version.current, pet: exam.pet } } : undefined)}
       save={async () => { version.current = (await api<{ version: number }>('POST', '/api/exams/change', { id: exam.id, version: exam.version, command: command() }, organization.id)).version; }}>
       <div className="who"><strong>{exam.pet}</strong><span>{exam.type}, com {exam.responsible}</span></div>
@@ -77,8 +85,20 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
       {kind === 'perform' && <label>Quando foi feito<input type="date" required max={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
       {kind === 'schedule' && <label>Nova data marcada<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
       {kind === 'reschedule' && <>
-        <label>Novo prazo do resultado<input type="date" required min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>
-        <p className="hint">O tutor vê a nova data como previsão na página dele.</p>
+        <fieldset className="deadline" {...fields.mark('deadline')}><legend>Novo prazo do resultado</legend>
+          {exam.dueOn && <p className="hint">Prazo atual: {longDate(exam.dueOn)}</p>}
+          <div className="chips">
+            {deadlines.map((item) => (
+              <button key={item.date} type="button" aria-pressed={!otherDate && date === item.date} onClick={() => { setOtherDate(false); setDate(item.date); }}>
+                <span>{item.label}<small>{weekday(item.date)}, {shortDate(item.date)}</small></span>
+              </button>
+            ))}
+            <button type="button" aria-pressed={otherDate} onClick={() => { if (!otherDate) setDate(''); setOtherDate(true); }}><CalendarDays />Outra data</button>
+          </div>
+          {otherDate && <label>Escolha a data<input type="date" autoFocus min={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
+          {fields.note('deadline')}
+        </fieldset>
+        <p className="hint" aria-live="polite">{date ? <>O tutor vai ver a previsão: <strong>{longDate(date)}</strong>.</> : 'O tutor vê a nova data como previsão na página dele.'}</p>
       </>}
       {kind === 'assign' && <label>Quem vai enviar o resultado
         <select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
