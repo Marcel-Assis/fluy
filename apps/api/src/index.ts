@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import { handle } from './app.ts';
 import { supabaseAuth } from './core/auth.ts';
+import { r2Copies, runBackup, type Bucket } from './core/backup.ts';
 import { supabaseFiles } from './core/files.ts';
 import { Refusal } from './core/http.ts';
 import { resendMailer } from './core/mail.ts';
@@ -19,8 +20,13 @@ export interface Env {
   APP_URL?: string;
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
+  // Balde privado das cópias de segurança. Sem ele, nada é copiado e o alerta dispara.
+  BACKUPS?: Bucket;
   LOGIN_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
+
+/** Limpeza e avisos, às 7h de Brasília. */
+const dailyCron = '0 10 * * *';
 
 const unavailable = () => { throw new Refusal(503, 'O sistema ainda não foi configurado.'); };
 
@@ -45,10 +51,14 @@ function servicesOf(env: Env): Services {
 
 export default {
   fetch: (request: Request, env: Env): Promise<Response> => handle(request, servicesOf(env), (asset) => env.ASSETS.fetch(asset)),
-  /** Tarefa diária, no horário de wrangler.jsonc. */
-  async scheduled(_event: unknown, env: Env): Promise<void> {
+  /** Tarefas nos horários de wrangler.jsonc: a de cada hora é só da cópia de segurança. */
+  async scheduled(event: { cron: string }, env: Env): Promise<void> {
     const { APP_URL: address, RESEND_API_KEY: key, MAIL_FROM: from } = env;
     const services = servicesOf(env);
+    if (event.cron !== dailyCron) {
+      if (env.HYPERDRIVE && env.BACKUPS) await runBackup(services, r2Copies(env.BACKUPS));
+      return;
+    }
     // A limpeza não pode impedir os avisos, nem o contrário.
     if (env.HYPERDRIVE) await purgeExpired(services).catch(() => console.error('Falha na limpeza diária'));
     if (address && key && from) await sendDailyNotices(services, resendMailer(key, from), address);

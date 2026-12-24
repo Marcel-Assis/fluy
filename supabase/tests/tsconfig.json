@@ -1,1 +1,1 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"], "noEmit": true }, "include": ["*.ts", "../../scripts/demo-local.ts"] }
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"], "noEmit": true }, "include": ["*.ts", "../../scripts/demo-local.ts", "../../scripts/restore.ts"] }

@@ -11,12 +11,12 @@ const refusals: Record<string, [number, ErrorCode]> = {
   '22023': [400, 'invalid'],
 };
 
-/** Uma transação com o papel restrito. O contexto de equipe, quando há, vale só dentro dela. */
-export async function transaction<T>(services: Services, work: (db: Queryable) => Promise<T>): Promise<T> {
+/** Uma transação com o papel restrito. O contexto de equipe, quando há, vale só dentro dela. Só a cópia de segurança usa o outro papel. */
+export async function transaction<T>(services: Services, work: (db: Queryable) => Promise<T>, role: 'fluy_api' | 'fluy_backup' = 'fluy_api'): Promise<T> {
   const db = await services.connect();
   try {
     await db.query('begin');
-    await db.query('set local role fluy_api');
+    await db.query(`set local role ${role}`);
     const result = await work(db);
     await db.query('commit');
     return result;

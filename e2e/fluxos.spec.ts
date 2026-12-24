@@ -146,6 +146,9 @@ test('nas pendências, a recepção escolhe o que houve no contato e envia o res
 test('a administração cria o acesso de um médico, que troca a senha e só vê os próprios exames', async ({ page, browser }) => {
   await signIn(page, 'camila@exemplo.test');
   await page.getByRole('button', { name: 'Configurações' }).click();
+  await page.getByRole('button', { name: 'Clínica', exact: true }).click();
+  await expect(page.getByText('Em dia. Cadastros, laudos e imagens são copiados sozinhos')).toBeVisible();
+  await page.getByRole('button', { name: 'Equipe', exact: true }).click();
   await page.getByRole('button', { name: 'Nova pessoa' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nome').fill('Dra. Elisa Prado');

@@ -1,6 +1,7 @@
 import { isUsername, loginEmail } from '@fluy/contracts/login';
 import { isPermission } from '@fluy/contracts/permissions';
 import { normalizeContactPhone } from '@fluy/contracts/phone';
+import { backupStatus } from './backup.ts';
 import { readJson, Refusal } from './http.ts';
 import type { Route } from './router.ts';
 import type { Queryable } from './services.ts';
@@ -11,7 +12,9 @@ const userByEmail = async (db: Queryable, email: string) => ((await db.query('se
 const taken = () => new Refusal(409, 'Este usuário já existe. Escolha outro, por exemplo com um número no final.', 'invalid');
 
 export const administrationRoutes: readonly Route[] = [
-  staffRoute('GET', '/api/settings', 'core.manage', async (db) => (await db.query('select core.administration() as r')).rows[0]!.r),
+  staffRoute('GET', '/api/settings', 'core.manage', async (db) => ({
+    ...((await db.query('select core.administration() as r')).rows[0]!.r as object), backup: await backupStatus(db),
+  })),
   staffRoute('POST', '/api/settings/organization', 'core.manage', async (db, request) => {
     const { name, brandColor, shareCustomers, privacyNotice } = await readJson(request);
     await db.query('select core.save_organization($1, $2, $3, $4)', [name, brandColor ?? null, shareCustomers === true, privacyNotice ?? null]);

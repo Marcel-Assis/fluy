@@ -13,6 +13,7 @@ import { beforeLeaving, Unsaved } from '../unsaved.tsx';
 import { AccessCard, type Access } from './AccessCard.tsx';
 import { EditPerson, RemovePerson, ResetPassword, roleOf } from './People.tsx';
 import { suggestedPrivacy } from '../privacy.ts';
+import { BackupStatus } from './BackupStatus.tsx';
 import { TutorAddress } from './TutorAddress.tsx';
 
 function EditUnit({ unit, organizationId, ...rest }: EditProps & { unit?: UnitSettings | undefined }) {
@@ -130,7 +131,7 @@ export function Settings({ start, user, organizationId, onChanged, onSignedOut }
       {tab === 'units' && <Records title="Unidades" icon={MapPin} add="Nova unidade" onAdd={() => setEditing({ kind: 'unit' })} empty="Nenhuma unidade. Cadastre pelo menos uma para registrar exames."
         items={units.map((item) => ({ key: item.id, name: item.name, detail: item.phone ? `WhatsApp ${formatPhone(item.phone)}` : 'Sem WhatsApp para os tutores', off: !item.active, open: () => setEditing({ kind: 'unit', item }) }))} />}
       {tab === 'exams' && <ExamSettings settings={exams} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} />}
-      {tab === 'clinic' && <><Clinic settings={settings} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} /><TutorAddress organization={settings.name} /></>}
+      {tab === 'clinic' && <><Clinic settings={settings} organizationId={organizationId} onSaved={saved} onSignedOut={onSignedOut} /><BackupStatus backup={settings.backup} /><TutorAddress organization={settings.name} /></>}
       {access && !editing && <AccessCard access={access} organization={settings.name} onClose={() => setAccess(undefined)} />}
       {editing?.kind === 'person' && <EditPerson {...props} onAccess={setAccess} onExisting={() => setNotice('Pessoa incluída na equipe. Ela já usa o Fluy em outra clínica e entra com a senha que já tem.')} person={editing.item} units={units} professionals={exams.professionals} self={editing.item?.id === user}
         onPassword={() => editing.item && setEditing({ kind: 'password', item: editing.item })} onRemove={() => editing.item && setEditing({ kind: 'remove', item: editing.item })} />}

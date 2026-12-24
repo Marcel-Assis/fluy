@@ -120,6 +120,8 @@ export interface PersonSettings {
 }
 export interface OrganizationSettings {
   name: string; brandColor: string | null; shareCustomers: boolean; privacyNotice: string | null; units: UnitSettings[]; people: PersonSettings[];
+  /** Última cópia de segurança do banco. `late`: a cópia do banco ou de algum arquivo está atrasada. */
+  backup: { copiedAt: string | null; late: boolean };
 }
 export type ExamCategory = 'imaging' | 'heart' | 'blood' | 'hormones' | 'urine_stool' | 'infections' | 'tissue' | 'skin' | 'eyes' | 'other';
 export interface TypeSettings { id: string; name: string; days: number; businessDays: boolean; active: boolean; category: ExamCategory }

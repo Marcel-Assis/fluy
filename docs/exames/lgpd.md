@@ -28,7 +28,7 @@ A clínica recebe o pedido, confirma que é o próprio tutor e resolve na ficha 
 - **Exclusão:** “Apagar dados”, só para a administração. Leva cadastro, pets, exames, arquivos, conversas e acessos. A auditoria guarda quem apagou, quando e o motivo, sem dados do tutor. Antes, a clínica guarda fora do Fluy o que a lei obriga a manter; se precisar manter, explica o motivo ao tutor em vez de apagar (art. 16, I).
 - **Prazo:** responder logo. Para a declaração completa a lei dá 15 dias (art. 19, II).
 
-Cópias de segurança feitas antes da exclusão continuam com os dados até vencerem. Ao restaurar uma, repetir as exclusões registradas depois dela.
+As [cópias de segurança](copia-de-seguranca.md) feitas antes da exclusão continuam com os dados até vencerem, em 30 dias. A recuperação de uma cópia antiga repete as exclusões registradas nas mais novas.
 
 ## Se houver um vazamento ou acesso indevido
 1. **Conter:** desativar a conta envolvida em Configurações; trocar as chaves do Supabase e da Cloudflare se elas puderem ter vazado; liberar senha nova aos tutores atingidos.
@@ -43,12 +43,12 @@ Clínicas separadas no banco, cada médico só com os próprios exames, senhas g
 ## Limites conhecidos
 - **Primeiro acesso do tutor:** até ele criar a senha, quem souber o WhatsApp e o CPF entra no lugar dele, inclusive quem fez o cadastro. Se isso acontecer, o tutor não consegue criar a senha e avisa a clínica, que libera outra e encerra os acessos abertos.
 - **Leitura de laudos pela equipe** não fica na auditoria.
-- **Cópia de segurança automática** não existe no plano gratuito.
+- **Cópias de segurança** podem ser abertas por quem administra a conta da Cloudflare.
 
 ## Falta antes do primeiro dado real
 - [ ] Contrato entre Fluy e clínica com cláusulas de operador, suboperadores e transferência internacional.
 - [ ] Aviso de privacidade lido e aprovado por quem responde pela clínica.
 - [ ] Contato da clínica preenchido em cada unidade, para os pedidos dos tutores.
 - [ ] Prazo de guarda dos exames definido pela clínica.
-- [ ] Cópia de segurança do banco e dos arquivos, com restauração ensaiada.
+- [ ] Recuperação da [cópia de segurança](copia-de-seguranca.md) ensaiada em um projeto Supabase de verdade.
 - [ ] Planos pagos, domínio e repositório privado, nos momentos definidos pelo fundador.
