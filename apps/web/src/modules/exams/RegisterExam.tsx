@@ -1,14 +1,15 @@
-import type { KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
+import type { ExamCategory, KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
 import { formatCpf, normalizeCpf } from '@fluy/contracts/document';
 import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
-import { Search } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, CircleCheck, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
 import { useFields } from '../../fields.tsx';
 import { PhoneInput } from '../../PhoneInput.tsx';
 import { remember, remembered } from '../../remember.ts';
-import { longDate, plain } from './format.ts';
+import { byCategory, searchTypes } from './categories.ts';
+import { longDate } from './format.ts';
 
 interface Props {
   organization: Organization;
@@ -24,28 +25,43 @@ const another = 'another';
 const fewTypes = 8;
 const frequentTypes = 6;
 
-/** Com muitos tipos, mostra os mais usados e os escolhidos; os outros aparecem na busca. */
+/** Com muitos tipos: os mais usados, a busca e as categorias. Os escolhidos ficam sempre à vista. */
 function TypeChoice({ types, chosen, onChange }: { types: Panel['types']; chosen: string[]; onChange: (chosen: string[]) => void }) {
   const [term, setTerm] = useState('');
+  const [category, setCategory] = useState<ExamCategory>();
+  const list = useRef<HTMLDivElement>(null);
   const many = types.length > fewTypes;
-  const wanted = plain(term.trim());
-  const listed = !many ? types
-    : wanted ? types.filter((type) => plain(type.name).includes(wanted)).slice(0, fewTypes)
-      : [...types].sort((a, b) => b.uses - a.uses).slice(0, frequentTypes);
+  const used = types.filter((type) => type.uses).sort((a, b) => b.uses - a.uses).slice(0, frequentTypes);
+  const groups = byCategory(types);
+  const open = groups.find((item) => item.id === category);
+  const wanted = !!term.trim();
+  const listed = !many ? types : wanted ? searchTypes(types, term).slice(0, fewTypes) : open ? open.items : used;
   const toggle = (id: string) => { onChange(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id]); setTerm(''); };
+  const show = (next?: ExamCategory) => { setCategory(next); list.current?.focus(); };
+  const chip = (type: Panel['types'][number]) => {
+    const on = chosen.includes(type.id);
+    return <button key={type.id} type="button" aria-pressed={on} onClick={() => toggle(type.id)}>{on && <Check />}{type.name}</button>;
+  };
+  if (!many) return <div className="chips">{types.map(chip)}</div>;
+  const apart = types.filter((type) => chosen.includes(type.id) && !listed.includes(type));
   return (
     <>
-      {many && (
-        <label className="search">{wanted ? 'Resultado da busca' : types.some((type) => type.uses) ? 'Mais usados, ou busque pelo nome' : 'Busque pelo nome'}
-          <span className="with-icon"><Search /><input type="search" autoComplete="off" placeholder="Nome do exame" value={term} onChange={(event) => setTerm(event.target.value)}
-            // Enter escolhe o único encontrado, em vez de enviar o formulário.
-            onKeyDown={(event) => { if (event.key !== 'Enter') return; event.preventDefault(); if (wanted && listed.length === 1 && !chosen.includes(listed[0]!.id)) toggle(listed[0]!.id); }} /></span>
-        </label>
-      )}
-      <div className="chips">
-        {types.filter((type) => listed.includes(type) || chosen.includes(type.id)).map((type) => <button key={type.id} type="button" aria-pressed={chosen.includes(type.id)} onClick={() => toggle(type.id)}>{type.name}</button>)}
+      {apart.length > 0 && <div className="chips" role="group" aria-label="Exames escolhidos">{apart.map(chip)}</div>}
+      <span className="with-icon"><Search /><input type="search" autoComplete="off" aria-label="Buscar exame" placeholder="Buscar. Ex.: hemograma, raio x" value={term} onChange={(event) => setTerm(event.target.value)}
+        // Enter escolhe o único encontrado, em vez de enviar o formulário.
+        onKeyDown={(event) => { if (event.key !== 'Enter') return; event.preventDefault(); if (wanted && listed.length === 1 && !chosen.includes(listed[0]!.id)) toggle(listed[0]!.id); }} /></span>
+      <div ref={list} className="stack" tabIndex={-1}>
+        {!wanted && open && <div className="type-head"><strong><open.icon />{open.name}</strong><button type="button" className="link" onClick={() => show()}><ChevronLeft />Voltar</button></div>}
+        {!wanted && !open && used.length > 0 && <p className="hint">Mais usados</p>}
+        {listed.length > 0 && <div className="chips">{listed.map(chip)}</div>}
+        {wanted && !listed.length && <p className="hint" role="status">Nenhum exame com este nome. Tente outra palavra ou apague a busca para ver as categorias.</p>}
+        {!wanted && !open && (
+          <>
+            <p className="hint">{used.length ? 'Todos os exames' : 'Escolha uma categoria'}</p>
+            <div className="types">{groups.map(({ id, name, icon: Icon }) => <button key={id} type="button" onClick={() => show(id)}><Icon />{name}</button>)}</div>
+          </>
+        )}
       </div>
-      {wanted && !listed.length && <p className="hint" role="status">Nenhum tipo de exame com este nome.</p>}
     </>
   );
 }
@@ -191,7 +207,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
       const pet = typingPet ? petName.trim() : customer!.pets.find((item) => item.id === petId)!.name;
       const due = result.exams.map((exam) => exam.due_on).filter((day) => day !== null).sort()[0];
       remember(`unit.${organization.id}`, unit);
-      onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` Primeiro prazo: ${longDate(due)}.` : ''}`, result.exams[0]!.id);
+      onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` ${result.exams.length > 1 ? 'Primeiro prazo' : 'Prazo'}: ${longDate(due)}.` : ''}`, result.exams[0]!.id);
     } catch (failure) {
       setBusy(false);
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
@@ -269,16 +285,17 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         <fieldset {...mark('types')}><legend>Exame</legend>
           {panel.types.length ? (
             <TypeChoice types={panel.types} chosen={types} onChange={setTypes} />
-          ) : <p>Nenhum tipo de exame cadastrado. {organization.permissions.includes('core.manage') ? 'Inclua o primeiro em Configurações, Exames.' : 'Peça a quem administra a clínica.'}</p>}
+          ) : <p>Nenhum tipo de exame cadastrado. {organization.permissions.includes('core.manage') ? 'Inclua o primeiro em Configurações, Tipos de exame.' : 'Peça a quem administra a clínica.'}</p>}
           {note('types')}
         </fieldset>
-        {more && (
-          <>
-            {performed && <label>Data do exame<input {...mark('day')} type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} />{note('day')}</label>}
-            <label className="check"><input type="checkbox" checked={!performed} onChange={(event) => setPerformed(!event.target.checked)} />O exame ainda não foi feito</label>
-            {!performed && <label>Data marcada<input {...mark('scheduled')} type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} />{note('scheduled')}</label>}
-          </>
-        )}
+        <fieldset><legend>O exame já foi feito?</legend>
+          <div className="chips">
+            <button type="button" aria-pressed={performed} onClick={() => setPerformed(true)}><CircleCheck />Já foi feito</button>
+            <button type="button" aria-pressed={!performed} onClick={() => setPerformed(false)}><CalendarDays />Ainda vai ser feito</button>
+          </div>
+        </fieldset>
+        {!performed && <label>Data marcada<input {...mark('scheduled')} type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} />{note('scheduled')}</label>}
+        {more && performed && <label>Data do exame<input {...mark('day')} type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} />{note('day')}</label>}
         {(askResponsible || more) && (
           <label>{performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'}
             <select {...mark('responsible')} value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
@@ -292,9 +309,9 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
             {note('sender')}
           </label>
         )}
-        {!more && (
+        {!more && (performed || !askResponsible) && (
           <div className="defaults">
-            <p className="hint">{['Feito hoje', !askResponsible && `por ${panel.professionals.find((item) => `professional:${item.id}` === responsible)?.name}`].filter(Boolean).join(' ')}{!askUnit && organization.units.length > 1 && `, ${organization.units.find((item) => item.id === unit)?.name}`}.</p>
+            <p className="hint">{[performed ? 'Feito hoje' : 'Responsável:', !askResponsible && `${performed ? 'por ' : ''}${panel.professionals.find((item) => `professional:${item.id}` === responsible)?.name}`].filter(Boolean).join(' ')}{!askUnit && organization.units.length > 1 && `, ${organization.units.find((item) => item.id === unit)?.name}`}.</p>
             <button type="button" className="link" onClick={() => setMore(true)}>Mudar</button>
           </div>
         )}
