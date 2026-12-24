@@ -248,7 +248,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
             {!cpf && (withoutCpf || note('cpf')) && <label className="check"><input type="checkbox" checked={withoutCpf} onChange={(event) => setWithoutCpf(event.target.checked)} />Registrar sem o CPF desta vez</label>}
             {!!searchCpf && sameCpf?.cpf === searchCpf && sameCpf.found.map((item) => (
               <div key={item.id} className="same-cpf" role="status">
-                <p>Este CPF já é de <strong>{item.name ?? (item.pets.length ? `tutor de ${item.pets.map((pet) => pet.name).join(', ')}` : 'outro cadastro')}</strong>, com o WhatsApp <strong>{formatPhone(item.phone)}</strong>.</p>
+                <p>Este CPF já é {!item.name && item.pets.length ? 'do tutor de' : 'de'} <strong>{item.name ?? (item.pets.map((pet) => pet.name).join(', ') || 'outro cadastro')}</strong>, com o WhatsApp <strong>{formatPhone(item.phone)}</strong>.</p>
                 <button type="button" className="secondary" disabled={busy} onClick={() => setPhone(formatPhone(item.phone))}>Usar este WhatsApp</button>
                 {organization.permissions.includes('core.customers')
                   ? <button type="button" className="secondary" disabled={busy} onClick={() => changePhone(item.id)}>Trocar para {formatPhone(validPhone!)}</button>
