@@ -35,8 +35,8 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 
 ## Ligar em um projeto Supabase
 As tabelas e regras foram criadas e conferidas no projeto de teste; login, arquivos e API ainda não foram testados nele. Passo a passo em [publicar o ambiente de teste](../docs/publicacao-teste.md). O que o código espera:
-- E-mail de nova senha: o link do modelo precisa ser `{{ .SiteURL }}/senha#recovery:{{ .TokenHash }}`. O convite não sai por e-mail: a administração copia o link. O cadastro aberto fica desligado: só entra quem foi convidado.
-- Primeira pessoa de cada clínica: criar a conta no painel do Supabase e rodar, como dono do banco, o SQL abaixo. As demais são convidadas em Configurações.
+- E-mail de nova senha: o link do modelo precisa ser `{{ .SiteURL }}/senha#recovery:{{ .TokenHash }}`. O cadastro aberto fica desligado: contas são criadas pela administração, com senha provisória, pela chave `SUPABASE_SECRET_KEY`.
+- Primeira pessoa de cada clínica: criar a conta no painel do Supabase e rodar, como dono do banco, o SQL abaixo. As demais são criadas em Configurações.
 ```sql
 begin;
 with clinic as (insert into core.organizations (name) values ('Clínica Exemplo') returning id),

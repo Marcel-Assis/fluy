@@ -1,6 +1,7 @@
 import type { Session } from '@fluy/contracts/api';
+import { isUsername, loginEmail, loginOf } from '@fluy/contracts/login';
 import { minimumPassword } from '@fluy/contracts/permissions';
-import type { Tokens } from './auth.ts';
+import type { Account, Tokens } from './auth.ts';
 import { transaction } from './database.ts';
 import { json, readJson, Refusal } from './http.ts';
 import type { Route } from './router.ts';
@@ -27,7 +28,7 @@ function writeCookies(response: Response, tokens: Tokens | null): Response {
   return response;
 }
 
-async function authenticate(request: Request, services: Services): Promise<{ user: string; renewed: Tokens | null }> {
+async function authenticate(request: Request, services: Services): Promise<{ user: Account; renewed: Tokens | null }> {
   const access = readCookie(request, accessCookie);
   const current = access && (await services.auth.user(access));
   if (current) return { user: current, renewed: null };
@@ -36,6 +37,17 @@ async function authenticate(request: Request, services: Services): Promise<{ use
   const user = renewed && (await services.auth.user(renewed.access));
   if (!user) throw new Refusal(401, 'Entre de novo para continuar.', 'signed_out');
   return { user, renewed };
+}
+
+/** A sessão renovada precisa chegar ao navegador mesmo se a operação for recusada: o código antigo já foi gasto. */
+async function keepSession(renewed: Tokens | null, respond: () => Promise<Response>): Promise<Response> {
+  if (!renewed) return respond();
+  try {
+    return writeCookies(await respond(), renewed);
+  } catch (error) {
+    if (error instanceof Refusal) return writeCookies(json({ error: error.message, code: error.code }, error.status), renewed);
+    throw error;
+  }
 }
 
 /** Rota de equipe: confere login, empresa e permissão antes de qualquer consulta. */
@@ -48,9 +60,10 @@ export function staffRoute<P = undefined>(
   return {
     method, path,
     async handle(request, services) {
-      const { user, renewed } = await authenticate(request, services);
+      const { user: { id: user, temporary }, renewed } = await authenticate(request, services);
       const organization = request.headers.get('x-fluy-organization') ?? '';
       const respond = async () => {
+        if (temporary) throw new Refusal(403, 'Crie a sua senha para continuar.', 'denied');
         const prepared = (await prepare?.(request, services)) as P;
         const result = await transaction(services, async (db) => {
           await db.query('select core.set_staff_context($1, $2)', [organization, user]);
@@ -59,21 +72,22 @@ export function staffRoute<P = undefined>(
         });
         return result instanceof Response ? result : json(result);
       };
-      if (!renewed) return respond();
-      // A sessão renovada precisa chegar ao navegador mesmo se a operação for recusada: o código antigo já foi gasto.
-      try {
-        return writeCookies(await respond(), renewed);
-      } catch (error) {
-        if (error instanceof Refusal) return writeCookies(json({ error: error.message, code: error.code }, error.status), renewed);
-        throw error;
-      }
+      return keepSession(renewed, respond);
     },
   };
 }
 
-async function sessionOf(services: Services, user: string): Promise<Session> {
-  const { rows } = await transaction(services, (db) => db.query('select core.staff_organizations($1) as list', [user]));
-  return { user, organizations: rows[0]!.list as Session['organizations'] };
+async function sessionOf(services: Services, { id, email, temporary }: Account): Promise<Session> {
+  const { rows } = await transaction(services, (db) => db.query('select core.staff_organizations($1) as list', [id]));
+  return { user: id, login: loginOf(email), mustChangePassword: temporary, organizations: rows[0]!.list as Session['organizations'] };
+}
+
+// Regra igual para toda senha nova. O limite de 72 é do servidor de login.
+export function validPassword(password: unknown): string {
+  if (typeof password !== 'string' || password.length < minimumPassword || password.length > 72) {
+    throw new Refusal(400, `A senha precisa ter de ${minimumPassword} a 72 caracteres.`, 'invalid');
+  }
+  return password;
 }
 
 async function limitAttempts(request: Request, services: Services): Promise<void> {
@@ -93,13 +107,14 @@ export const sessionRoutes: readonly Route[] = [
     method: 'POST', path: '/api/session',
     async handle(request, services) {
       await limitAttempts(request, services);
-      const { email, password } = await readJson(request);
-      if (typeof email !== 'string' || typeof password !== 'string' || !email || !password || email.length > 254 || password.length > 256) {
-        throw new Refusal(400, 'Informe e-mail e senha.', 'invalid');
+      const { login, password } = await readJson(request);
+      if (typeof login !== 'string' || typeof password !== 'string' || !login || !password || login.length > 254 || password.length > 256) {
+        throw new Refusal(400, 'Informe usuário e senha.', 'invalid');
       }
-      const tokens = await services.auth.signIn(email.trim(), password);
+      const email = loginEmail(login);
+      const tokens = email && (await services.auth.signIn(email, password));
       const user = tokens && (await services.auth.user(tokens.access));
-      if (!user) throw new Refusal(401, 'E-mail ou senha incorretos.', 'signed_out');
+      if (!user) throw new Refusal(401, 'Usuário ou senha incorretos.', 'signed_out');
       return writeCookies(json(await sessionOf(services, user)), tokens);
     },
   },
@@ -118,7 +133,8 @@ export const sessionRoutes: readonly Route[] = [
       const { email } = await readJson(request);
       await limitAttempts(request, services);
       if (typeof email !== 'string' || !email || email.length > 254) throw new Refusal(400, 'Informe o e-mail.', 'invalid');
-      await services.auth.recover(email.trim());
+      const address = loginEmail(email);
+      if (address && !isUsername(address)) await services.auth.recover(address);
       // A mesma resposta com ou sem conta.
       return json({ ok: true });
     },
@@ -126,16 +142,33 @@ export const sessionRoutes: readonly Route[] = [
   {
     method: 'POST', path: '/api/password',
     async handle(request, services) {
-      const { kind, code, password } = await readJson(request);
+      const { code, password } = await readJson(request);
       await limitAttempts(request, services);
       // Conferido antes, porque o código do e-mail só serve uma vez.
-      if (typeof password !== 'string' || password.length < minimumPassword || password.length > 72) {
-        throw new Refusal(400, `A senha precisa ter de ${minimumPassword} a 72 caracteres.`, 'invalid');
-      }
-      const valid = (kind === 'invite' || kind === 'recovery') && typeof code === 'string' && code.length <= 200;
-      const tokens = valid ? await services.auth.setPassword(kind, code, password) : null;
+      const chosen = validPassword(password);
+      const tokens = typeof code === 'string' && code.length <= 200 ? await services.auth.setPassword(code, chosen) : null;
       if (!tokens) throw new Refusal(400, 'Este link venceu ou já foi usado. Peça outro em "Esqueci a senha".', 'invalid');
       return writeCookies(json({ ok: true }), tokens);
+    },
+  },
+  {
+    // A própria pessoa troca a senha. Com a provisória, que ela acabou de usar para entrar, a atual não é pedida de novo.
+    method: 'POST', path: '/api/password/change',
+    async handle(request, services) {
+      const { current, password } = await readJson(request);
+      await limitAttempts(request, services);
+      const { user, renewed } = await authenticate(request, services);
+      const changed = await keepSession(renewed, async () => {
+        const chosen = validPassword(password);
+        if (!user.temporary && (typeof current !== 'string' || !current || current.length > 256 || !(await services.auth.signIn(user.email, current)))) {
+          throw new Refusal(400, 'A senha atual não confere.', 'invalid');
+        }
+        if (await services.auth.signIn(user.email, chosen)) throw new Refusal(400, 'Escolha uma senha diferente da atual.', 'invalid');
+        if (!(await services.auth.update(user.id, { password: chosen, temporary: false }))) throw new Refusal(400, 'Esta senha não foi aceita. Escolha outra.', 'invalid');
+        return json({ ok: true });
+      });
+      // A troca encerra todas as sessões, inclusive esta: a pessoa continua com uma nova.
+      return changed.ok ? writeCookies(json({ ok: true }), await services.auth.signIn(user.email, password as string)) : changed;
     },
   },
 ];

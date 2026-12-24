@@ -56,7 +56,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 
 ## Etapa 6 — administração da clínica
 - Em Configurações, para quem tem `core.manage`: equipe (convite, função, permissões e unidades), unidades, tipos de exame e prazos, profissionais, laboratórios, feriados, nome, cor e compartilhamento de cadastros entre unidades.
-- Convite e nova senha por link que a administração copia e envia, porque não há domínio para e-mail na fase de testes. "Esqueci a senha" continua por e-mail e depende de configurar os modelos no Supabase.
+- Substituído na etapa 10: convite e nova senha por link que a administração copiava e enviava, porque não há domínio para e-mail na fase de testes. "Esqueci a senha" continua por e-mail e depende de configurar os modelos no Supabase.
 - Ninguém tira o próprio acesso de administração, e a clínica sempre tem uma unidade ativa.
 
 ## Quem vê cada exame
@@ -85,7 +85,17 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Clínica nova mostra os primeiros passos a quem administra. A aba “Clínica” pergunta antes de sair com mudanças não salvas.
 - Testes locais das 8 menores em 23/12/2026: `npm run check` (21 de 21), `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels. Faltam aplicar no banco de teste, com ok do fundador e antes de publicar: `20261223120000_undo_perform` e `20261223140000_code_wait`.
 
-## Etapa 10 — acesso do tutor
+## Etapa 10 — contas da equipe
+- Pedido do fundador em 24/12/2026: a administração cria usuário e senha para médicos e recepcionistas, com permissões, e pode trocar a senha, editar e apagar. Substitui o convite por link.
+- A pessoa entra com um usuário, como `camila.souza`, ou com o e-mail. O usuário é único em todo o Fluy e vira um endereço interno `.invalid`, que não recebe mensagens (`packages/contracts/src/login.ts`).
+- A senha criada pela administração é provisória: a API recusa tudo até a pessoa criar a própria. A marca fica nos metadados da conta no Supabase Auth.
+- Em “Conta”, cada pessoa troca a própria senha informando a atual. Toda troca encerra as sessões abertas.
+- Desativar é reversível. Apagar tira da equipe, encerra a conta se ela não serve a outra clínica e libera o usuário; exames e auditoria continuam com o nome de quem fez. Nos dois casos, os exames em aberto podem passar para outro profissional.
+- Uma clínica não troca senha nem usuário de quem também trabalha em outra. Ninguém apaga a si mesmo nem perde o próprio acesso de administração.
+- Limite conhecido: quem entra só com usuário não recebe o aviso diário nem recupera a senha por e-mail; pede uma nova à administração.
+- Testes locais em 24/12/2026: `npm run check` (25 de 25), `npm run test:db` (42 de 42) e o percurso no Chrome em 1280 e 390 pixels. As contas foram testadas com login de mentira, não com o Supabase real. Falta aplicar no banco de teste, com ok do fundador e antes de publicar: `20261224130000_team_accounts`.
+
+## Etapa 11 — acesso do tutor
 - Pedido do fundador em 24/12/2026: cobrir as nuances do acesso do tutor, tendo os concorrentes como guia. Referências lidas em 24/12/2026, só nas páginas públicas: [VetSoft](https://www.vetsoft.com.br/area-tutor), [SimplesVet](https://suporte.simples.vet/pt-BR/articles/741798-quais-informacoes-meus-clientes-poderao-visualizar-no-portal-simplespet), [Vello](https://software.idexx.com/vello), [Instinct](https://instinct.vet/blog/instinct-portal-introduction/) e [Diagno Prime](https://diagnoprime.com.br/exames-online). Nenhum produto foi testado.
 - O laudo abre direto do servidor, com nome de arquivo, e as imagens só são baixadas quando chegam perto da tela. Antes, tudo era baixado inteiro ao abrir a página.
 - “Enviar laudo a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.

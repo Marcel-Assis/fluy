@@ -1,21 +1,28 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { usernameDomain } from '@fluy/contracts/login';
 import { Refusal } from './http.ts';
 
 export interface Tokens { access: string; refresh: string }
-export type PasswordCode = 'invite' | 'recovery';
+/** `temporary`: a senha foi definida pela administração e precisa ser trocada pela própria pessoa. */
+export interface Account { id: string; email: string; temporary: boolean }
 export interface AuthClient {
   signIn(email: string, password: string): Promise<Tokens | null>;
   refresh(token: string): Promise<Tokens | null>;
   /** Pergunta ao servidor de login a cada pedido, para que uma conta bloqueada perca o acesso logo. */
-  user(access: string): Promise<string | null>;
+  user(access: string): Promise<Account | null>;
   signOut(access: string): Promise<void>;
-  /** Cria a conta e devolve o código do link de convite, que a administração envia. Nulo se a pessoa já tem conta com senha. */
-  invite(email: string): Promise<{ user: string; code: string } | null>;
-  /** Código do link de nova senha, para a administração enviar a alguém da equipe. */
-  passwordCode(email: string): Promise<string | null>;
+  /** Cria a conta com senha provisória. Nulo se o endereço já tem conta ou a senha foi recusada. */
+  create(email: string, password: string): Promise<string | null>;
+  /** Muda o endereço ou a senha. Trocar a senha encerra todas as sessões da pessoa. Falso se foi recusado. */
+  update(user: string, change: { email?: string; password?: string; temporary?: boolean }): Promise<boolean>;
+  /** Desfaz uma conta recém-criada que não chegou a entrar na equipe. */
+  discard(user: string): Promise<void>;
+  /** Encerra a conta de quem saiu. Ela não é apagada, porque o histórico aponta para ela; o endereço fica livre. */
+  retire(user: string): Promise<boolean>;
   /** Manda o e-mail de nova senha, se a conta existir. */
   recover(email: string): Promise<void>;
   /** Troca o código do e-mail pela senha nova. Nulo se o código venceu, já foi usado ou a senha foi recusada. */
-  setPassword(kind: PasswordCode, code: string, password: string): Promise<Tokens | null>;
+  setPassword(code: string, password: string): Promise<Tokens | null>;
 }
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -42,31 +49,36 @@ export function supabaseAuth(url: string, publishableKey: string, secretKey?: st
   const tokens = (data: Record<string, unknown> | null): Tokens | null =>
     typeof data?.access_token === 'string' && typeof data.refresh_token === 'string'
       ? { access: data.access_token, refresh: data.refresh_token } : null;
-  // Gera o link sem mandar e-mail.
-  const generateLink = (type: PasswordCode, email: string) => {
+  const admin = (path: string, method: string, body: object) => {
     if (!secretKey) throw new Refusal(503, 'O sistema ainda não foi configurado.');
-    return call('admin/generate_link', secretKey, { type, email }, 'POST', secretKey);
+    return call(`admin/users${path}`, secretKey, body, method, secretKey);
   };
+  const update: AuthClient['update'] = async (user, { email, password, temporary }) => !!(await admin(`/${user}`, 'PUT', {
+    ...(email && { email, email_confirm: true }), ...(password && { password }), ...(temporary !== undefined && { app_metadata: { temporary_password: temporary } }),
+  }));
   return {
     signIn: async (email, password) => tokens(await call('token?grant_type=password', undefined, { email, password })),
     refresh: async (token) => tokens(await call('token?grant_type=refresh_token', undefined, { refresh_token: token })),
     user: async (access) => {
-      const id = (await call('user', access))?.id;
-      return typeof id === 'string' && uuid.test(id) ? id : null;
+      const found = await call('user', access);
+      if (typeof found?.id !== 'string' || !uuid.test(found.id)) return null;
+      return { id: found.id, email: String(found.email ?? ''), temporary: (found.app_metadata as { temporary_password?: unknown } | undefined)?.temporary_password === true };
     },
     signOut: async (access) => { await call('logout?scope=local', access, {}); },
-    invite: async (email) => {
-      const made = await generateLink('invite', email);
-      return typeof made?.id === 'string' && uuid.test(made.id) && typeof made.hashed_token === 'string' ? { user: made.id, code: made.hashed_token } : null;
+    create: async (email, password) => {
+      // O endereço já entra confirmado: nenhum e-mail sai.
+      const id = (await admin('', 'POST', { email, password, email_confirm: true, app_metadata: { temporary_password: true } }))?.id;
+      return typeof id === 'string' && uuid.test(id) ? id : null;
     },
-    passwordCode: async (email) => {
-      const code = (await generateLink('recovery', email))?.hashed_token;
-      return typeof code === 'string' ? code : null;
-    },
+    update,
+    discard: async (user) => { await admin(`/${user}`, 'DELETE', {}); },
+    retire: (user) => update(user, { email: `saiu-${randomUUID()}${usernameDomain}`, password: randomBytes(32).toString('base64url') }),
     recover: async (email) => { await call('recover', undefined, { email }); },
-    setPassword: async (kind, code, password) => {
-      const session = tokens(await call('verify', undefined, { type: kind, token_hash: code }));
-      if (!session || !(await call('user', session.access, { password }, 'PUT'))) return null;
+    setPassword: async (code, password) => {
+      const session = tokens(await call('verify', undefined, { type: 'recovery', token_hash: code }));
+      const saved = session && (await call('user', session.access, { password }, 'PUT'));
+      if (!saved) return null;
+      if (typeof saved.id === 'string' && uuid.test(saved.id)) await update(saved.id, { temporary: false });
       // Quem trocou a senha por suspeita espera que os outros aparelhos saiam.
       await call('logout?scope=others', session.access, {});
       return session;

@@ -38,7 +38,7 @@ function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles())
     }
     return { status: response.status, body: response.headers.get('content-type')?.startsWith('application/json') ? await response.json() as any : await response.text() };
   };
-  const signIn = (password = 'senha-ficticia', email = 'equipe@exemplo.test') => call('POST', '/api/session', { email, password });
+  const signIn = (password = 'senha-ficticia', email = 'equipe@exemplo.test') => call('POST', '/api/session', { login: email, password });
   return { auth, call, signIn, cookies, files, services };
 }
 const input = (clinic: Clinic, extra: object = {}) => ({
@@ -301,7 +301,7 @@ test('só quem tem permissão, e na própria clínica, gera link', async () => {
 
 test('administra unidades, equipe e exames sem ninguém ficar sem administração', async () => {
   const clinic = await createClinic(pool), other = await createClinic(pool);
-  const { call, signIn, auth } = browser(clinic);
+  const { call, signIn } = browser(clinic);
   await signIn();
   const north = (await call('POST', '/api/settings/units', { name: 'Unidade Norte' })).body.id as string;
   expect((await call('POST', '/api/settings/units', { name: 'unidade  norte' })).status).toBe(409);
@@ -310,35 +310,35 @@ test('administra unidades, equipe e exames sem ninguém ficar sem administraçã
   await call('POST', '/api/settings/units', { id: north, name: 'Unidade Norte', active: true });
   expect((await call('POST', '/api/settings/units', { id: other.unit, name: 'Invasão' })).status).toBe(403);
 
-  const person = { email: 'recepcao@exemplo.test', name: 'Recepção', allUnits: false, unitIds: [north], permissions: ['exams.view', 'exams.register'] };
+  const person = { login: 'recepcao', password: 'provisoria-1', name: 'Recepção', allUnits: false, unitIds: [north], permissions: ['exams.view', 'exams.register'] };
   expect((await call('POST', '/api/settings/people', { ...person, permissions: ['tudo'] })).status).toBe(400);
   expect((await call('POST', '/api/settings/people', { ...person, unitIds: [other.unit] })).status).toBe(400);
   const added = await call('POST', '/api/settings/people', person);
   expect(added.status).toBe(200);
-  expect((await call('POST', '/api/settings/people', person)).status).toBe(400);
+  expect((await call('POST', '/api/settings/people', person)).status).toBe(409);
 
-  // A pessoa cria a senha pelo e-mail e só enxerga a unidade dela.
-  const code = auth.mailbox.get(person.email)!;
-  await call('DELETE', '/api/session');
-  expect((await call('POST', '/api/password', { kind: 'invite', code, password: 'curta' })).status).toBe(400);
-  expect((await call('POST', '/api/password', { kind: 'invite', code, password: 'senha-da-recepcao' })).status).toBe(200);
-  expect((await call('POST', '/api/password', { kind: 'invite', code, password: 'senha-da-recepcao' })).status).toBe(400);
+  // Com a senha provisória, a pessoa só consegue criar a dela. Depois enxerga só a unidade dela.
+  expect((await signIn(person.password, person.login)).body).toMatchObject({ login: 'recepcao', mustChangePassword: true });
+  expect((await call('GET', '/api/exams')).status).toBe(403);
+  for (const password of ['curta', person.password]) expect((await call('POST', '/api/password/change', { password })).status).toBe(400);
+  expect((await call('POST', '/api/password/change', { password: 'senha-da-recepcao' })).status).toBe(200);
+  expect((await call('GET', '/api/session')).body.mustChangePassword).toBe(false);
   expect((await call('GET', '/api/session')).body.organizations).toMatchObject([{ person: 'Recepção', units: [{ id: north }] }]);
   for (const path of ['/api/settings', '/api/exams/settings']) expect((await call('GET', path)).status).toBe(403);
-  for (const path of ['organization', 'units', 'people']) expect((await call('POST', `/api/settings/${path}`, { ...person, id: clinic.user })).status).toBe(403);
-  for (const path of ['types', 'professionals', 'laboratories', 'holidays']) expect((await call('POST', `/api/exams/settings/${path}`, { name: 'X', days: 1, day: '2027-01-01' })).status).toBe(403);
+  for (const path of ['organization', 'units', 'people', 'people/password', 'people/remove']) expect((await call('POST', `/api/settings/${path}`, { ...person, id: clinic.user })).status).toBe(403);
+  for (const path of ['types', 'professionals', 'laboratories', 'holidays', 'hand-over']) expect((await call('POST', `/api/exams/settings/${path}`, { name: 'X', days: 1, day: '2027-01-01' })).status).toBe(403);
 
   await signIn();
   const me = { id: clinic.user, name: 'Eu', allUnits: true, unitIds: [], permissions: ['exams.view', 'core.manage'] };
   expect((await call('POST', '/api/settings/people', { ...me, permissions: ['exams.view'] })).status).toBe(400);
   expect((await call('POST', '/api/settings/people', { ...me, active: false })).status).toBe(400);
   expect((await call('POST', '/api/settings/people', { ...me, id: other.user })).status).toBe(403);
-  expect((await call('POST', '/api/settings/people', { ...person, id: added.body.id, active: false })).status).toBe(200);
-  expect((await call('GET', '/api/settings')).body).toMatchObject({ shareCustomers: true, people: [{ email: `${clinic.user}@exemplo.test` }, { email: person.email, active: false }] });
+  expect((await call('POST', '/api/settings/people', { ...person, login: undefined, id: added.body.id, active: false })).status).toBe(200);
+  expect((await call('GET', '/api/settings')).body).toMatchObject({ shareCustomers: true, people: [{ email: `${clinic.user}@exemplo.test` }, { email: 'recepcao@equipe.fluy.invalid', active: false, signedIn: true }] });
   await call('POST', '/api/settings/organization', { name: 'Clínica Nova', brandColor: '#00ad8c', shareCustomers: false });
   expect((await call('GET', '/api/session')).body.organizations).toMatchObject([{ name: 'Clínica Nova', brandColor: '#00ad8c' }]);
   expect((await call('POST', '/api/settings/organization', { name: 'Clínica', brandColor: 'verde' })).status).toBe(400);
-  expect((await signIn('senha-da-recepcao', person.email)).body.organizations).toEqual([]);
+  expect((await signIn('senha-da-recepcao', person.login)).body.organizations).toEqual([]);
 });
 
 test('tipos, prazos, feriados e quem faz exame valem no registro seguinte', async () => {
@@ -360,7 +360,7 @@ test('tipos, prazos, feriados e quem faz exame valem no registro seguinte', asyn
 
   // Um profissional sem conta passa a ser da pessoa quando ela entra na equipe com o mesmo nome.
   const lucas = (await call('POST', '/api/exams/settings/professionals', { name: 'Dr. Lucas' })).body.id;
-  const user = (await call('POST', '/api/settings/people', { email: 'lucas@exemplo.test', name: 'Dr. Lucas', allUnits: true, unitIds: [], permissions: ['exams.view'] })).body.id;
+  const user = (await call('POST', '/api/settings/people', { login: 'lucas@exemplo.test', password: 'provisoria-1', name: 'Dr. Lucas', allUnits: true, unitIds: [], permissions: ['exams.view'] })).body.id;
   expect((await call('POST', '/api/exams/settings/professionals', { name: 'Dr. Lucas', userId: user })).body.id).toBe(lucas);
   await call('POST', '/api/exams/settings/laboratories', { name: 'Laboratório Exemplo' });
   expect((await call('GET', '/api/exams/settings')).body).toMatchObject({
@@ -377,7 +377,13 @@ test('esqueci a senha responde igual com ou sem conta', async () => {
   const { call, auth } = browser(await createClinic(pool));
   const known = await call('POST', '/api/password/forgot', { email: 'equipe@exemplo.test' });
   expect(await call('POST', '/api/password/forgot', { email: 'ninguem@exemplo.test' })).toEqual(known);
+  // Conta com usuário não tem e-mail; a resposta é a mesma.
+  expect(await call('POST', '/api/password/forgot', { email: 'recepcao' })).toEqual(known);
   expect([...auth.mailbox.keys()]).toEqual(['equipe@exemplo.test']);
+  const code = auth.mailbox.get('equipe@exemplo.test')!;
+  expect((await call('POST', '/api/password', { code, password: 'curta' })).status).toBe(400);
+  expect((await call('POST', '/api/password', { code, password: 'senha-nova-1' })).status).toBe(200);
+  expect((await call('POST', '/api/password', { code, password: 'senha-nova-1' })).status).toBe(400);
 });
 
 test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tutor abrir', async () => {
@@ -419,17 +425,87 @@ test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tu
   expect((await tutor.call('POST', '/api/portal/open', { code: 'a'.repeat(43) })).body.details).toBeUndefined();
 });
 
-test('link de nova senha só para quem é da equipe e só desta clínica', async () => {
+test('troca de senha e de usuário só para quem é da equipe e só desta clínica', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const admin = browser(clinic), { call } = admin;
+  await admin.signIn();
+  const person = { login: 'Ana.Lima', password: 'provisoria-1', name: 'Dra. Ana', allUnits: true, unitIds: [], permissions: ['exams.view'] };
+  for (const wrong of [{ login: 'ana lima' }, { login: 'ana@equipe.fluy.invalid' }, { password: 'curta' }]) expect((await call('POST', '/api/settings/people', { ...person, ...wrong })).status).toBe(400);
+  const { id } = (await call('POST', '/api/settings/people', person)).body;
+  expect((await call('POST', '/api/settings/people', { ...person, name: 'Outra Ana' })).status).toBe(409);
+
+  // A troca pela administração derruba a sessão aberta e volta a exigir uma senha própria.
+  const as = async (login: string, password: string) => (await call('POST', '/api/session', { login, password })).status;
+  const reset = { id, password: 'provisoria-2' };
+  expect((await call('POST', '/api/settings/people/password', reset)).status).toBe(200);
+  expect((await call('POST', '/api/settings/people/password', { ...reset, id: clinic.user })).status).toBe(400);
+  expect((await call('POST', '/api/settings/people/password', { ...reset, id: other.user })).status).toBe(403);
+  expect((await call('POST', '/api/settings/people', { ...person, id, login: 'ana.souza' })).status).toBe(200);
+  expect((await call('POST', '/api/settings/people', { ...person, id, login: `${other.user}@exemplo.test` })).status).toBe(409);
+  expect((await call('POST', '/api/settings/people', { ...person, id, login: 'ana.souza' })).status).toBe(200);
+
+  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Dra. Ana')", [other.org, id]);
+  expect((await call('POST', '/api/settings/people/password', reset)).status).toBe(400);
+  expect((await call('POST', '/api/settings/people', { ...person, id, login: 'ana.outra' })).status).toBe(400);
+
+  expect(await as('ana.lima', 'provisoria-2')).toBe(401);
+  expect(await as('ANA.SOUZA', 'provisoria-1')).toBe(401);
+  expect(await as('ANA.SOUZA', 'provisoria-2')).toBe(200);
+  expect((await call('GET', '/api/session')).body).toMatchObject({ login: 'ana.souza', mustChangePassword: true });
+});
+
+test('a própria pessoa troca a senha com a atual, e os outros aparelhos saem', async () => {
+  const { auth, call, signIn, cookies } = browser(await createClinic(pool));
+  await signIn();
+  const phone = [...cookies];
+  await signIn();
+  expect((await call('POST', '/api/password/change', { password: 'senha-nova-1' })).status).toBe(400);
+  expect((await call('POST', '/api/password/change', { current: 'errada', password: 'senha-nova-1' })).status).toBe(400);
+  auth.expire();
+  // A recusa não gasta a sessão renovada.
+  expect((await call('POST', '/api/password/change', { current: 'senha-ficticia', password: 'senha-ficticia' })).status).toBe(400);
+  expect((await call('POST', '/api/password/change', { current: 'senha-ficticia', password: 'senha-nova-1' })).status).toBe(200);
+  expect((await call('GET', '/api/exams')).status).toBe(200);
+  cookies.clear();
+  for (const [name, value] of phone) cookies.set(name, value);
+  expect((await call('GET', '/api/exams')).status).toBe(401);
+  expect((await signIn()).status).toBe(401);
+  expect((await signIn('senha-nova-1')).status).toBe(200);
+});
+
+test('apagar alguém passa os exames em aberto, guarda o histórico e libera usuário e nome', async () => {
   const clinic = await createClinic(pool), other = await createClinic(pool);
   const { call, signIn } = browser(clinic);
   await signIn();
-  const person = { email: 'medica@exemplo.test', name: 'Dra. Ana', allUnits: true, unitIds: [], permissions: ['exams.view'] };
-  const { id, code } = (await call('POST', '/api/settings/people', person)).body;
-  expect(code).toEqual(expect.any(String));
-  expect((await call('POST', '/api/settings/people/password', { id })).body.code).toEqual(expect.any(String));
-  expect((await call('POST', '/api/settings/people/password', { id: other.user })).status).toBe(403);
-  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Dra. Ana')", [other.org, id]);
-  expect((await call('POST', '/api/settings/people/password', { id })).status).toBe(400);
+  const person = { login: 'lucas', password: 'provisoria-1', name: 'Dr. Lucas', allUnits: true, unitIds: [], permissions: ['exams.view'] };
+  const hire = async () => {
+    const { id } = (await call('POST', '/api/settings/people', person)).body;
+    return { id, professional: (await call('POST', '/api/exams/settings/professionals', { name: person.name, userId: id })).body.id as string };
+  };
+  const { id, professional } = await hire();
+  const open = (await call('POST', '/api/exams', input(clinic, { professional_id: professional }))).body.exams[0].id as string;
+  const cancelled = (await call('POST', '/api/exams', input(clinic, { professional_id: professional, beneficiary_name: 'Luna' }))).body.exams[0].id as string;
+  await call('POST', '/api/exams/change', { id: cancelled, version: 1, command: { kind: 'cancel', reason: 'Teste' } });
+  expect((await call('GET', '/api/exams/settings')).body.professionals).toContainEqual({ id: professional, name: 'Dr. Lucas', userId: id, active: true, open: 1 });
+
+  expect((await call('POST', '/api/exams/settings/hand-over', { from: professional, to: other.professional })).status).toBe(400);
+  expect((await call('POST', '/api/exams/settings/hand-over', { from: professional, to: professional })).status).toBe(400);
+  expect((await call('POST', '/api/exams/settings/hand-over', { from: other.professional, to: clinic.professional })).body).toEqual({ moved: 0 });
+  expect((await call('POST', '/api/exams/settings/hand-over', { from: professional, to: clinic.professional })).body).toEqual({ moved: 1 });
+  const { rows } = await pool.query('select id, professional_id, version::int from exams.exams where id = any ($1)', [[open, cancelled]]);
+  expect(rows).toEqual(expect.arrayContaining([{ id: open, professional_id: clinic.professional, version: 2 }, { id: cancelled, professional_id: professional, version: 2 }]));
+
+  for (const wrong of [clinic.user, other.user]) expect((await call('POST', '/api/settings/people/remove', { id: wrong })).status).toBe(wrong === clinic.user ? 400 : 403);
+  expect((await call('POST', '/api/settings/people/remove', { id })).status).toBe(200);
+  expect((await call('POST', '/api/settings/people/remove', { id })).status).toBe(403);
+  expect((await call('GET', '/api/settings')).body.people).toHaveLength(1);
+  expect((await call('GET', '/api/exams/settings')).body.professionals).toHaveLength(1);
+  expect((await signIn(person.password, person.login)).status).toBe(401);
+
+  // Outra pessoa com o mesmo nome e usuário começa do zero, sem ver o que era de quem saiu.
+  await signIn();
+  const next = await hire();
+  expect([next.id === id, next.professional === professional]).toEqual([false, false]);
 });
 
 test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta de novo se falhar', async () => {

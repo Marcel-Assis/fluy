@@ -1,3 +1,4 @@
+import { isUsername } from '@fluy/contracts/login';
 import { transaction } from '../../core/database.ts';
 import type { Mailer } from '../../core/mail.ts';
 import type { Services } from '../../core/services.ts';
@@ -53,6 +54,8 @@ export async function sendDailyNotices(services: Services, send: Mailer, address
     'select organization_id, user_id, day::text, email, person, organization, own, undone, unwarned, team from exams.claim_daily_notices()'))).rows as unknown as DailyNotice[];
   let sent = 0;
   for (const notice of notices) {
+    // Conta com usuário não tem e-mail para receber.
+    if (isUsername(notice.email)) continue;
     const id = [notice.organization_id, notice.user_id, notice.day];
     try {
       await send({ to: notice.email, key: id.join('/'), ...dailyMail(notice, address) });

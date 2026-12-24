@@ -17,6 +17,7 @@ const clinic = await createClinic(pool);
 await pool.query('update core.organizations set brand_color = $2 where id = $1', [clinic.org, brand]);
 await pool.query("update core.memberships set display_name = 'Dra. Camila' where organization_id = $1", [clinic.org]);
 await pool.query("update exams.professionals set name = 'Dra. Camila' where organization_id = $1", [clinic.org]);
+await pool.query("update auth.users set email = 'camila@exemplo.test' where id = $1", [clinic.user]);
 const north = randomUUID();
 await pool.query("insert into core.units (organization_id, id, name) values ($1, $2, 'Unidade Norte')", [clinic.org, north]);
 await pool.query('update core.memberships set all_units = true where organization_id = $1', [clinic.org]);
@@ -43,11 +44,11 @@ for (const [index, pet] of ['Belinha', 'Chico', 'Duque', 'Frida', 'Gaia', 'Jade'
   await register(pool, clinic, { beneficiary_name: pet, phone: `1195555${String(200 + index).padStart(4, '0')}`, type_ids: [clinic.bloodTest], ...(index % 2 && { professional_id: colleague }) });
 }
 const desk = randomUUID();
-await pool.query('insert into auth.users values ($1, $2)', [desk, 'recepcao@exemplo.test']);
+await pool.query('insert into auth.users values ($1, $2)', [desk, 'recepcao@equipe.fluy.invalid']);
 await pool.query("insert into core.memberships (organization_id, user_id, display_name, all_units) values ($1, $2, 'Recepção', true)", [clinic.org, desk]);
 await pool.query("insert into core.membership_permissions select $1, $2, p from unnest(array['exams.view', 'exams.view_all', 'exams.register', 'exams.manage', 'exams.publish', 'core.links', 'core.customers']) p", [clinic.org, desk]);
 
-const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@exemplo.test': { user: desk, password: 'demonstracao' } }, pool);
+const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@equipe.fluy.invalid': { user: desk, password: 'demonstracao' } }, pool);
 // Aqui nenhum e-mail sai: o link de senha esquecida e o aviso diário aparecem no terminal.
 const recover = auth.recover;
 auth.recover = async (email) => { await recover(email); show('recovery', email); };
@@ -90,5 +91,5 @@ const server = createServer(async (incoming, outgoing) => {
   for (const [name, value] of response.headers) if (name !== 'set-cookie') outgoing.setHeader(name, value);
   outgoing.setHeader('set-cookie', response.headers.getSetCookie());
   outgoing.writeHead(response.status).end(Buffer.from(await response.arrayBuffer()));
-}).listen(port, '127.0.0.1', () => console.log(`Demonstração em http://localhost:${port}  camila@exemplo.test / demonstracao`));
+}).listen(port, '127.0.0.1', () => console.log(`Demonstração em http://localhost:${port}  camila@exemplo.test ou recepcao, senha demonstracao`));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => server.close(() => void drop().then(() => process.exit(0))).closeAllConnections());
