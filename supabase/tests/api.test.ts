@@ -189,9 +189,14 @@ test('tutor entra pelo link, vê só o que é dele e perde o acesso se o celular
 
   const replaced = await publish(id);
   await replaced.go(2, 'Laudo corrigido');
+  const home = async () => (await tutor.call('GET', '/api/portal/exams')).body.exams;
+  // O laudo novo ainda não foi aberto, e o tutor é avisado de que o que ele viu mudou.
+  expect(await home()).toMatchObject([{ id, opened: false, revised: true, first_due_on: null }]);
   expect([await status(mine.report), await status(replaced.report)]).toEqual([404, 200]);
+  expect(await home()).toMatchObject([{ opened: true, revised: true }]);
   await call('POST', '/api/exams/withdraw', { id, version: 3, reason: 'Pet errado' });
   expect(await status(replaced.report)).toBe(404);
+  expect(await home()).toMatchObject([{ stage: 'processing', opened: false, revised: true }]);
 
   expect((await call('POST', '/api/exams/phone', { id, phone: '123' })).status).toBe(400);
   expect((await call('POST', '/api/exams/phone', { id, phone: '(11) 95555-0909' })).status).toBe(200);
@@ -376,8 +381,8 @@ test('esqueci a senha responde igual com ou sem conta', async () => {
 });
 
 test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tutor abrir', async () => {
-  const clinic = await createClinic(pool);
-  const { call, signIn } = browser(clinic);
+  const clinic = await createClinic(pool), files = fakeFiles();
+  const { call, signIn } = browser(clinic, clinic.org, files);
   await signIn();
   await call('POST', '/api/settings/units', { id: clinic.unit, name: 'Unidade Centro', phone: '(11) 5555-0100' });
   const publish = async (pet: string, phone: string) => {
@@ -395,9 +400,14 @@ test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tu
   expect((await call('POST', '/api/exams/notified', { id: thor })).status).toBe(200);
   expect(await unwarned()).toEqual(['Nina']);
   const { code } = (await call('POST', '/api/exams/link', { id: nina })).body;
-  const tutor = browser(clinic);
+  const tutor = browser(clinic, undefined, files);
   await tutor.call('POST', '/api/portal/open', { code });
-  expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', unit_phone: '1155550100' }]);
+  expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', unit_phone: '1155550100', opened: false }]);
+  // Abrir a página ainda não é ver o resultado.
+  expect(await unwarned()).toEqual(['Nina']);
+  const { report_id: report } = (await tutor.call('GET', '/api/portal/exams')).body.exams[0];
+  expect((await tutor.call('GET', `/api/portal/files?id=${report}`)).status).toBe(200);
+  expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', opened: true, revised: false }]);
   expect(await unwarned()).toEqual([]);
   const sent = (await call('GET', '/api/exams/published')).body as Panel['exams'];
   expect(sent.map((exam) => [exam.pet, !!exam.notifiedAt, !!exam.seenAt]).sort()).toEqual([['Luna', true, false], ['Nina', false, true], ['Thor', true, false]]);
