@@ -37,9 +37,7 @@ legend { padding: 0 0 6px; font-weight: 600; }
 .buttons { display: flex; gap: 10px; }
 .buttons > * { flex: 1; }
 input[data-invalid], select[data-invalid] { border-color: var(--late) !important; box-shadow: 0 0 0 1px var(--late); }
-fieldset[data-invalid] .chips.entry button { flex: 1 1 140px; padding-inline: 10px; }
-.chips button.add { padding-inline: 10px; border-color: transparent; color: var(--strong); }
-.chips button { border-color: var(--late); }
+fieldset[data-invalid] .chips button { border-color: var(--late); }
 .field-error { color: var(--late); font-size: 15px; font-weight: 600; }
 .steps { padding: 20px; border: 1px solid var(--line); border-radius: 16px; }
 .steps ol { margin: 8px 0 0; padding: 0; list-style: none; }
@@ -75,9 +73,9 @@ label.organization { flex-direction: row; align-items: center; }
 .with-icon input:not([type=checkbox], [type=color]) { padding-left: 42px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips.entry button { flex: 1 1 140px; padding-inline: 10px; }
-.chips button.add { padding-inline: 10px; border-color: transparent; color: var(--strong); }
 .chips button { border: 1px solid var(--line); overflow-wrap: anywhere; }
 .chips button[aria-pressed=true] { border-color: var(--strong); background: var(--soft); color: var(--strong); }
+.chips button.add { padding-inline: 10px; border-color: transparent; color: var(--strong); }
 .filters .chips { flex-wrap: nowrap; gap: 0; }
 .filters .chips button { min-height: 48px; border-radius: 0; margin-left: -1px; }
 .filters .chips button:first-child { border-radius: 10px 0 0 10px; }
