@@ -1,4 +1,5 @@
-import type { PortalContacts, PortalEntry } from '@fluy/contracts/api';
+import type { PortalChoice, PortalContacts, PortalEntry } from '@fluy/contracts/api';
+import { normalizeCpf } from '@fluy/contracts/document';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { transaction } from './database.ts';
 import { json, readJson, Refusal } from './http.ts';
@@ -49,19 +50,23 @@ export const portalRoutes: readonly Route[] = [
     method: 'POST', path: '/api/portal/enter',
     async handle(request, services) {
       await limitAttempts(request, services);
-      const { phone, code } = await readJson(request);
+      const { phone, code, document, customer } = await readJson(request);
       const number = typeof phone === 'string' ? normalizePhone(phone) : null;
-      if (!number || typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new Refusal(400, 'Informe o WhatsApp e o código de 6 números.', 'invalid');
+      const cpf = typeof document === 'string' ? normalizeCpf(document) : null;
+      if (!number || (!cpf && (typeof code !== 'string' || !/^\d{6}$/.test(code)))) throw new Refusal(400, 'Informe o WhatsApp e o CPF.', 'invalid');
       const session = createCode();
-      const { rows } = await transaction(services, async (db) => db.query('select core.enter_with_code($1, $2, $3) as entry', [number, code, await hashCode(session)]));
-      const entry = rows[0]!.entry as PortalEntry | { blocked: true; minutes: number } | null;
+      const { rows } = await transaction(services, async (db) => (cpf
+        ? db.query('select core.enter_with_document($1, $2, $3, $4) as entry', [number, cpf, await hashCode(session), customer ?? null])
+        : db.query('select core.enter_with_code($1, $2, $3) as entry', [number, code, await hashCode(session)])));
+      const entry = rows[0]!.entry as PortalEntry | { choices: PortalChoice[] } | { blocked: true; minutes: number } | null;
       // A mesma resposta com ou sem cadastro neste número.
-      if (!entry) throw new Refusal(401, 'WhatsApp ou código incorreto.', 'signed_out');
+      if (!entry) throw new Refusal(401, cpf ? 'WhatsApp ou CPF não confere. Se estiverem certos, peça à clínica para conferir o seu cadastro.' : 'WhatsApp ou código incorreto.', 'signed_out');
       if ('blocked' in entry) {
         const { minutes } = entry;
         const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} horas` : minutes === 1 ? '1 minuto' : `${minutes} minutos`;
-        throw new Refusal(429, `Muitas tentativas com este número. Tente de novo em ${wait} ou abra o link que a clínica enviou.`);
+        throw new Refusal(429, `Muitas tentativas com este número. Tente de novo em ${wait} ou fale com a clínica.`);
       }
+      if ('choices' in entry) return json(entry);
       const response = json(entry);
       writeCookie(response, sessionCookie, session, 30);
       return response;

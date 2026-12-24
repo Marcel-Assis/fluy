@@ -105,10 +105,10 @@ export function TutorResult({ exam, today, onSignedOut, onFailed }: { exam: Port
       {exam.message && <section className="clinic-note"><h2>Recado da clínica</h2><p className="text">{exam.message}</p></section>}
       {exam.has_report !== false && (
         <div className="stack">
-          <a className="button primary" href={fileUrl(exam.report_id!)} target="_blank" rel="noreferrer"><FileText />Abrir laudo</a>
-          <a className="button plain" href={fileUrl(exam.report_id!)} download><Download />Baixar laudo</a>
-          <ShareFile id={exam.report_id!} name={`Laudo de ${exam.pet}`} label="Enviar laudo a outra pessoa" onSignedOut={onSignedOut} />
-          {canShareFiles() && <p className="hint">Quem recebe vê só este laudo. O link da clínica mostra todos os seus exames.</p>}
+          <a className="button primary" href={fileUrl(exam.report_id!)} target="_blank" rel="noreferrer"><FileText />Abrir resultado</a>
+          <a className="button plain" href={fileUrl(exam.report_id!)} download><Download />Baixar resultado</a>
+          <ShareFile id={exam.report_id!} name={`Resultado de ${exam.pet}`} label="Enviar resultado a outra pessoa" onSignedOut={onSignedOut} />
+          {canShareFiles() && <p className="hint">Quem recebe vê só este arquivo. O link da clínica mostra todos os seus exames.</p>}
         </div>
       )}
       {total > 0 && (

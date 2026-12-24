@@ -249,6 +249,66 @@ test('tutor entra com WhatsApp e código fixo, que muda só quando a equipe troc
   expect((await enter((await access()).entry, '11955557003')).pets).toEqual(['Thor']);
 });
 
+test('tutor entra com WhatsApp e CPF, escolhe a clínica quando há mais de uma e perde o acesso se o CPF for corrigido', async () => {
+  const phone = '11955557020', cpf = '52998224725', right = '11144477735';
+  const clinic = await createClinic(pool), second = await createClinic(pool);
+  const staff = browser(clinic), other = browser(second);
+  await staff.signIn();
+  await other.signIn();
+  expect((await staff.call('POST', '/api/exams', input(clinic, { phone, document: '52998224724' }))).status).toBe(400);
+  const known = async () => (await staff.call('POST', '/api/exams/customers', { phone, unit_id: clinic.unit })).body;
+  expect(await known()).toEqual([]);
+  // Sem CPF o exame é registrado, e o CPF pode vir no próximo.
+  await staff.call('POST', '/api/exams', input(clinic, { phone }));
+  expect(await known()).toMatchObject([{ has_document: false }]);
+  const { customer_id: customer } = (await staff.call('POST', '/api/exams', input(clinic, { phone, type_ids: [clinic.bloodTest], document: '529.982.247-25' }))).body;
+  expect(await known()).toMatchObject([{ has_document: true }]);
+  expect(JSON.stringify(await known())).not.toContain(cpf);
+
+  const enter = async (document: string, more: object = {}) => {
+    const tutor = browser(clinic);
+    return { tutor, ...(await tutor.call('POST', '/api/portal/enter', { phone, document, ...more })) };
+  };
+  const first = await enter(cpf);
+  expect(first).toMatchObject({ status: 200, body: { organization: 'Clínica Exemplo' } });
+  expect((await first.tutor.call('GET', '/api/portal/exams')).body.exams).toHaveLength(2);
+  expect([(await enter(right)).status, (await enter('123')).status]).toEqual([401, 400]);
+
+  // O mesmo tutor em outra clínica escolhe onde entrar.
+  await other.call('POST', '/api/exams', input(second, { phone, beneficiary_name: 'Nina', document: cpf }));
+  const asked = await enter(cpf);
+  expect(asked.body.choices).toHaveLength(2);
+  expect(asked.tutor.cookies.size).toBe(0);
+  const nina = asked.body.choices.find((item: { id: string }) => item.id !== customer).id;
+  const chosen = await enter(cpf, { customer: nina });
+  expect((await chosen.tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina' }]);
+  // Escolher um cadastro que não é seu não entra.
+  const stranger = (await staff.call('POST', '/api/exams', input(clinic, { phone: '11955557021', document: right }))).body.customer_id;
+  expect((await enter(cpf, { customer: stranger })).status).toBe(401);
+
+  // Registrar de novo com outro CPF não troca; corrigir troca e encerra quem entrou com o anterior.
+  await staff.call('POST', '/api/exams', input(clinic, { phone, beneficiary_name: 'Luna', document: right }));
+  expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(200);
+  expect((await other.call('POST', '/api/customers/document', { id: customer, document: right })).status).toBe(404);
+  expect((await staff.call('POST', '/api/customers/document', { id: customer, document: right })).status).toBe(200);
+  expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect((await enter(right)).status).toBe(200);
+
+  // Celular novo com o mesmo CPF: acha o cadastro, só na própria clínica, e troca o número.
+  const byCpf = async (who: typeof staff, unit: string, document = right) => (await who.call('POST', '/api/exams/customers', { document, unit_id: unit })).body;
+  expect((await byCpf(staff, clinic.unit)).map((item: { id: string; phone: string }) => [item.id === customer, item.phone])).toEqual(expect.arrayContaining([[true, phone]]));
+  expect(await byCpf(other, second.unit)).toEqual([]);
+  expect((await other.call('POST', '/api/customers/phone', { id: customer, phone: '11955557029' })).status).toBe(404);
+  expect((await staff.call('POST', '/api/customers/phone', { id: customer, phone: '11955557029' })).status).toBe(200);
+  expect((await enter(right)).status).toBe(401);
+  expect((await enter(right, { phone: '11955557029' })).status).toBe(200);
+  await staff.call('POST', '/api/customers/phone', { id: customer, phone });
+
+  // O mesmo limite de tentativas do código.
+  for (let tries = 0; tries < 5; tries++) await enter('39053344705');
+  expect((await enter(right)).status).toBe(429);
+});
+
 test('cinco erros travam o celular, mesmo com o código certo e mesmo sem cadastro', async () => {
   const clinic = await createClinic(pool);
   const { call, signIn } = browser(clinic);

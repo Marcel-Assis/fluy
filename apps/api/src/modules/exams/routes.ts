@@ -1,4 +1,5 @@
 import type { ExamSearch, KnownCustomer, Panel, PortalHome, TutorAccess } from '@fluy/contracts/api';
+import { normalizeCpf } from '@fluy/contracts/document';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { receiveFile, type FileStore, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
@@ -10,6 +11,12 @@ function phoneOf(value: unknown): string {
   const phone = typeof value === 'string' ? normalizePhone(value) : null;
   if (!phone) throw new Refusal(400, 'Confira o celular: DDD e 9 números.', 'invalid');
   return phone;
+}
+
+function cpfOf(value: unknown): string {
+  const cpf = typeof value === 'string' ? normalizeCpf(value) : null;
+  if (!cpf) throw new Refusal(400, 'Confira o CPF: um dos números não bate.', 'invalid');
+  return cpf;
 }
 
 /** Exames visíveis para a pessoa. $2 é o usuário, para marcar os dela. */
@@ -68,17 +75,21 @@ export const examRoutes: readonly Route[] = [
     return rows[0] as unknown as Panel;
   }),
   staffRoute('POST', '/api/exams', 'exams.register', async (db, request) => {
-    const { key, ...input } = await readJson(request);
+    const { key, document, ...input } = await readJson(request);
+    const cpf = document === undefined ? undefined : cpfOf(document);
     const { rows } = await db.query('select exams.register_exams($1, $2) as result', [key, { ...input, phone: phoneOf(input.phone) }]);
+    // Na mesma transação: se o CPF não for aceito, nada é registrado.
+    if (cpf) await db.query('select core.set_customer_document($1, $2)', [(rows[0]!.result as { customer_id: string }).customer_id, cpf]);
     return rows[0]!.result;
   }),
   // POST para o celular não ficar em endereço nem em registro de acesso.
   staffRoute('POST', '/api/exams/customers', 'exams.register', async (db, request) => {
-    const { phone, unit_id: unit } = await readJson(request);
+    const { phone, document, unit_id: unit } = await readJson(request);
+    // Pelo CPF, acha quem já tem cadastro e trocou de número.
     const { rows } = await db.query(`
-      select c.id, c.name, (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name) order by b.name), '[]')
+      select c.id, c.name, c.phone, core.has_customer_document(c.id) as has_document, (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name) order by b.name), '[]')
         from core.beneficiaries b where b.organization_id = c.organization_id and b.customer_id = c.id) as pets
-      from core.customers c where c.phone = $1 and c.id in (select core.customers_in_unit($2)) order by c.created_at`, [phoneOf(phone), unit]);
+      from core.customers c where ${document === undefined ? 'c.phone = $1' : 'c.id in (select core.customers_by_document($1))'} and c.id in (select core.customers_in_unit($2)) order by c.created_at`, [document === undefined ? phoneOf(phone) : cpfOf(document), unit]);
     return rows as unknown as KnownCustomer[];
   }),
   staffRoute('POST', '/api/exams/change', 'exams.manage', async (db, request) => {
@@ -166,6 +177,22 @@ export const examRoutes: readonly Route[] = [
     await db.query('select core.change_customer_phone($1, $2, $3)', [rows[0].id, rows[0].version, normalizePhone(String(phone))]);
     return { ok: true };
   }),
+  staffRoute('POST', '/api/customers/phone', 'core.customers', async (db, request) => {
+    const { id, phone } = await readJson(request);
+    const { rows } = await db.query('select version from core.customers where id = $1', [id]);
+    if (!rows[0]) throw new Refusal(404, 'Tutor não encontrado.');
+    await db.query('select core.change_customer_phone($1, $2, $3)', [id, rows[0].version, phoneOf(phone)]);
+    return { ok: true };
+  }),
+  // Corrige o CPF do tutor. Os acessos abertos com o anterior terminam.
+  staffRoute('POST', '/api/customers/document', 'core.customers', async (db, request) => {
+    const { id, document } = await readJson(request);
+    const cpf = cpfOf(document);
+    // As políticas do banco dizem se a pessoa vê este tutor.
+    if (!(await db.query('select 1 from core.customers where id = $1', [id])).rows[0]) throw new Refusal(404, 'Tutor não encontrado.');
+    await db.query('select core.set_customer_document($1, $2, true)', [id, cpf]);
+    return { ok: true };
+  }),
   portalRoute('/api/portal/exams', async (db, session) => {
     const home = (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home as PortalHome;
     const changes = (await db.query('select exams.portal_changes($1) as changes', [session])).rows[0]!.changes as Record<string, object>;
@@ -177,8 +204,8 @@ export const examRoutes: readonly Route[] = [
     const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, id]);
     const response = await fileResponse(files, rows[0]);
     const name = (await db.query('select exams.open_result($1, $2) as name', [session, id])).rows[0]!.name as string;
-    // Abre direto no aparelho e, se for guardado, já tem nome.
-    const encoded = encodeURIComponent(`${name}.${extensions[rows[0]!.media_type as string] ?? 'bin'}`).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+    // Abre direto no aparelho e, se for guardado, já tem nome. O PDF pode ser o próprio exame, e não um laudo.
+    const encoded = encodeURIComponent(`${name.replace(/^Laudo/, 'Resultado')}.${extensions[rows[0]!.media_type as string] ?? 'bin'}`).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
     response.headers.set('content-disposition', `inline; filename*=UTF-8''${encoded}`);
     return response;
   }),

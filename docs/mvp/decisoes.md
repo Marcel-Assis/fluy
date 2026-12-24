@@ -31,6 +31,7 @@ Fundador solicita aprovação pelo profissional de nova solicitação de agendam
 | D024 | Começar por uma única ferramenta: a central de exames para clínicas, com piloto em uma clínica veterinária. | D003 (estética antes de veterinária) e a prioridade de D021/D023, que ficam para o módulo de agenda |
 | D025 | O tutor entra por link enviado no WhatsApp; a equipe informa só o celular. Até o WhatsApp do Fluy existir, a recepção envia a mensagem pronta. | no `central-exames`, a entrada por CPF e senha sem telefone (lote 13D) |
 | D026 | Construir a partir deste repositório. O `central-exames` é fonte do que vale aproveitar. | desenvolvimento separado no `central-exames` |
+| D027 (24/12/2026) | O tutor entra sozinho no site com o WhatsApp e o CPF; a equipe não envia mensagens. O registro pede só WhatsApp, CPF e pet, além do tipo de exame. Risco informado ao fundador: CPF não é segredo, e quem souber os dois dados vê os exames. | D025 como caminho principal, e a parte de P026 e D020 que descartava o CPF como senha |
 
 O fundador também pediu que a arquitetura do repositório considere vários módulos; a resposta é a proposta P025.
 
