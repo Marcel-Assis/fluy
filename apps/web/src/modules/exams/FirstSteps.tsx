@@ -5,7 +5,7 @@ import { ChevronRight, Circle, CircleCheck } from 'lucide-react';
 export function FirstSteps({ panel, onConfigure }: { panel: Panel; onConfigure: (tab: 'people' | 'exams') => void }) {
   const steps: [boolean, string, string, (() => void)?][] = [
     [panel.types.length > 0, 'Cadastre os tipos de exame', 'Com o prazo de cada um, a lista mostra o que vence e o que atrasou.', () => onConfigure('exams')],
-    [panel.professionals.length + panel.laboratories.length > 0, 'Convide a equipe', 'Marque “Faz exames” no cadastro dos médicos.', () => onConfigure('people')],
+    [panel.professionals.length + panel.laboratories.length > 0, 'Crie o acesso da equipe', 'Cada pessoa com o próprio usuário. Marque “Faz exames” no cadastro dos médicos.', () => onConfigure('people')],
     [false, 'Registre o primeiro exame', 'Basta o WhatsApp do tutor, o nome do pet e o tipo de exame.'],
   ];
   return (

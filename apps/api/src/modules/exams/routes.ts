@@ -176,6 +176,10 @@ export const examRoutes: readonly Route[] = [
     const { id, name, userId, active } = await readJson(request);
     return (await db.query('select exams.save_professional($1, $2, $3, $4) as id', [id ?? null, name, userId ?? null, active !== false])).rows[0];
   }),
+  staffRoute('POST', '/api/exams/settings/hand-over', 'core.manage', async (db, request) => {
+    const { from, to } = await readJson(request);
+    return { moved: (await db.query('select exams.hand_over($1, $2) as total', [from ?? null, to ?? null])).rows[0]!.total };
+  }),
   staffRoute('POST', '/api/exams/settings/laboratories', 'core.manage', async (db, request) => {
     const { id, name, active } = await readJson(request);
     return (await db.query('select exams.save_laboratory($1, $2, $3) as id', [id ?? null, name, active !== false])).rows[0];

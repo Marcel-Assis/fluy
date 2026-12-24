@@ -317,3 +317,47 @@ begin
 end $$;
 revoke all on function exams.exam_history(uuid) from public;
 grant execute on function exams.exam_history(uuid) to fluy_api;
+
+-- Quem sai da equipe também passa adiante o laudo que ficou devendo.
+create or replace function exams.administration() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare org uuid := core.current_organization();
+begin
+  perform core.require_permission('core.manage');
+  return jsonb_build_object(
+    'types', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'days', days, 'businessDays', business_days, 'active', active) order by active desc, name), '[]')
+      from exams.exam_types where organization_id = org),
+    'professionals', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'userId', p.user_id, 'active', p.active,
+        'open', (select count(*) from exams.exams e where e.organization_id = org and e.professional_id = p.id and (e.stage in ('requested', 'processing') or e.report_pending))) order by p.active desc, p.name), '[]')
+      from exams.professionals p where p.organization_id = org and not p.retired),
+    'laboratories', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'active', active) order by active desc, name), '[]')
+      from exams.laboratories where organization_id = org),
+    'holidays', (select coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'description', d.description, 'national', d.national, 'works', d.works) order by d.day), '[]') from (
+      select h.day, h.description, false as national, false as works from exams.holidays h where h.organization_id = org and not h.works
+      union all
+      select n.day, n.description, true, h.day is not null
+      from generate_series(extract(year from now())::integer, extract(year from now())::integer + 1) y, exams.national_holidays(y) n
+      left join exams.holidays h on h.organization_id = org and h.day = n.day
+      where (h.day is null or h.works) and n.day between current_date and current_date + 365) d));
+end $$;
+
+create or replace function exams.hand_over(p_from uuid, p_to uuid) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  org uuid := core.current_organization();
+  moved record;
+  total integer := 0;
+begin
+  perform core.require_permission('core.manage');
+  if p_from is null or p_from = p_to then raise exception using errcode = '22023', message = 'Escolha outro profissional'; end if;
+  perform exams.check_responsible(p_to, null);
+  for moved in
+    update exams.exams set professional_id = p_to, version = version + 1, updated_at = now()
+    where organization_id = org and professional_id = p_from and (stage in ('requested', 'processing') or report_pending) returning id, stage, due_on
+  loop
+    total := total + 1;
+    perform core.audit('exam', moved.id, 'assign', null, jsonb_build_object('stage', moved.stage, 'due_on', moved.due_on,
+      'before', jsonb_build_object('professional_id', p_from)));
+  end loop;
+  return total;
+end $$;

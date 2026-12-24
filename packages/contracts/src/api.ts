@@ -2,7 +2,14 @@ import type { ExamStage } from './exams.ts';
 
 /** Formatos trocados entre a interface e a API. */
 export interface Organization { id: string; name: string; brandColor: string | null; person: string; units: Option[]; permissions: string[] }
-export interface Session { user: string; organizations: Organization[] }
+export interface Session {
+  user: string;
+  /** Usuário ou e-mail com que a pessoa entra. */
+  login: string;
+  /** A senha ainda é a provisória: nada mais funciona até a pessoa criar a dela. */
+  mustChangePassword: boolean;
+  organizations: Organization[];
+}
 
 export interface PanelExam {
   id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
@@ -78,12 +85,18 @@ export interface PortalExam {
 export interface UnitSettings { id: string; name: string; phone: string | null; active: boolean }
 export interface PersonSettings {
   id: string; name: string; email: string; active: boolean; allUnits: boolean; unitIds: string[]; permissions: string[];
+  /** Já entrou alguma vez. */
+  signedIn: boolean;
 }
 export interface OrganizationSettings {
   name: string; brandColor: string | null; shareCustomers: boolean; privacyNotice: string | null; units: UnitSettings[]; people: PersonSettings[];
 }
 export interface TypeSettings { id: string; name: string; days: number; businessDays: boolean; active: boolean }
-export interface ProfessionalSettings { id: string; name: string; userId: string | null; active: boolean }
+export interface ProfessionalSettings {
+  id: string; name: string; userId: string | null; active: boolean;
+  /** Exames sem resultado sob responsabilidade da pessoa. */
+  open: number;
+}
 export interface LaboratorySettings { id: string; name: string; active: boolean }
 export interface ExamSettings {
   types: TypeSettings[]; professionals: ProfessionalSettings[]; laboratories: LaboratorySettings[]; 

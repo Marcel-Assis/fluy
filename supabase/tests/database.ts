@@ -96,7 +96,7 @@ export async function stageReport(pool: pg.Pool, clinic: Clinic, exam: string, n
 }
 
 /** Login de mentira. Os códigos de acesso vencem quando o teste manda, e os e-mails ficam em `mailbox`. */
-export function fakeAuth(people: Record<string, { user: string; password: string }>, pool?: pg.Pool): AuthClient & { expire(): void; mailbox: Map<string, string> } {
+export function fakeAuth(people: Record<string, { user: string; password: string; temporary?: boolean }>, pool?: pg.Pool): AuthClient & { expire(): void; mailbox: Map<string, string> } {
   const access = new Map<string, string>(), refresh = new Map<string, string>(), mailbox = new Map<string, string>();
   const issue = (user: string) => {
     const tokens = { access: randomUUID(), refresh: randomUUID() };
@@ -105,25 +105,53 @@ export function fakeAuth(people: Record<string, { user: string; password: string
     return tokens;
   };
   return {
-    async signIn(email, password) { const person = people[email]; return person && person.password === password ? issue(person.user) : null; },
-    async refresh(token) { const user = refresh.get(token); refresh.delete(token); return user ? issue(user) : null; },
-    async user(token) { return access.get(token) ?? null; },
-    async signOut(token) { access.delete(token); },
-    async invite(email) {
-      if (people[email]?.password) return null;
-      const user = people[email]?.user ?? randomUUID();
-      if (!people[email]) await pool!.query('insert into auth.users values ($1, $2)', [user, email]);
-      people[email] = { user, password: '' };
-      mailbox.set(email, randomUUID());
-      return { user, code: mailbox.get(email)! };
+    async signIn(email, password) {
+      const person = people[email];
+      if (!person || person.password !== password) return null;
+      await pool?.query('update auth.users set last_sign_in_at = now() where id = $1', [person.user]);
+      return issue(person.user);
     },
-    async passwordCode(email) { mailbox.set(email, randomUUID()); return mailbox.get(email)!; },
+    async refresh(token) { const user = refresh.get(token); refresh.delete(token); return user ? issue(user) : null; },
+    async user(token) {
+      const id = access.get(token);
+      const [email, person] = Object.entries(people).find(([, { user }]) => user === id) ?? [];
+      return email && person ? { id: person.user, email, temporary: !!person.temporary } : null;
+    },
+    async signOut(token) { access.delete(token); },
+    async create(email, password) {
+      if (people[email]) return null;
+      const user = randomUUID();
+      await pool!.query('insert into auth.users values ($1, $2)', [user, email]);
+      people[email] = { user, password, temporary: true };
+      return user;
+    },
+    async update(user, change) {
+      const found = Object.entries(people).find(([, person]) => person.user === user);
+      if (!found) return false;
+      const [email, person] = found;
+      if (change.password) {
+        person.password = change.password;
+        for (const tokens of [access, refresh]) for (const [token, owner] of tokens) if (owner === user) tokens.delete(token);
+      }
+      if (change.temporary !== undefined) person.temporary = change.temporary;
+      if (change.email && change.email !== email) {
+        delete people[email];
+        people[change.email] = person;
+        await pool!.query('update auth.users set email = $2 where id = $1', [user, change.email]);
+      }
+      return true;
+    },
+    async discard(user) {
+      for (const [email, person] of Object.entries(people)) if (person.user === user) delete people[email];
+      await pool!.query('delete from auth.users where id = $1', [user]);
+    },
+    async retire(user) { return this.update(user, { email: `saiu-${user}@equipe.fluy.invalid`, password: randomUUID() }); },
     async recover(email) { if (people[email]) mailbox.set(email, randomUUID()); },
-    async setPassword(_kind, code, password) {
+    async setPassword(code, password) {
       const email = [...mailbox].find(([, sent]) => sent === code)?.[0];
       if (!email) return null;
       mailbox.delete(email);
-      people[email]!.password = password;
+      Object.assign(people[email]!, { password, temporary: false });
       return issue(people[email]!.user);
     },
     expire: () => access.clear(),

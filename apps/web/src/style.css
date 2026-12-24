@@ -27,7 +27,9 @@ fieldset { margin: 0; padding: 0; border: 0; gap: 16px; }
 legend { padding: 0 0 6px; font-weight: 600; }
 .primary { background: var(--strong); color: #fff; }
 .secondary { background: var(--soft); }
+.primary.danger { background: var(--late); }
 .link, .plain { color: var(--strong); }
+.link.danger { color: var(--late); }
 .link { align-self: flex-start; min-height: 44px; padding: 0; }
 .button { min-height: 50px; padding: 13px 16px; border-radius: 10px; font-weight: 600; text-align: center; text-decoration: none; }
 .button.primary { color: #fff; }
