@@ -192,6 +192,7 @@ select:disabled { opacity: .6; }
 .chase + .chase { margin-top: 18px; }
 .chase-head { padding: 6px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .chase + .muted { margin-top: 14px; }
+.edits { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .sheet h2 { padding-bottom: 6px; }
 .sheet li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; }
 .sheet li p { flex: 1 1 100%; color: var(--muted); }

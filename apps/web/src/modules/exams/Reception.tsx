@@ -1,48 +1,39 @@
 import type { ExamContact, Reception as ReceptionData } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { BellRing, CalendarClock, CircleAlert, EyeOff, MessageCircle, NotebookPen, PhoneCall, Send, type LucideIcon } from 'lucide-react';
+import { CalendarClock, CircleAlert, NotebookPen, PhoneCall, Send, type LucideIcon } from 'lucide-react';
 import type { Conversation } from './ContactDialog.tsx';
 import { dayOf, dueText, shortDate } from './format.ts';
-import type { Contact } from './LinkDialog.tsx';
-import { receptionTasks, type ChaseTask, type Reason, type TutorTask } from './reception.ts';
+import { receptionTasks, type ChaseTask, type ReturnTask } from './reception.ts';
 
-const groups: [Reason, string, LucideIcon][] = [['return', 'Retornos de hoje', PhoneCall], ['ready', 'Avisar que ficou pronto', BellRing], ['unopened', 'Avisados que ainda não abriram', EyeOff], ['later', 'Próximos retornos', CalendarClock]];
+export const contactText: Record<ExamContact['kind'], string> = { notified: 'Link enviado', spoke: 'Conversa', no_answer: 'Não conseguimos falar', chased: 'Resultado cobrado' };
 
-export const contactText: Record<ExamContact['kind'], string> = { notified: 'Avisado do resultado', spoke: 'Conversa', no_answer: 'Não conseguimos falar', chased: 'Resultado cobrado' };
+const tasksOf = (data: ReceptionData, unitId: string) => receptionTasks(data.exams.filter((exam) => !unitId || exam.unitId === unitId), data.today);
 
-/** Dia a dia da recepção: com quem falar e o que cobrar. */
-export function Reception({ data, unitId, canPublish, onOpen, onNotify, onNote, onChase }: {
+/** Dia a dia da recepção: retornos combinados com tutores e o que cobrar de quem deve resultado. */
+export function Reception({ data, unitId, canPublish, onOpen, onNote, onChase }: {
   data: ReceptionData; unitId: string; canPublish: boolean;
-  onOpen: (customerId: string) => void; onNotify: (contact: Contact) => void; onNote: (conversation: Conversation) => void; onChase: (task: ChaseTask) => void;
+  onOpen: (customerId: string) => void; onNote: (conversation: Conversation) => void; onChase: (task: ChaseTask) => void;
 }) {
-  const { tutors, chases } = receptionTasks(data.exams.filter((exam) => !unitId || exam.unitId === unitId), data.today, new Date());
-  const row = (task: TutorTask) => {
-    const first = task.exams[0]!, name = task.tutor ?? formatPhone(task.phone);
-    const result = task.exams.find((exam) => exam.stage === 'published' && !exam.seenAt);
-    const { contact } = task;
+  const { now, later, chases } = tasksOf(data, unitId);
+  const row = ({ customerId, tutor, phone, exams, contact, day }: ReturnTask) => {
+    const name = tutor ?? `Tutor de ${exams[0]!.pet}`;
     return (
-      <li key={task.customerId}>
-        <div className="pet"><button className="name" onClick={() => onOpen(task.customerId)}>{name}</button>{task.tutor && <span>{formatPhone(task.phone)}</span>}</div>
-        <div className="tutor">{task.exams.map((exam) => <span key={exam.id}><b>{exam.pet}</b>, {exam.type}</span>)}</div>
+      <li key={customerId}>
+        <div className="pet"><button className="name" onClick={() => onOpen(customerId)}>{name}</button><span>{formatPhone(phone)}</span></div>
+        <div className="tutor">{exams.map((exam) => <span key={exam.id}><b>{exam.pet}</b>, {exam.type}</span>)}</div>
         <div className="due">
-          <strong>{task.reason === 'later' || task.reason === 'return' ? contact!.followUpOn! < data.today ? `Era para ${shortDate(contact!.followUpOn!)}` : contact!.followUpOn === data.today ? 'Falar hoje' : `Falar em ${shortDate(contact!.followUpOn!)}`
-            : task.reason === 'unopened' ? `Avisado em ${dayOf(first.notifiedAt!)}` : `Pronto em ${dayOf(first.publishedAt!)}`}</strong>
-          {contact && <span>{task.reason === 'unopened' && contact.kind === 'notified' ? 'Aviso' : `${contactText[contact.kind]} em ${dayOf(contact.at)},`} por {contact.by}{contact.note && `: ${contact.note}`}</span>}
+          <strong>{day < data.today ? `Era para ${shortDate(day)}` : day === data.today ? 'Falar hoje' : `Falar em ${shortDate(day)}`}</strong>
+          <span>{contactText[contact.kind]} em {dayOf(contact.at)}, por {contact.by}{contact.note && `: ${contact.note}`}</span>
         </div>
-        <div className="action">
-          {result && <button onClick={() => onNotify({ examId: result.id, phone: task.phone, ready: true })} aria-label={`${result.notifiedAt ? 'Avisar de novo' : 'Avisar tutor'}: ${name}`}><MessageCircle />{result.notifiedAt ? 'Avisar de novo' : 'Avisar tutor'}</button>}
-          <button className="link" onClick={() => onNote({ examId: (result ?? first).id, tutor: task.tutor, phone: task.phone, ready: !!result })} aria-label={`Anotar contato: ${name}`}><NotebookPen />Anotar contato</button>
-        </div>
+        <div className="action"><button onClick={() => onNote({ examId: contact.examId, tutor, phone })} aria-label={`Anotar contato: ${name}`}><NotebookPen />Anotar contato</button></div>
       </li>
     );
   };
-  if (!tutors.length && !chases.length) return <div className="empty"><p>Tudo em dia: ninguém para avisar e nenhum resultado atrasado.</p></div>;
+  const group = (title: string, Icon: LucideIcon, tasks: ReturnTask[]) => tasks.length > 0 && <section className="group desk"><h2><Icon />{title}<span>{tasks.length}</span></h2><ul>{tasks.map(row)}</ul></section>;
+  if (!now.length && !later.length && !chases.length) return <div className="empty"><p>Tudo em dia: nenhum resultado atrasado e nenhum retorno marcado. Para responder a um tutor, busque pelo nome, pet ou celular.</p></div>;
   return (
     <>
-      {groups.map(([reason, title, Icon]) => {
-        const tasks = tutors.filter((task) => task.reason === reason);
-        return tasks.length > 0 && <section key={reason} className="group desk"><h2><Icon />{title}<span>{tasks.length}</span></h2><ul>{tasks.map(row)}</ul></section>;
-      })}
+      {group('Retornos de hoje', PhoneCall, now)}
       {chases.length > 0 && (
         <section className="group desk late"><h2><CircleAlert />Cobrar resultados atrasados<span>{chases.reduce((total, task) => total + task.exams.length, 0)}</span></h2>
           {chases.map((task) => (
@@ -53,7 +44,7 @@ export function Reception({ data, unitId, canPublish, onOpen, onNotify, onNote, 
                   <div className="pet"><strong>{exam.pet}</strong><span>{exam.type}</span></div>
                   <div className="tutor"><button className="name" onClick={() => onOpen(exam.customerId)}>{exam.tutor ?? formatPhone(exam.phone)}</button></div>
                   <div className="due"><strong>{dueText(exam.dueOn!, data.today)}</strong><span>{exam.lastChase ? `Cobrado em ${dayOf(exam.lastChase.at)}, por ${exam.lastChase.by}` : 'Ainda não cobrado'}</span></div>
-                  <div className="action"><button className="link" onClick={() => onNote({ examId: exam.id, tutor: exam.tutor, phone: exam.phone, ready: false })} aria-label={`Anotar contato: ${exam.tutor ?? formatPhone(exam.phone)}`}><NotebookPen />Anotar contato</button></div>
+                  <div className="action"><button className="link" onClick={() => onNote({ examId: exam.id, tutor: exam.tutor, phone: exam.phone })} aria-label={`Anotar contato: ${exam.tutor ?? formatPhone(exam.phone)}`}><NotebookPen />Anotar contato</button></div>
                 </li>
               ))}</ul>
             </div>
@@ -61,14 +52,15 @@ export function Reception({ data, unitId, canPublish, onOpen, onNotify, onNote, 
           {canPublish && <p className="muted">Se o resultado já chegou à recepção, envie por “Em andamento”.</p>}
         </section>
       )}
+      {group('Próximos retornos', CalendarClock, later)}
     </>
   );
 }
 
-/** Título da visão: quantas pessoas esperam algo da recepção agora. */
+/** Título da visão: o que espera a recepção agora. */
 export function receptionTitle(data: ReceptionData, unitId: string): string {
-  const { tutors, chases } = receptionTasks(data.exams.filter((exam) => !unitId || exam.unitId === unitId), data.today, new Date());
-  const people = tutors.filter((task) => task.reason !== 'later').length;
-  if (people) return people === 1 ? '1 tutor para falar hoje' : `${people} tutores para falar hoje`;
-  return chases.length ? 'Nenhum tutor esperando, só cobranças' : 'Nenhum tutor esperando';
+  const { now, chases } = tasksOf(data, unitId);
+  const late = chases.reduce((total, task) => total + task.exams.length, 0);
+  const parts = [now.length && (now.length === 1 ? '1 retorno' : `${now.length} retornos`), late && (late === 1 ? '1 resultado para cobrar' : `${late} resultados para cobrar`)].filter(Boolean);
+  return parts.length ? parts.join(' e ') : 'Recepção em dia';
 }

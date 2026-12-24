@@ -107,12 +107,12 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
 
 ## Etapa 12 — fluxo da recepção
-- Pedido do fundador em 24/12/2026. A visão “Recepção” junta por tutor quem precisa de contato: retornos de hoje, resultado pronto sem aviso, avisados há 2 dias ou mais que não abriram e próximos retornos. Também junta os atrasados por quem deve o resultado, com mensagem pronta para cobrar.
+- Pedido do fundador em 24/12/2026. A visão “Recepção” traz os retornos combinados com tutores e os resultados atrasados, juntos por quem os deve, com mensagem pronta para cobrar.
+- Decisão do fundador em 24/12/2026: a equipe não avisa mais o tutor pelo WhatsApp. Saíram o grupo “Falta avisar o tutor” e os botões “Avisar tutor” da lista. Enquanto a entrada com WhatsApp e CPF não chega, o link continua como opção na ficha do tutor.
 - Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
-- O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome.
+- O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome e do número.
 - `exams.contacts` guarda conversas, tentativas e cobranças (`chased`), com quem fez e quando. Cada linha pertence a um exame e segue o acesso dele. `exams.mark_notified` passou a gravar ali também.
-- Nada é enviado sozinho: a equipe manda a mensagem pelo próprio WhatsApp e confirma.
-- Os 2 dias de espera (`quietDays`) e o limite de 60 dias para avisos sem resposta (`unopenedDays`) são propostas a confirmar com a clínica.
+- A cobrança sai pelo WhatsApp de quem está na recepção, que confirma depois de enviar.
 - Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
 - Testes locais em 24/12/2026: com as contas da equipe e o acesso do tutor já juntos, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
 

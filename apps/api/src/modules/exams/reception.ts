@@ -4,14 +4,12 @@ import type { Route } from '../../core/router.ts';
 import { staffRoute } from '../../core/session.ts';
 import { examsSql } from './routes.ts';
 
-/** Um aviso sem resposta deixa de aparecer para a recepção depois deste prazo, em dias. */
-const unopenedDays = 60;
 const fileLimit = 100;
 
 const todaySql = '(select (now() at time zone timezone)::date from core.organizations where id = $1)';
 const contactSql = `jsonb_build_object('id', k.id, 'examId', k.exam_id, 'kind', k.kind, 'note', k.note, 'followUpOn', k.follow_up_on, 'by', m.display_name, 'at', k.created_at)`;
 
-/** Só o que a recepção pode precisar resolver: atrasados, resultados que o tutor não viu e quem espera um retorno. */
+/** Só o que a recepção pode precisar resolver: atrasados e quem espera um retorno. */
 const receptionSql = `
 with last as materialized (
   select distinct on (e.customer_id) e.customer_id, k.exam_id, k.follow_up_on, ${contactSql} as contact
@@ -23,11 +21,9 @@ with last as materialized (
   from exams.contacts k join core.memberships m on m.organization_id = k.organization_id and m.user_id = k.created_by
   where k.organization_id = $1 and k.kind = 'chased' order by k.exam_id, k.created_at desc, k.id
 ), listed as (${examsSql} and ((e.stage = 'processing' and e.due_on < ${todaySql})
-  or (e.stage = 'published' and (e.notified_at is null or r.published_at > now() - interval '${unopenedDays} days'))
   or exists (select 1 from last w where w.customer_id = e.customer_id and w.follow_up_on is not null and (e.stage <> 'cancelled' or e.id = w.exam_id))))
 select ${todaySql}::text as today, (select coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('lastContact', l.contact, 'lastChase', h.contact) order by x."dueOn" nulls last, x.pet), '[]')
-  from listed x left join last l on l.customer_id = x."customerId" left join chases h on h.exam_id = x.id
-  where x.stage <> 'published' or x."seenAt" is null or l.follow_up_on is not null) as exams`;
+  from listed x left join last l on l.customer_id = x."customerId" left join chases h on h.exam_id = x.id) as exams`;
 
 export const receptionRoutes: readonly Route[] = [
   staffRoute('GET', '/api/exams/reception', 'exams.view_all', async (db, _request, staff) => {

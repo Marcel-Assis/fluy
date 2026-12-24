@@ -117,7 +117,7 @@ test('envia laudo e imagem, publica, substitui e retira', async () => {
   const picture = (await call('POST', `/api/exams/images?report=${first}`, image)).body.id;
   expect((await call('GET', '/api/exams/published')).body).toEqual([]);
   expect((await call('POST', '/api/exams/publish', { id, version: 1, report: first })).body).toEqual({ version: 2 });
-  expect((await call('GET', '/api/exams')).body.exams).toMatchObject([{ id, stage: 'published', notifiedAt: null, seenAt: null }]);
+  expect((await call('GET', '/api/exams')).body.exams).toEqual([]);
   expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ id, reportId: first, imageIds: [picture], version: 2 }]);
   expect((await call('GET', `/api/exams/files?id=${first}`)).body).toBe(pdf('um'));
   expect((await call('GET', `/api/exams/files?id=${picture}`)).status).toBe(200);
@@ -386,7 +386,7 @@ test('esqueci a senha responde igual com ou sem conta', async () => {
   expect((await call('POST', '/api/password', { code, password: 'senha-nova-1' })).status).toBe(400);
 });
 
-test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tutor abrir', async () => {
+test('resultado enviado sai da lista de pendências e mostra quando o tutor abriu', async () => {
   const clinic = await createClinic(pool), files = fakeFiles();
   const { call, signIn } = browser(clinic, clinic.org, files);
   await signIn();
@@ -397,24 +397,24 @@ test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tu
     expect((await call('POST', '/api/exams/publish', { id, version: 1, report })).status).toBe(200);
     return id as string;
   };
-  const unwarned = async () => ((await call('GET', '/api/exams')).body as Panel).exams.map((exam) => exam.pet).sort();
+  const unseen = async () => ((await call('GET', '/api/exams/published')).body as Panel['exams']).filter((exam) => !exam.seenAt).map((exam) => exam.pet).sort();
   const thor = await publish('Thor', '11955550101');
   await publish('Luna', '11955550101');
   const nina = await publish('Nina', '11955550102');
-  expect(await unwarned()).toEqual(['Luna', 'Nina', 'Thor']);
+  expect(((await call('GET', '/api/exams')).body as Panel).exams).toEqual([]);
+  expect(await unseen()).toEqual(['Luna', 'Nina', 'Thor']);
   // O link mostra todos os resultados do tutor: um aviso vale para os dois pets.
   expect((await call('POST', '/api/exams/notified', { id: thor })).status).toBe(200);
-  expect(await unwarned()).toEqual(['Nina']);
   const { code } = (await call('POST', '/api/exams/link', { id: nina })).body;
   const tutor = browser(clinic, undefined, files);
   await tutor.call('POST', '/api/portal/open', { code });
   expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', unit_phone: '1155550100', opened: false }]);
   // Abrir a página ainda não é ver o resultado.
-  expect(await unwarned()).toEqual(['Nina']);
+  expect(await unseen()).toEqual(['Luna', 'Nina', 'Thor']);
   const { report_id: report } = (await tutor.call('GET', '/api/portal/exams')).body.exams[0];
   expect((await tutor.call('GET', `/api/portal/files?id=${report}`)).status).toBe(200);
   expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', opened: true, revised: false }]);
-  expect(await unwarned()).toEqual([]);
+  expect(await unseen()).toEqual(['Luna', 'Thor']);
   const sent = (await call('GET', '/api/exams/published')).body as Panel['exams'];
   expect(sent.map((exam) => [exam.pet, !!exam.notifiedAt, !!exam.seenAt]).sort()).toEqual([['Luna', true, false], ['Nina', false, true], ['Thor', true, false]]);
 
@@ -599,7 +599,7 @@ test('busca acha qualquer situação, por nome ou celular, sem mostrar exame de 
   expect(await search('luna')).toHaveLength(1);
 });
 
-test('recepção vê quem avisar, registra os contatos e cobra os atrasados', async () => {
+test('recepção registra os contatos, vê os retornos e cobra os atrasados', async () => {
   const clinic = await createClinic(pool);
   const { call, signIn } = browser(clinic);
   await signIn();
@@ -614,7 +614,7 @@ test('recepção vê quem avisar, registra os contatos e cobra os atrasados', as
   await publish(thor);
   await pool.query('update exams.exams set requested_on = requested_on - 9, performed_on = performed_on - 9, original_due_on = due_on - 5, due_on = due_on - 5 where id = $1', [nina]);
   const { today, exams } = await reception();
-  expect(exams.map((exam) => [exam.pet, exam.stage, exam.lastContact, exam.lastChase])).toEqual([['Nina', 'processing', null, null], ['Thor', 'published', null, null]]);
+  expect(exams.map((exam) => [exam.pet, exam.stage, exam.lastContact, exam.lastChase])).toEqual([['Nina', 'processing', null, null]]);
 
   expect((await call('POST', '/api/exams/chase', { exams: [nina] })).status).toBe(200);
   expect((await call('POST', '/api/exams/chase', { exams: [nina, randomUUID()] })).status).toBe(403);
@@ -625,7 +625,6 @@ test('recepção vê quem avisar, registra os contatos e cobra os atrasados', as
   expect(later.find((exam) => exam.id === nina)).toMatchObject({ lastContact: null, lastChase: { kind: 'chased', by: 'Pessoa Exemplo' } });
   expect(later.find((exam) => exam.id === thor)).toMatchObject({ notifiedAt: null, lastContact: { kind: 'no_answer', note: 'Caixa postal', followUpOn: today } });
 
-  // Avisar por telefone tira o resultado de "Falta avisar", como o aviso pelo WhatsApp.
   await call('POST', '/api/exams/contacts', { exam: thor, kind: 'notified', note: 'Por telefone' });
   expect(((await call('GET', '/api/exams')).body as Panel).exams.map((exam) => exam.pet)).toEqual(['Nina']);
   await call('POST', '/api/exams/notified', { id: thor });

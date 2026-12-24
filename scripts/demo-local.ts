@@ -48,7 +48,7 @@ await pool.query('insert into auth.users values ($1, $2)', [desk, 'recepcao@equi
 await pool.query("insert into core.memberships (organization_id, user_id, display_name, all_units) values ($1, $2, 'Recepção', true)", [clinic.org, desk]);
 await pool.query("insert into core.membership_permissions select $1, $2, p from unnest(array['exams.view', 'exams.view_all', 'exams.register', 'exams.manage', 'exams.publish', 'core.links', 'core.customers']) p", [clinic.org, desk]);
 
-// Dia da recepção: um resultado para avisar, um avisado que ninguém abriu e um retorno para hoje.
+// Resultados enviados que ninguém abriu; um deles com retorno marcado para hoje.
 for (const [index, [pet, tutor]] of ([['Mel', 'Ana Souza'], ['Toby', 'Rita Alves'], ['Simba', 'Pedro Lima']] as const).entries()) {
   const { exams: [exam] } = await register(pool, clinic, { beneficiary_name: pet, customer_name: tutor, phone: `1195555030${index}` });
   const report = await stageReport(pool, clinic, exam!.id);

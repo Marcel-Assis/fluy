@@ -10,7 +10,7 @@ import { temporaryPassword } from './temporary.ts';
 
 const access: [Permission, string][] = [
   ['exams.view', 'Ver os próprios exames'], ['exams.view_all', 'Ver os exames de todos os médicos'], ['exams.register', 'Registrar exames'], ['exams.manage', 'Marcar como feito, mudar prazo, corrigir e cancelar'],
-  ['exams.publish', 'Enviar, substituir e retirar resultados'], ['core.links', 'Avisar o tutor pelo WhatsApp'],
+  ['exams.publish', 'Enviar, substituir e retirar resultados'], ['core.links', 'Anotar contatos e enviar o link ao tutor'],
   ['core.customers', 'Corrigir o WhatsApp do tutor'], ['core.manage', 'Administrar a clínica: equipe, unidades e prazos'],
 ];
 const all = access.map(([permission]) => permission);
