@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Session } from '@fluy/contracts/api';
 import { isUsername, loginEmail, loginOf } from '@fluy/contracts/login';
 import { minimumPassword } from '@fluy/contracts/permissions';
@@ -112,6 +113,8 @@ export const sessionRoutes: readonly Route[] = [
         throw new Refusal(400, 'Informe usuário e senha.', 'invalid');
       }
       const email = loginEmail(login);
+      // Além do limite por conexão, para quem tenta a mesma conta de vários lugares. A chave não leva o usuário legível.
+      if (email && !(await services.allowLogin(`account:${createHash('sha256').update(email).digest('hex')}`))) throw new Refusal(429, 'Muitas tentativas nesta conta. Aguarde um minuto.');
       const tokens = email && (await services.auth.signIn(email, password));
       const user = tokens && (await services.auth.user(tokens.access));
       if (!user) throw new Refusal(401, 'Usuário ou senha incorretos.', 'signed_out');

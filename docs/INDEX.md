@@ -2,9 +2,10 @@
 
 ## Vigente — central de exames (22/12/2026)
 - [Escopo da central de exames](exames/README.md)
+- [LGPD: registro, pedidos dos tutores e vazamentos](exames/lgpd.md)
 - [Arquitetura do repositório e dos módulos](arquitetura-modulos.md) (proposta)
 - [Migração do central-exames](exames/migracao.md) (proposta)
-- [Registro de decisões](mvp/decisoes.md): D024 a D026 e P025 a P032
+- [Registro de decisões](mvp/decisoes.md): D024 a D029 e P025 a P032
 
 ## Curadorias anteriores
 Atualizado 2026-11-28. Os documentos abaixo são versões iniciais, não curadorias encerradas.
