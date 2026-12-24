@@ -3,7 +3,8 @@ import { CalendarDays, ChevronRight, CircleCheck, Hourglass, Info, MessageCircle
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
-import { Dialog } from '../../Dialog.tsx';
+import { Privacy } from '../../Privacy.tsx';
+import { suggestedPrivacy } from '../../privacy.ts';
 import { forget, remember, remembered } from '../../remember.ts';
 import { mediumDate, shortDate, weekday } from './format.ts';
 import { whatsappLink } from './message.ts';
@@ -56,21 +57,6 @@ function question(exam: PortalExam, today: string): string {
   return (!exam.report_id || exam.report_pending) && exam.due_on && exam.due_on < today
     ? `Olá! O resultado d${which} estava previsto para ${shortDate(exam.due_on)}. Vocês têm uma nova previsão?`
     : `Olá! Quero falar sobre ${which}.`;
-}
-
-function Privacy({ organization, text }: { organization: string; text: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="link" onClick={() => setOpen(true)}>Privacidade</button>
-      {open && (
-        <Dialog title="Privacidade" dismiss="Fechar" onClose={() => setOpen(false)}>
-          <p className="muted">{organization}</p>
-          <p className="text">{text}</p>
-        </Dialog>
-      )}
-    </>
-  );
 }
 
 function Ongoing({ exam, today }: { exam: PortalExam; today: string }) {
@@ -204,7 +190,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
       {main?.unit_phone && <ClinicContact phone={main.unit_phone} message={question(main, home.today)} />}
       {fresh.length > 0 && <FreshResults exams={fresh} onOpen={open} />}
       {pets.map((pet) => <ExamList key={pet} title={pet === main?.pet ? `Outros exames de ${pet}` : `Exames de ${pet}`} exams={rest.filter((item) => item.pet === pet)} today={home.today} onOpen={open} />)}
-      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span>{home.privacy_notice && <Privacy organization={home.organization} text={home.privacy_notice} />}<button className="link" onClick={leave}>Sair</button></footer>
+      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span><Privacy organization={home.organization} text={home.privacy_notice ?? suggestedPrivacy(home.organization)} /><button className="link" onClick={leave}>Sair</button></footer>
     </main>
   );
 }

@@ -1,6 +1,7 @@
-import type { PortalChoice, PortalContacts, PortalEntry } from '@fluy/contracts/api';
+import type { PortalContacts, PortalEntry, PortalStep } from '@fluy/contracts/api';
 import { normalizeCpf } from '@fluy/contracts/document';
 import { normalizePhone } from '@fluy/contracts/phone';
+import { easyPin, isPin } from '@fluy/contracts/pin';
 import { transaction } from './database.ts';
 import { json, readJson, Refusal } from './http.ts';
 import type { Route } from './router.ts';
@@ -50,23 +51,24 @@ export const portalRoutes: readonly Route[] = [
     method: 'POST', path: '/api/portal/enter',
     async handle(request, services) {
       await limitAttempts(request, services);
-      const { phone, code, document, customer } = await readJson(request);
+      const { phone, document, password, customer } = await readJson(request);
       const number = typeof phone === 'string' ? normalizePhone(phone) : null;
       const cpf = typeof document === 'string' ? normalizeCpf(document) : null;
-      if (!number || (!cpf && (typeof code !== 'string' || !/^\d{6}$/.test(code)))) throw new Refusal(400, 'Informe o WhatsApp e o CPF.', 'invalid');
+      if (!number || (password === undefined ? !cpf : !isPin(password) || (document !== undefined && !cpf))) throw new Refusal(400, 'Informe o WhatsApp e o CPF ou a senha.', 'invalid');
+      // CPF e senha juntos: é o primeiro acesso, e a senha está sendo criada.
+      if (cpf && isPin(password) && easyPin(password, number, cpf)) throw new Refusal(400, 'Esta senha é fácil de adivinhar. Escolha outra, sem sequência e sem números do seu WhatsApp ou CPF.', 'invalid');
       const session = createCode();
-      const { rows } = await transaction(services, async (db) => (cpf
-        ? db.query('select core.enter_with_document($1, $2, $3, $4) as entry', [number, cpf, await hashCode(session), customer ?? null])
-        : db.query('select core.enter_with_code($1, $2, $3) as entry', [number, code, await hashCode(session)])));
-      const entry = rows[0]!.entry as PortalEntry | { choices: PortalChoice[] } | { blocked: true; minutes: number } | null;
+      const { rows } = await transaction(services, async (db) => db.query('select core.enter_customer($1, $2, $3, $4, $5, $6) as entry',
+        [number, cpf, cpf ? null : password, cpf ? password ?? null : null, await hashCode(session), customer ?? null]));
+      const entry = rows[0]!.entry as PortalEntry | PortalStep | { blocked: true; minutes: number } | null;
       // A mesma resposta com ou sem cadastro neste número.
-      if (!entry) throw new Refusal(401, cpf ? 'WhatsApp ou CPF não confere. Se estiverem certos, peça à clínica para conferir o seu cadastro.' : 'WhatsApp ou código incorreto.', 'signed_out');
+      if (!entry) throw new Refusal(401, cpf ? 'WhatsApp ou CPF não confere. Se estiverem certos, peça à clínica para conferir o seu cadastro.' : 'WhatsApp ou senha não confere. Se esqueceu a senha, peça à clínica para liberar uma nova.', 'signed_out');
       if ('blocked' in entry) {
         const { minutes } = entry;
         const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} horas` : minutes === 1 ? '1 minuto' : `${minutes} minutos`;
         throw new Refusal(429, `Muitas tentativas com este número. Tente de novo em ${wait} ou fale com a clínica.`);
       }
-      if ('choices' in entry) return json(entry);
+      if (!('organization' in entry)) return json(entry);
       const response = json(entry);
       writeCookie(response, sessionCookie, session, 30);
       return response;
@@ -94,7 +96,7 @@ export const portalRoutes: readonly Route[] = [
       // Quem tem um link que já valeu recebe o contato da clínica para pedir outro.
       if (!entry) {
         const known = parameters && (await transaction(services, (db) => db.query('select core.link_contacts($1) as contacts', [parameters[0]]))).rows[0]!.contacts as PortalContacts | null;
-        return json({ error: 'Este link não funciona mais. Entre com o seu código ou peça um link novo à clínica.', ...(known && { details: known }) }, 404);
+        return json({ error: 'Este link não funciona mais. Entre com o seu WhatsApp ou peça um link novo à clínica.', ...(known && { details: known }) }, 404);
       }
       const { reused, ...shown } = entry;
       const response = json(shown);

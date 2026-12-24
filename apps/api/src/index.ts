@@ -4,6 +4,7 @@ import { supabaseAuth } from './core/auth.ts';
 import { supabaseFiles } from './core/files.ts';
 import { Refusal } from './core/http.ts';
 import { resendMailer } from './core/mail.ts';
+import { purgeExpired } from './core/purge.ts';
 import type { Services } from './core/services.ts';
 import { sendDailyNotices } from './modules/exams/daily.ts';
 
@@ -29,7 +30,7 @@ function servicesOf(env: Env): Services {
     auth: url && key ? supabaseAuth(url, key, secret) : {
       signIn: unavailable, refresh: unavailable, user: unavailable, signOut: unavailable, create: unavailable, update: unavailable, discard: unavailable, retire: unavailable, recover: unavailable, setPassword: unavailable,
     },
-    files: url && secret ? supabaseFiles(url, secret, 'exams') : { put: unavailable, get: unavailable },
+    files: url && secret ? supabaseFiles(url, secret, 'exams') : { put: unavailable, get: unavailable, remove: unavailable },
     // Sem antivírus, por decisão do fundador (P029): valem só o login da equipe e a conferência de formato em receiveFile.
     scan: async () => true,
     async connect() {
@@ -47,6 +48,9 @@ export default {
   /** Tarefa diária, no horário de wrangler.jsonc. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const { APP_URL: address, RESEND_API_KEY: key, MAIL_FROM: from } = env;
-    if (address && key && from) await sendDailyNotices(servicesOf(env), resendMailer(key, from), address);
+    const services = servicesOf(env);
+    // A limpeza não pode impedir os avisos, nem o contrário.
+    if (env.HYPERDRIVE) await purgeExpired(services).catch(() => console.error('Falha na limpeza diária'));
+    if (address && key && from) await sendDailyNotices(services, resendMailer(key, from), address);
   },
 };

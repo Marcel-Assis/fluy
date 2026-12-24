@@ -192,6 +192,13 @@ export const examRoutes: readonly Route[] = [
     await db.query('select core.set_customer_document($1, $2, true)', [id, cpf]);
     return { ok: true };
   }),
+  // Para o tutor que esqueceu a senha: o próximo acesso volta a ser com o CPF. Ninguém da equipe vê ou escolhe a senha.
+  staffRoute('POST', '/api/customers/password/reset', 'core.customers', async (db, request) => {
+    const { id } = await readJson(request);
+    if (!(await db.query('select 1 from core.customers where id = $1', [id])).rows[0]) throw new Refusal(404, 'Tutor não encontrado.');
+    await db.query('select core.reset_customer_password($1)', [id]);
+    return { ok: true };
+  }),
   portalRoute('/api/portal/exams', async (db, session) => {
     const home = (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home as PortalHome;
     const changes = (await db.query('select exams.portal_changes($1) as changes', [session])).rows[0]!.changes as Record<string, object>;

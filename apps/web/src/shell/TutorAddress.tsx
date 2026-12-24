@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import { useMemo, useState } from 'react';
 import { portalPath } from '../link.ts';
 
-/** Endereço e QR code para a clínica deixar no balcão. O tutor entra sozinho, com o WhatsApp e o CPF. */
+/** Endereço e QR code para a clínica deixar no balcão. O tutor entra sozinho: WhatsApp e CPF no primeiro acesso, depois a senha que ele criou. */
 export function TutorAddress({ organization }: { organization: string }) {
   const [copied, setCopied] = useState(false);
   const address = `${location.origin}${portalPath}`;
@@ -26,7 +26,7 @@ export function TutorAddress({ organization }: { organization: string }) {
         <strong>Acompanhe os exames do seu pet</strong>
         <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`QR code para ${address}`} shapeRendering="crispEdges"><path d={path} /></svg>
         <p>{location.host}{portalPath}</p>
-        <p>Entre com o seu WhatsApp e o seu CPF.</p>
+        <p>No primeiro acesso, use o seu WhatsApp e o seu CPF. Depois, a senha que você criar.</p>
       </div>
       <div className="buttons">
         <button type="button" className="primary" onClick={() => print()}><Printer />Imprimir</button>

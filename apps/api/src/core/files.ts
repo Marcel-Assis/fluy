@@ -6,6 +6,8 @@ export type MediaType = 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/
 export interface FileStore {
   put(key: string, bytes: Uint8Array<ArrayBuffer>, type: MediaType): Promise<void>;
   get(key: string): Promise<ReadableStream | Uint8Array<ArrayBuffer> | null>;
+  /** Apaga os arquivos. Falha se algum continuar guardado; o que já não existe não é erro. */
+  remove(keys: string[]): Promise<void>;
 }
 /** Verdadeiro quando o arquivo está limpo. */
 export type Scanner = (bytes: Uint8Array<ArrayBuffer>) => Promise<boolean>;
@@ -75,6 +77,14 @@ export function supabaseFiles(url: string, secretKey: string, bucket: string, fe
     async get(key) {
       const response = await fetcher(address(key), { headers });
       return response.ok ? response.body : null;
+    },
+    async remove(keys) {
+      for (let start = 0; start < keys.length; start += 500) {
+        const response = await fetcher(new URL(`/storage/v1/object/${bucket}`, url), {
+          method: 'DELETE', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: keys.slice(start, start + 500) }),
+        });
+        if (!response.ok) throw new Error('Arquivos não apagados');
+      }
     },
   };
 }

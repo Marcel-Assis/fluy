@@ -1,4 +1,4 @@
-import type { CustomerFile, Reception } from '@fluy/contracts/api';
+import type { CustomerData, CustomerFile, Reception } from '@fluy/contracts/api';
 import { readJson, Refusal } from '../../core/http.ts';
 import type { Route } from '../../core/router.ts';
 import { staffRoute } from '../../core/session.ts';
@@ -34,7 +34,7 @@ export const receptionRoutes: readonly Route[] = [
   staffRoute('POST', '/api/exams/customer', 'exams.view', async (db, request, staff) => {
     const { id } = await readJson(request);
     const { rows: exams } = await db.query(`${examsSql} and e.customer_id = $3 order by e.stage = 'cancelled', e.requested_on desc, e.created_at desc limit ${fileLimit}`, [staff.organization, staff.user, id]);
-    const { rows: [customer] } = await db.query(`select c.id, c.version::integer, c.name, c.phone, core.has_customer_document(c.id) as "hasDocument", ${todaySql}::text as today from core.customers c where c.organization_id = $1 and c.id = $2`, [staff.organization, id]);
+    const { rows: [customer] } = await db.query(`select c.id, c.version::integer, c.name, c.phone, core.has_customer_document(c.id) as "hasDocument", core.has_customer_password(c.id) as "hasPassword", ${todaySql}::text as today from core.customers c where c.organization_id = $1 and c.id = $2`, [staff.organization, id]);
     if (!customer || !exams.length) throw new Refusal(404, 'Tutor não encontrado.');
     const { rows: contacts } = await db.query(`select ${contactSql} as contact
       from exams.contacts k join exams.exams e on e.organization_id = k.organization_id and e.id = k.exam_id
@@ -46,6 +46,16 @@ export const receptionRoutes: readonly Route[] = [
     const { id, version, name } = await readJson(request);
     const { rows } = await db.query('select core.rename_customer($1, $2, $3) as version', [id, version, name ?? null]);
     return { version: Number(rows[0]!.version) };
+  }),
+  // Pedidos do tutor sobre os próprios dados: levar uma cópia ou apagar tudo.
+  staffRoute('POST', '/api/exams/customer/export', 'core.customers', async (db, request) =>
+    (await db.query('select exams.export_customer($1) as data', [(await readJson(request)).id])).rows[0]!.data as CustomerData),
+  staffRoute('POST', '/api/exams/customer/erase', 'core.manage', async (db, request, _staff, { files }) => {
+    const { id, reason } = await readJson(request);
+    const { rows } = await db.query('select exams.erase_customer($1, $2) as files', [id, reason ?? null]);
+    // Antes de confirmar a transação: se os arquivos não saírem, o cadastro continua e dá para tentar de novo.
+    await files.remove(rows[0]!.files as string[]);
+    return { ok: true };
   }),
   staffRoute('POST', '/api/exams/contacts', 'core.links', async (db, request) => {
     const { exam, kind, note, followUpOn } = await readJson(request);

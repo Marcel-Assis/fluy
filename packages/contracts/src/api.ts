@@ -52,7 +52,16 @@ export interface ExamContact {
 export interface ReceptionExam extends PanelExam { lastContact: ExamContact | null; lastChase: ExamContact | null }
 export interface Reception { today: string; exams: ReceptionExam[] }
 /** Ficha do tutor. `contacts` vem do mais novo para o mais antigo. */
-export interface CustomerFile { id: string; version: number; name: string | null; phone: string; hasDocument: boolean; today: string; exams: PanelExam[]; contacts: ExamContact[] }
+export interface CustomerFile { id: string; version: number; name: string | null; phone: string; hasDocument: boolean; hasPassword: boolean; today: string; exams: PanelExam[]; contacts: ExamContact[] }
+
+/** Cópia dos dados de um tutor, para entregar a ele. O CPF vem mascarado. */
+export interface CustomerData {
+  organization: string; exportedAt: string; name: string | null; phone: string; document: string | null; createdAt: string; pets: string[];
+  exams: { pet: string; type: string; unit: string; stage: ExamStage; responsible: string; performedOn: string | null; dueOn: string | null; publishedAt: string | null; message: string | null; hasReport: boolean; images: number }[];
+  contacts: { kind: ExamContact['kind']; note: string | null; at: string }[];
+  /** Quando alguém entrou na página do tutor. */
+  entries: string[];
+}
 
 export interface KnownCustomer { id: string; name: string | null; phone: string; pets: Option[]; has_document: boolean }
 
@@ -129,6 +138,8 @@ export interface ExamSettings {
 export interface PortalHome { organization: string; brand_color: string | null; privacy_notice: string | null; today: string; exams: PortalExam[] }
 /** Lugares em que a pessoa é cliente, quando há mais de um. */
 export interface PortalChoice { id: string; organization: string; units: string[] }
+/** O que falta para entrar: criar a senha, usar a que já existe ou dizer em qual clínica. */
+export type PortalStep = { create_password: true } | { has_password: true } | { choices: PortalChoice[] };
 export interface PortalEntry { organization: string; brand_color: string | null }
 
 /** Código do link e, para quem vê todos os exames, o código fixo de entrada do tutor. */
