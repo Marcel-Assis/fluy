@@ -7,7 +7,7 @@ import { extname } from 'node:path';
 import { handle } from '../apps/api/src/app.ts';
 import type { Services } from '../apps/api/src/core/services.ts';
 import { sendDailyNotices } from '../apps/api/src/modules/exams/daily.ts';
-import { createClinic, createDatabase, fakeAuth, fakeFiles, register } from '../supabase/tests/database.ts';
+import { createClinic, createDatabase, fakeAuth, fakeFiles, register, stageReport } from '../supabase/tests/database.ts';
 
 const port = Number(process.env.PORT ?? 8788);
 const brand = process.env.BRAND?.toLowerCase() ?? null;
@@ -46,6 +46,16 @@ const desk = randomUUID();
 await pool.query('insert into auth.users values ($1, $2)', [desk, 'recepcao@exemplo.test']);
 await pool.query("insert into core.memberships (organization_id, user_id, display_name, all_units) values ($1, $2, 'Recepção', true)", [clinic.org, desk]);
 await pool.query("insert into core.membership_permissions select $1, $2, p from unnest(array['exams.view', 'exams.view_all', 'exams.register', 'exams.manage', 'exams.publish', 'core.links', 'core.customers']) p", [clinic.org, desk]);
+
+// Dia da recepção: um resultado para avisar, um avisado que ninguém abriu e um retorno para hoje.
+for (const [index, [pet, tutor]] of ([['Mel', 'Ana Souza'], ['Toby', 'Rita Alves'], ['Simba', 'Pedro Lima']] as const).entries()) {
+  const { exams: [exam] } = await register(pool, clinic, { beneficiary_name: pet, customer_name: tutor, phone: `1195555030${index}` });
+  const report = await stageReport(pool, clinic, exam!.id);
+  await pool.query("update exams.report_versions set state = 'published', published_at = now() - interval '4 days' where id = $1", [report.id]);
+  await pool.query("update exams.exams set stage = 'published', notified_at = $2 where id = $1", [exam!.id, pet === 'Toby' ? new Date(Date.now() - 3 * 86_400_000) : null]);
+  if (pet !== 'Mel') await pool.query(`insert into exams.contacts (organization_id, exam_id, kind, note, follow_up_on, created_by, created_at)
+    values ($1, $2, $3, $4, $5, $6, now() - interval '3 days')`, [clinic.org, exam!.id, pet === 'Toby' ? 'notified' : 'no_answer', pet === 'Toby' ? null : 'Pediu para ligar depois das 14h', pet === 'Toby' ? null : new Date().toISOString().slice(0, 10), desk]);
+}
 
 const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@exemplo.test': { user: desk, password: 'demonstracao' } }, pool);
 // Aqui nenhum e-mail sai: o link de senha esquecida e o aviso diário aparecem no terminal.

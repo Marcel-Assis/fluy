@@ -13,8 +13,8 @@ function phoneOf(value: unknown): string {
 }
 
 /** Exames visíveis para a pessoa. $2 é o usuário, para marcar os dela. */
-const examsSql = `
-    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
+export const examsSql = `
+    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.name as pet, c.id as "customerId", c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
       case when e.professional_id is null then 'laboratory:' || e.laboratory_id else 'professional:' || e.professional_id end as "responsibleKey",
       coalesce(p.name, l.name) as responsible, coalesce(p.user_id = $2, false) as mine, e.stage, e.scheduled_on::text as "scheduledOn", e.performed_on::text as "performedOn",
       coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn", r.id as "reportId", r.published_at as "publishedAt",

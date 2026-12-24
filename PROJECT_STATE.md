@@ -85,6 +85,16 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Clínica nova mostra os primeiros passos a quem administra. A aba “Clínica” pergunta antes de sair com mudanças não salvas.
 - Testes locais das 8 menores em 23/12/2026: `npm run check` (21 de 21), `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels. Faltam aplicar no banco de teste, com ok do fundador e antes de publicar: `20261223120000_undo_perform` e `20261223140000_code_wait`.
 
+## Etapa 10 — fluxo da recepção
+- Pedido do fundador em 24/12/2026. A visão “Recepção” junta por tutor quem precisa de contato: retornos de hoje, resultado pronto sem aviso, avisados há 2 dias ou mais que não abriram e próximos retornos. Também junta os atrasados por quem deve o resultado, com mensagem pronta para cobrar.
+- Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
+- O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome.
+- `exams.contacts` guarda conversas, tentativas e cobranças (`chased`), com quem fez e quando. Cada linha pertence a um exame e segue o acesso dele. `exams.mark_notified` passou a gravar ali também.
+- Nada é enviado sozinho: a equipe manda a mensagem pelo próprio WhatsApp e confirma.
+- Os 2 dias de espera (`quietDays`) e o limite de 60 dias para avisos sem resposta (`unopenedDays`) são propostas a confirmar com a clínica.
+- Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
+- Testes locais em 24/12/2026: `npm run check` (25 de 25), `npm run test:db` (42 de 42) e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 
