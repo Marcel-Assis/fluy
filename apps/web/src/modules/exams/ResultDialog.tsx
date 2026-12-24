@@ -1,6 +1,6 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { Eye, EyeOff, FileText, ImagePlus, Pencil, Upload } from 'lucide-react';
+import { Eye, EyeOff, FileText, ImagePlus, Pencil, Save, Upload } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, download, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
@@ -167,7 +167,7 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
         </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         <p role="status" className="hint">{progress}</p>
-        <button className="primary large" disabled={!!progress}><Upload />{progress ? 'Enviando' : action}</button>
+        <button className="primary large" disabled={!!progress}>{action === 'Salvar mudanças' ? <Save /> : <Upload />}{progress ? 'Enviando' : action}</button>
       </form>
     </Dialog>
   );
