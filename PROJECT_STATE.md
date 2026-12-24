@@ -85,6 +85,17 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Clínica nova mostra os primeiros passos a quem administra. A aba “Clínica” pergunta antes de sair com mudanças não salvas.
 - Testes locais das 8 menores em 23/12/2026: `npm run check` (21 de 21), `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels. Faltam aplicar no banco de teste, com ok do fundador e antes de publicar: `20261223120000_undo_perform` e `20261223140000_code_wait`.
 
+## Etapa 10 — fluxo do médico
+Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do médico.
+- Depois de registrar um exame feito, ou de tocar em “Já foi feito”, o aviso oferece “Enviar resultado”.
+- O resultado pode ter só imagens. A pessoa diz se o laudo vem depois ou se o exame não tem laudo. Com laudo pendente (`exams.report_pending`), o exame segue na lista e no aviso diário, com o mesmo prazo.
+- O mesmo envio pode valer para outros exames do pet que esperam resultado. Cada exame guarda a sua cópia dos arquivos; se a internet cair no meio, a nova tentativa continua do exame que faltou.
+- Ao substituir, dá para manter o laudo ou as imagens que já estavam no ar.
+- Recado ao tutor (até 500 letras), mostrado junto do resultado.
+- Anotação da equipe (`exams.note`), que o tutor não vê. Pode acompanhar mudança de prazo ou de responsável e sai da lista quando o resultado fica completo.
+- Exame passado por um colega mostra quem passou. O histórico do exame aparece em “Alterar” e em “Ver resultado”.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (43 testes) e o percurso no Chrome em 1280, 390 e 320 pixels. Não testado em celular real nem no Safari. Falta aplicar no banco de teste, antes de publicar: `20261224150000_doctor_flow`.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

@@ -23,4 +23,6 @@ test('urgência separa atrasado, hoje, no prazo e sem realização', () => {
   expect(urgency({ stage: 'processing', dueOn: '2026-12-23' }, today)).toBe('on_time');
   expect(urgency({ stage: 'requested', dueOn: null }, today)).toBe('waiting');
   expect(urgency({ stage: 'published', dueOn: '2026-12-01' }, today)).toBe('published');
+  // Só as imagens saíram: o laudo continua sendo cobrado.
+  expect(urgency({ stage: 'published', dueOn: '2026-12-01', reportPending: true }, today)).toBe('late');
 });

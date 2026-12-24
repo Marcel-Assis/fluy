@@ -10,6 +10,14 @@ export interface PanelExam {
   /** "professional:id" ou "laboratory:id". */
   responsibleKey: string;
   responsible: string; mine: boolean; stage: ExamStage; scheduledOn: string | null; performedOn: string | null; performer: string | null; dueOn: string | null;
+  /** Pet, para reconhecer os outros exames dele. */
+  petId: string;
+  /** Anotação da equipe, que o tutor não vê. */
+  note: string | null;
+  /** Quem passou o exame para a pessoa, quando ainda falta enviar. */
+  handedBy: string | null;
+  /** `reportId` identifica o resultado, que pode ter só imagens: `hasReport` diz se há laudo, e `reportPending`, se ele ainda é esperado. */
+  hasReport: boolean; reportPending: boolean; message: string | null;
   reportId: string | null; publishedAt: string | null; imageIds: string[];
   /** Quando a equipe confirmou o aviso e quando o tutor abriu a página depois da publicação. */
   notifiedAt: string | null; seenAt: string | null;
@@ -49,12 +57,21 @@ export interface RegisterInput {
   confirm_repeated?: boolean;
 }
 export type ExamCommand =
-  | { kind: 'perform' | 'schedule' | 'reschedule'; date: string }
-  | { kind: 'assign'; professional_id?: string; laboratory_id?: string }
+  | { kind: 'perform' | 'schedule'; date: string }
+  | { kind: 'reschedule'; date: string; note?: string }
+  | { kind: 'assign'; professional_id?: string; laboratory_id?: string; note?: string }
+  | { kind: 'note'; note: string }
   | { kind: 'correct'; reason: string; pet?: string; type_id?: string; date?: string }
   | { kind: 'cancel'; reason: string };
 
+/** Um acontecimento do exame. `note` só vem quando a anotação mudou. */
+export interface ExamEvent { action: string; at: string; person: string; reason: string | null; note: string | null; due_on: string | null; pending: boolean }
+
 export interface PortalExam {
+  /** Falso quando o resultado tem só imagens; `report_pending` diz se o laudo ainda vem. */
+  has_report: boolean; report_pending: boolean;
+  /** Recado de quem enviou o resultado. */
+  message: string | null;
   id: string; pet: string; unit: string; unit_phone: string | null; type: string; stage: Exclude<ExamStage, 'cancelled'>; requested_on: string; scheduled_on: string | null; performed_on: string | null;
   due_on: string | null; published_at: string | null; report_id: string | null; image_ids: string[];
 }

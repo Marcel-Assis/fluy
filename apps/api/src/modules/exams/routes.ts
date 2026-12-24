@@ -14,12 +14,16 @@ function phoneOf(value: unknown): string {
 
 /** Exames visíveis para a pessoa. $2 é o usuário, para marcar os dela. */
 const examsSql = `
-    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
+    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.id as "petId", b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
       case when e.professional_id is null then 'laboratory:' || e.laboratory_id else 'professional:' || e.professional_id end as "responsibleKey",
       coalesce(p.name, l.name) as responsible, coalesce(p.user_id = $2, false) as mine, e.stage, e.scheduled_on::text as "scheduledOn", e.performed_on::text as "performedOn",
       coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn", r.id as "reportId", r.published_at as "publishedAt",
       (select coalesce(jsonb_agg(a.id order by a.position), '[]') from exams.attachments a
         where a.organization_id = r.organization_id and a.report_version_id = r.id) as "imageIds", e.notified_at as "notifiedAt",
+      e.note, e.report_pending as "reportPending", r.object_key is not null as "hasReport", r.message,
+      case when p.user_id = $2 and (e.stage in ('requested', 'processing') or e.report_pending) then (
+        select m.display_name from (select a.user_id from core.audit_events a where a.organization_id = e.organization_id and a.entity_type = 'exam' and a.entity_id = e.id and a.action = 'assign'
+          order by a.created_at desc limit 1) last join core.memberships m on m.organization_id = e.organization_id and m.user_id = last.user_id where last.user_id <> $2) end as "handedBy",
       exams.seen_at(e, r.published_at) as "seenAt"
     from exams.exams e
     join core.units u on u.organization_id = e.organization_id and u.id = e.unit_id
@@ -35,8 +39,8 @@ const examsSql = `
 const panelSql = `
 with today as (select (now() at time zone timezone)::date as day from core.organizations where id = $1)
 select (select day::text from today) as today,
-  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage <> 'cancelled' and (e.stage <> 'published' or e.notified_at is null)) x
-    where x.stage <> 'published' or x."seenAt" is null) as exams,
+  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage <> 'cancelled' and (e.stage <> 'published' or e.report_pending or e.notified_at is null)) x
+    where x.stage <> 'published' or x."reportPending" or x."seenAt" is null) as exams,
   (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days')) order by t.name), '[]') from exams.exam_types t where t.active) as types,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
     from exams.professionals where active) as professionals,
@@ -78,6 +82,8 @@ export const examRoutes: readonly Route[] = [
     const { rows } = await db.query('select exams.change_exam($1, $2, $3) as version', [id, version, command]);
     return { version: Number(rows[0]!.version) };
   }),
+  staffRoute('GET', '/api/exams/history', 'exams.view', async (db, request) =>
+    (await db.query('select exams.exam_history($1) as events', [query(request, 'id')])).rows[0]!.events),
   // Desfaz o último “Já foi feito”.
   staffRoute('POST', '/api/exams/undo', 'exams.manage', async (db, request) => {
     const { id, version } = await readJson(request);
@@ -106,19 +112,25 @@ export const examRoutes: readonly Route[] = [
     await files.put(rows[0]!.object_key as string, bytes, type);
     return { id: rows[0]!.id };
   }, (request, { scan }) => receiveFile(request, scan, 'report')),
+  // Começa um resultado só com imagens, sem laudo.
+  staffRoute('POST', '/api/exams/reports/images-only', 'exams.publish', async (db, request) => {
+    const { exam } = await readJson(request);
+    return { id: (await db.query('select id from exams.add_report($1, null, null)', [exam])).rows[0]!.id };
+  }),
   staffRoute<Upload>('POST', '/api/exams/images', 'exams.publish', async (db, request, _staff, { files }, { bytes, type, checksum }) => {
     const { rows } = await db.query('select * from exams.add_image($1, $2, $3, $4)', [query(request, 'report'), type, checksum, bytes.byteLength]);
     await files.put(rows[0]!.object_key as string, bytes, type);
     return { id: rows[0]!.id };
   }, (request, { scan }) => receiveFile(request, scan, 'image')),
   staffRoute('GET', '/api/exams/files', 'exams.view', async (db, request, _staff, { files }) => {
-    const { rows } = await db.query(`select object_key, 'application/pdf' as media_type from exams.report_versions where id = $1
+    const { rows } = await db.query(`select object_key, 'application/pdf' as media_type from exams.report_versions where id = $1 and object_key is not null
       union all select object_key, media_type from exams.attachments where id = $1`, [query(request, 'id')]);
     return fileResponse(files, rows[0]);
   }),
   staffRoute('POST', '/api/exams/publish', 'exams.publish', async (db, request) => {
-    const { id, version, report, reason } = await readJson(request);
-    const { rows } = await db.query('select exams.publish_report($1, $2, $3, $4) as version', [id, version, report, reason ?? null]);
+    const { id, version, report, reason, message, pending } = await readJson(request);
+    if (typeof message === 'string' && message.trim().length > 500) throw new Refusal(400, 'O recado pode ter até 500 letras.', 'invalid');
+    const { rows } = await db.query('select exams.publish_report($1, $2, $3, $4, $5, $6) as version', [id, version, report, reason ?? null, message ?? null, pending === true]);
     return { version: Number(rows[0]!.version) };
   }),
   staffRoute('POST', '/api/exams/withdraw', 'exams.publish', async (db, request) => {

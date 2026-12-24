@@ -85,14 +85,16 @@ function Ongoing({ exam, today }: { exam: PortalExam; today: string }) {
   );
 }
 
-function Ready({ exam, onSignedOut }: { exam: PortalExam; onSignedOut: () => void }) {
-  const { report, images, error } = useFiles('/api/portal/files', exam.report_id, exam.image_ids, onSignedOut);
+function Ready({ exam, today, onSignedOut }: { exam: PortalExam; today: string; onSignedOut: () => void }) {
+  const { report, images, error } = useFiles('/api/portal/files', exam.has_report ? exam.report_id : null, exam.image_ids, onSignedOut);
   const total = exam.image_ids.length;
   return (
     <>
-      <div><CircleCheck className="done" /><h1>O resultado de {exam.pet} está pronto</h1><p className="muted">{exam.type}{exam.performed_on && `, exame feito em ${longDate(exam.performed_on)}`}</p></div>
+      <div><CircleCheck className="done" /><h1>{exam.report_pending ? `As imagens de ${exam.pet} estão prontas` : `O resultado de ${exam.pet} está pronto`}</h1><p className="muted">{exam.type}{exam.performed_on && `, exame feito em ${longDate(exam.performed_on)}`}</p></div>
       {error && <p className="error" role="alert">{error}</p>}
-      {report ? (
+      {exam.message && <p className="message">{exam.message}</p>}
+      {exam.report_pending && <p>As imagens já estão aqui. O laudo ainda vai ser enviado{exam.due_on && exam.due_on >= today ? `, com previsão para ${longDate(exam.due_on)}` : ''}.</p>}
+      {!exam.has_report ? null : report ? (
         <div className="stack">
           <a className="button primary" href={report} target="_blank" rel="noreferrer"><FileText />Abrir laudo</a>
           <a className="button plain" href={report} download={`Laudo de ${exam.pet}.pdf`}><Download />Baixar laudo</a>
@@ -165,7 +167,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
       <p className="muted">{home.organization}</p>
       {error && <p className="error" role="alert">{error}</p>}
       {!main ? <h1>Nenhum exame por aqui ainda</h1>
-        : main.report_id ? <Ready key={main.id} exam={main} onSignedOut={onSignedOut} /> : <Ongoing exam={main} today={home.today} />}
+        : main.report_id ? <Ready key={main.id} exam={main} today={home.today} onSignedOut={onSignedOut} /> : <Ongoing exam={main} today={home.today} />}
       {main?.unit_phone && <ClinicContact phone={main.unit_phone} />}
       {others.length > 0 && (
         <section className="others">

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ApiError, download, messageOf } from '../../api.ts';
 
-/** Baixa o laudo e depois as imagens, na ordem. Os endereços valem só enquanto a tela está aberta. */
+/** Baixa o laudo, se houver, e depois as imagens, na ordem. Os endereços valem só enquanto a tela está aberta. */
 export function useFiles(path: string, reportId: string | null, imageIds: readonly string[], onSignedOut: () => void, organization?: { id: string }) {
   const [report, setReport] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState('');
   const ids = imageIds.join();
   useEffect(() => {
-    if (!reportId) return;
+    if (!reportId && !ids) return;
     let current = true;
     const urls: string[] = [];
     const open = async (id: string) => {
@@ -20,7 +20,7 @@ export function useFiles(path: string, reportId: string | null, imageIds: readon
     };
     void (async () => {
       try {
-        setReport(await open(reportId));
+        if (reportId) setReport(await open(reportId));
         for (const id of ids ? ids.split(',') : []) {
           const url = await open(id);
           if (!current) return;

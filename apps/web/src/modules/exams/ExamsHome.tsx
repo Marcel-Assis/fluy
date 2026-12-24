@@ -1,7 +1,7 @@
 import type { ExamCommand, ExamSearch, Organization, Panel, PanelExam } from '@fluy/contracts/api';
 import { urgency, type Urgency } from '@fluy/contracts/exams';
 import { formatPhone } from '@fluy/contracts/phone';
-import { BellRing, CalendarDays, Check, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Eye, Hourglass, MessageCircle, Pencil, Plus, Search, Undo2, Upload, X, type LucideIcon } from 'lucide-react';
+import { BellRing, CalendarDays, Check, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Eye, Hourglass, MessageCircle, Pencil, Plus, Search, StickyNote, Undo2, Upload, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { ChangeExam, type Change } from './ChangeExam.tsx';
@@ -15,14 +15,14 @@ const groups: [Urgency, string, LucideIcon][] = [['late', 'Atrasados', CircleAle
 /** Quantos exames cada grupo mostra antes de “Ver todos”. Atrasados e os de hoje aparecem sempre inteiros. */
 const groupSize = 5;
 
-/** O que oferecer junto do aviso: falar com o tutor ou desfazer. */
-export interface Next { contact?: Contact; undo?: { id: string; version: number; pet: string } }
+/** O que oferecer junto do aviso: enviar o resultado, falar com o tutor ou desfazer. `send` é o exame. */
+export interface Next { send?: string; contact?: Contact; undo?: { id: string; version: number; pet: string } }
 
 /** Situação de um exame encontrado na busca, que mistura todas elas. */
 function Situation({ exam, today }: { exam: PanelExam; today: string }) {
   const kind = urgency(exam, today);
   const [label, Icon]: [string, LucideIcon] = kind === 'late' ? ['Atrasado', CircleAlert] : kind === 'published' ? ['Enviado', CircleCheck] : kind === 'cancelled' ? ['Cancelado', CircleX]
-    : exam.stage === 'requested' ? ['A fazer', ClipboardList] : ['Em andamento', Hourglass];
+    : exam.stage === 'requested' ? ['A fazer', ClipboardList] : exam.reportPending ? ['Falta o laudo', Hourglass] : ['Em andamento', Hourglass];
   return <span className={`situation ${kind}`}><Icon />{label}</span>;
 }
 
@@ -38,6 +38,9 @@ function Rows({ exams, whole = false, row }: { exams: PanelExam[]; whole?: boole
     </>
   );
 }
+
+/** Ainda falta enviar algo ao tutor: o resultado inteiro ou só o laudo. */
+const owed = (exam: PanelExam) => exam.stage === 'processing' || exam.reportPending;
 
 export function ExamsHome({ organization, onSignedOut, onConfigure }: { organization: Organization; onSignedOut: () => void; onConfigure: (tab: 'people' | 'exams') => void }) {
   const [panel, setPanel] = useState<Panel>();
@@ -121,7 +124,7 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
     setNotice('');
     try {
       const { version } = await api<{ version: number }>('POST', '/api/exams/change', { id: exam.id, version: exam.version, command }, organization.id);
-      setNotice(`Exame de ${exam.pet} marcado como feito.`, { undo: { id: exam.id, version, pet: exam.pet } });
+      setNotice(`Exame de ${exam.pet} marcado como feito.`, { send: exam.id, undo: { id: exam.id, version, pet: exam.pet } });
       await load();
     } catch (failure) {
       // Recarrega antes de avisar, para a pessoa já ver o que mudou.
@@ -158,7 +161,8 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
   const personKey = canFilterPerson ? person ?? (mine ? `professional:${mine.id}` : '') : '';
   const inScope = (exam: PanelExam) => (!personKey || exam.responsibleKey === personKey) && (!unitId || exam.unitId === unitId);
   // Sem permissão para avisar, o grupo “Falta avisar” não ajudaria.
-  const scoped = panel.exams.filter((exam) => inScope(exam) && (exam.stage !== 'published' || can('core.links')));
+  const scoped = panel.exams.filter((exam) => inScope(exam) && (owed(exam) || exam.stage === 'requested' || can('core.links')));
+  const suggestedSend = suggested?.send && can('exams.publish') ? panel.exams.find((exam) => exam.id === suggested.send && exam.stage === 'processing') : undefined;
   const localDay = (moment: string) => new Date(moment).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const visible = (showPublished ? published ?? [] : scoped).filter(inScope);
   // Enquanto a resposta não chega, o resultado anterior continua na tela.
@@ -170,24 +174,24 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
   const row = (exam: PanelExam) => {
     return (
       <li key={exam.id}>
-        <div className="pet">{searching && <Situation exam={exam} today={panel.today} />}<strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && (searching || !unitId) && `, ${exam.unit}`}</span>{exam.performedOn && <span>Feito em {shortDate(exam.performedOn)} por {exam.performer}</span>}</div>
+        <div className="pet">{searching && <Situation exam={exam} today={panel.today} />}<strong>{exam.pet}</strong><span>{exam.type}{organization.units.length > 1 && (searching || !unitId) && `, ${exam.unit}`}</span>{exam.performedOn && <span>Feito em {shortDate(exam.performedOn)} por {exam.performer}</span>}{exam.handedBy && <span>{exam.handedBy} passou para você</span>}{exam.note && exam.stage !== 'cancelled' && <span className="team-note"><StickyNote aria-label="Anotação da equipe" />{exam.note}</span>}</div>
         <div className="tutor">{exam.tutor && <b>{exam.tutor}</b>}<span>{formatPhone(exam.phone)}</span></div>
-        {exam.publishedAt
+        {exam.publishedAt && !exam.reportPending
           ? <div className="due"><strong>{exam.seenAt ? `Tutor abriu em ${localDay(exam.seenAt)}` : exam.notifiedAt ? `Avisado em ${localDay(exam.notifiedAt)}` : 'Tutor não avisado'}</strong><span>Enviado em {localDay(exam.publishedAt)}</span></div>
           : exam.stage === 'cancelled' ? <div className="due" />
-          : <div className="due"><strong>{exam.dueOn ? dueText(exam.dueOn, panel.today) : scheduleText(exam.scheduledOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `${exam.scheduledOn && exam.scheduledOn < panel.today ? `Marcado para ${shortDate(exam.scheduledOn)}, com` : 'Com'} ${exam.responsible}`}</span>{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
+          : <div className="due"><strong>{exam.dueOn ? dueText(exam.dueOn, panel.today) : scheduleText(exam.scheduledOn, panel.today)}</strong><span>{exam.dueOn ? `Prazo ${shortDate(exam.dueOn)}` : `${exam.scheduledOn && exam.scheduledOn < panel.today ? `Marcado para ${shortDate(exam.scheduledOn)}, com` : 'Com'} ${exam.responsible}`}</span>{exam.reportPending && <span>Imagens enviadas, falta o laudo</span>}{exam.performer && exam.performer !== exam.responsible && <span>Envio por {exam.responsible}</span>}</div>}
         <div className="action">
-          {can('exams.publish') && exam.stage === 'processing' && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`Enviar resultado: ${exam.type} de ${exam.pet}`}><Upload />Enviar resultado</button>}
+          {can('exams.publish') && owed(exam) && <button className="primary" onClick={() => { setNotice(''); setSending(exam); }} aria-label={`${exam.reportPending ? 'Enviar laudo' : 'Enviar resultado'}: ${exam.type} de ${exam.pet}`}><Upload />{exam.reportPending ? 'Enviar laudo' : 'Enviar resultado'}</button>}
           {exam.reportId && <button className="secondary" onClick={() => { setNotice(''); setOpened(exam); }} aria-label={`Ver resultado: ${exam.type} de ${exam.pet}`}><Eye />Ver resultado</button>}
           {can('exams.manage') && exam.stage === 'requested' && <button className="secondary" disabled={busy === exam.id} onClick={() => exam.scheduledOn && exam.scheduledOn < panel.today ? change(exam, 'perform') : markDone(exam, panel.today)} aria-label={`Já foi feito: ${exam.type} de ${exam.pet}`}><Check />Já foi feito</button>}
-          {can('exams.manage') && ['requested', 'processing'].includes(exam.stage) && <button className="link" onClick={() => change(exam, exam.stage === 'requested' ? 'schedule' : 'reschedule')} aria-label={`Alterar: ${exam.type} de ${exam.pet}`}><Pencil />Alterar</button>}
+          {can('exams.manage') && (owed(exam) || exam.stage === 'requested') && <button className="link" onClick={() => change(exam, exam.stage === 'requested' ? 'schedule' : 'reschedule')} aria-label={`Alterar: ${exam.type} de ${exam.pet}`}><Pencil />Alterar</button>}
           {exam.reportId && !exam.notifiedAt && !exam.seenAt && can('core.links') && <button className="primary" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: true })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}><MessageCircle />Avisar tutor</button>}
           {['requested', 'processing'].includes(exam.stage) && can('core.links') && <button className="link" onClick={() => setContact({ examId: exam.id, phone: exam.phone, ready: false })} aria-label={`Avisar tutor: ${exam.type} de ${exam.pet}`}><MessageCircle />Avisar tutor</button>}
         </div>
       </li>
     );
   };
-  const pending = scoped.filter((exam) => exam.stage === 'processing' && ['late', 'today'].includes(urgency(exam, panel.today))).length;
+  const pending = scoped.filter((exam) => owed(exam) && ['late', 'today'].includes(urgency(exam, panel.today))).length;
 
   return (
     <>
@@ -228,8 +232,9 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
             <div className="notice">
               <p><CircleCheck />{notice}</p>
               <div>
-                {suggested?.contact && can('core.links') && <button className="primary" onClick={() => setContact(suggested.contact)}><MessageCircle />Avisar tutor</button>}
-                {suggested?.undo && <button className="primary" onClick={() => undo(suggested.undo!)}><Undo2 />Desfazer</button>}
+                {suggestedSend && <button className="primary" onClick={() => { setNotice(''); setSending(suggestedSend); }}><Upload />Enviar resultado</button>}
+                {suggested?.contact && can('core.links') && <button className={suggestedSend ? 'link' : 'primary'} onClick={() => setContact(suggested.contact)}><MessageCircle />Avisar tutor</button>}
+                {suggested?.undo && <button className={suggestedSend ? 'link' : 'primary'} onClick={() => undo(suggested.undo!)}><Undo2 />Desfazer</button>}
                 <button className="link" aria-label="Fechar aviso" onClick={() => setNotice('')}><X /></button>
               </div>
             </div>
@@ -268,7 +273,10 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
           onReplace={() => { setSending(opened); setOpened(undefined); }}
           onLink={() => { setContact({ examId: opened.id, phone: opened.phone, ready: true }); setOpened(undefined); }} />
       )}
-      {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut} onClose={() => setSending(undefined)}
+      {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut}
+        others={panel.exams.filter((exam) => exam.id !== sending.id && exam.petId === sending.petId && exam.stage === 'processing')}
+        // Com vários exames, parte pode ter saído antes de uma falha.
+        onClose={() => { setSending(undefined); void load(); }}
         onDone={(message) => finished(message, { contact: { examId: sending.id, phone: sending.phone, ready: true } })} />}
       {changing && <ChangeExam organization={organization} panel={panel} exam={changing.exam} start={changing.start} onSignedOut={onSignedOut} onClose={() => setChanging(undefined)} onDone={finished} />}
       {contact && <LinkDialog organization={organization} contact={contact} onSignedOut={onSignedOut} onClose={() => setContact(undefined)}
@@ -276,7 +284,7 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
         onPhoneChanged={(changed) => { setContact(changed); setSuggested(undefined); void load(); }} />}
       {registering && (
         <RegisterExam organization={organization} panel={panel} unitId={unitId} onSignedOut={onSignedOut} onClose={() => setRegistering(false)}
-          onRegistered={(message, next) => { setRegistering(false); finished(message, { contact: next }); }} />
+          onRegistered={(message, next) => { setRegistering(false); finished(message, { send: next.examId, contact: next }); }} />
       )}
     </>
   );
