@@ -8,6 +8,7 @@ const tutors = {
   journey: { phone: '(11) 95555-9001', cpf: '529.982.247-25' },
   reception: { phone: '(11) 95555-9002', cpf: '111.444.777-35' },
   erased: { phone: '(11) 95555-9003', cpf: '390.533.447-05' },
+  direct: { phone: '(11) 95555-9005', cpf: '123.456.789-09' },
   unknown: { phone: '(11) 95555-9004' },
 };
 
@@ -26,7 +27,7 @@ async function registerExam(page: Page, { phone, cpf, pet, doctor }: { phone: st
   await dialog.getByLabel('CPF do tutor').fill(cpf);
   await dialog.getByLabel('Nome do pet').fill(pet);
   await dialog.getByRole('button', { name: 'Radiografia' }).click();
-  if (doctor) await dialog.getByLabel('Quem fez o exame').selectOption({ label: doctor });
+  if (doctor) await dialog.getByRole('group', { name: 'Quem fez o exame' }).getByRole('button', { name: doctor }).click();
   await dialog.getByRole('button', { name: 'Registrar exame' }).click();
   await expect(page.getByText(`Exame registrado para ${pet}.`)).toBeVisible();
 }
@@ -86,6 +87,39 @@ test('do registro ao resultado: o médico envia e o tutor entra sozinho, cria a 
   await expect(tutor.getByRole('alert')).toContainText('Você já criou uma senha');
   await tutorEnters(tutor, phone, pin);
   await expect(tutor.getByRole('heading', { level: 1 })).toContainText('Paçoca');
+});
+
+test('com mais de um exame, o tutor abre o laudo direto da lista, e ele deixa de ser novo', async ({ page, browser }) => {
+  const { phone, cpf } = tutors.direct;
+  await signIn(page, 'camila@exemplo.test');
+  await registerExam(page, { phone, cpf, pet: 'Jujuba' });
+  await sendResult(page, 'Jujuba');
+  await page.getByRole('button', { name: 'Registrar exame' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('WhatsApp do tutor').fill(phone);
+  await dialog.getByRole('button', { name: 'Jujuba' }).click();
+  await dialog.getByRole('button', { name: 'Hemograma' }).click();
+  // Escolhido o exame, a lista se fecha até pedir outro.
+  await expect(dialog.getByLabel('Buscar exame')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Adicionar outro exame' }).click();
+  await dialog.getByLabel('Buscar exame').fill('holter');
+  await dialog.getByLabel('Buscar exame').press('Enter');
+  await dialog.getByRole('button', { name: 'Tirar Holter' }).click();
+  await dialog.getByRole('button', { name: 'Registrar exame' }).click();
+  await expect(page.getByText('Exame registrado para Jujuba.')).toBeVisible();
+
+  const tutor = await tutorPhone(browser);
+  await tutorEnters(tutor, phone, cpf);
+  await tutor.getByLabel('Senha de 6 números').fill(pin);
+  await tutor.getByRole('button', { name: 'Criar senha e ver exames' }).click();
+  await expect(tutor.getByText('Novo', { exact: true })).toBeVisible();
+  const file = await tutor.getByRole('link', { name: 'Abrir resultado' }).getAttribute('href');
+  expect((await tutor.request.get(file!)).headers()['content-type']).toBe('application/pdf');
+  await tutor.getByRole('button', { name: 'Baixar ou enviar' }).click();
+  await expect(tutor.getByRole('link', { name: 'Baixar resultado' })).toBeVisible();
+  await tutor.getByRole('button', { name: 'Todos os exames' }).click();
+  await expect(tutor.getByRole('heading', { level: 1 })).toContainText('Exames de Jujuba');
+  await expect(tutor.getByText('Novo', { exact: true })).toHaveCount(0);
 });
 
 test('dados errados não entram e travam depois de cinco erros', async ({ browser }) => {

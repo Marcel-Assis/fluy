@@ -12,3 +12,6 @@ export function inOrder(exams: PortalExam[]): PortalExam[] {
   return [...exams].sort((a, b) => place(a) - place(b)
     || (place(a) === 1 ? next(a).localeCompare(next(b)) : (b.published_at ?? '').localeCompare(a.published_at ?? '')));
 }
+
+/** Só o laudo, sem nada que a pessoa precise ler antes: dá para abrir direto da lista. */
+export const onlyReport = (exam: PortalExam) => !!exam.report_id && exam.has_report && !exam.report_pending && !exam.image_ids.length && !exam.message && !exam.revised;

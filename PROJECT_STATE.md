@@ -285,3 +285,8 @@ Pedido do fundador em 24/12/2026: mais exames prontos, telas "intuitivas até de
 - No registro, "Já foi feito" e "Ainda vai ser feito" ficam à vista.
 - Entrada do tutor com "Primeiro acesso" (CPF) e "Já tenho senha" à vista; "Esqueci a senha" orienta a pedir à clínica, que libera na ficha.
 - Migração `20261224230000_exam_catalog`: aplicar antes de publicar a API.
+
+## Registro e página do tutor mais curtos
+Escolha do fundador em 24/12/2026, da avaliação do fluxo de cada usuário (itens 1, 2, 7 e 9).
+- No registro, escolhido um exame, a busca e as categorias se fecham; "Adicionar outro exame" reabre. Quem fez o exame aparece em botões até seis nomes, e já vem escolhido quando há um só.
+- Na lista do tutor, resultado só com o laudo abre com um toque. Com recado, imagens, correção ou laudo pendente, continua passando pela tela do resultado, para nada ficar sem ler.

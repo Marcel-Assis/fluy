@@ -5,7 +5,7 @@ import { ApiError, download, messageOf } from '../../api.ts';
 import { useBack } from '../../Dialog.tsx';
 import { longDate } from './format.ts';
 
-const fileUrl = (id: string) => `/api/portal/files?id=${id}`;
+export const fileUrl = (id: string) => `/api/portal/files?id=${id}`;
 const canShareFiles = () => {
   try { return !!navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch { return false; }
 };
