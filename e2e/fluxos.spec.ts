@@ -47,7 +47,9 @@ async function tutorPhone(browser: Browser) {
 }
 async function tutorEnters(page: Page, phone: string, secret: string) {
   await page.getByLabel('Seu WhatsApp').fill(phone);
-  await page.getByLabel('CPF ou senha').fill(secret);
+  const first = secret.length > 6;
+  await page.getByRole('button', { name: first ? 'Primeiro acesso' : 'Já tenho senha' }).click();
+  await page.getByLabel(first ? 'Seu CPF' : 'Sua senha').fill(secret);
   await page.getByRole('button', { name: 'Ver exames' }).click();
 }
 async function openSheet(page: Page, phone: string) {

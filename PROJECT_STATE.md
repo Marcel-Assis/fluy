@@ -267,4 +267,5 @@ Pedido do fundador em 24/12/2026: mais exames prontos, telas "intuitivas até de
 - Página do tutor: todos os exames por pet, cada um com situação e previsão no mesmo cartão; "Sair" no topo. Com um exame só, o resultado abre direto.
 - O tutor não é avisado, então pode baixar um lembrete para a própria agenda, sem nome de pet nem de exame.
 - No registro, "Já foi feito" e "Ainda vai ser feito" ficam à vista.
+- Entrada do tutor com "Primeiro acesso" (CPF) e "Já tenho senha" à vista; "Esqueci a senha" orienta a pedir à clínica, que libera na ficha.
 - Migração `20261224230000_exam_catalog`: aplicar antes de publicar a API.
