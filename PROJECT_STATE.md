@@ -98,11 +98,12 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 ## Etapa 11 — acesso do tutor
 - Pedido do fundador em 24/12/2026: cobrir as nuances do acesso do tutor, tendo os concorrentes como guia. Referências lidas em 24/12/2026, só nas páginas públicas: [VetSoft](https://www.vetsoft.com.br/area-tutor), [SimplesVet](https://suporte.simples.vet/pt-BR/articles/741798-quais-informacoes-meus-clientes-poderao-visualizar-no-portal-simplespet), [Vello](https://software.idexx.com/vello), [Instinct](https://instinct.vet/blog/instinct-portal-introduction/) e [Diagno Prime](https://diagnoprime.com.br/exames-online). Nenhum produto foi testado.
 - O laudo abre direto do servidor, com nome de arquivo, e as imagens só são baixadas quando chegam perto da tela. Antes, tudo era baixado inteiro ao abrir a página.
-- “Enviar laudo a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.
+- “Enviar resultado a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.
 - Imagens em tela cheia, com ampliar, baixar e enviar.
 - “Tutor abriu” passa a valer por resultado (`exams.result_openings`): conta quando o laudo ou uma imagem daquele exame é carregada, não quando a página abre.
 - Resultados ainda não abertos ficam em destaque, os outros exames ficam separados por pet, e o tutor é avisado de resultado corrigido ou retirado e de previsão alterada. O motivo escrito pela equipe não aparece para ele.
 - Na entrada, dá para colar a mensagem inteira da clínica. O botão da clínica abre o WhatsApp já com o assunto.
+- Correção do fundador em 24/12/2026: a clínica não avisa pelo WhatsApp quando o resultado sai. A página não promete mais esse aviso, e os botões dizem “resultado”, porque o PDF pode ser o próprio exame.
 - A página já aceita `message`, `has_report` e `report_pending`, que vêm da etapa do fluxo do médico.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
 

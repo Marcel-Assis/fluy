@@ -1,4 +1,5 @@
 import type { KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
+import { formatCpf, normalizeCpf } from '@fluy/contracts/document';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -62,6 +63,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   const [petId, setPetId] = useState('');
   const [petName, setPetName] = useState('');
   const [tutorName, setTutorName] = useState('');
+  const [cpf, setCpf] = useState('');
   const [types, setTypes] = useState<string[]>([]);
   const [responsible, setResponsible] = useState(() => {
     const mine = panel.professionals.find((item) => item.mine);
@@ -109,12 +111,14 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   // Também para quem já tem cadastro sem nome: o primeiro nome informado completa o cadastro.
   const askTutorName = customers?.length === 0 || (customer && !customer.name);
 
+  const askCpf = customers?.length === 0 || (customer && !customer.has_document);
   const separateSender = performed && otherSender;
   const { form, refuse, mark, note } = useFields({
     unit: !unit && 'Escolha a unidade.',
     phone: !validPhone ? 'Confira o celular: DDD e 9 números.' : !!unit && !customers && 'Aguarde a busca pelo celular terminar.',
     customer: !!customers?.length && !customer && 'Escolha o cadastro do tutor.',
     pet: !!customers && (typingPet ? !petName.trim() && 'Informe o nome do pet.' : !!customer && !petId && 'Escolha o pet.'),
+    cpf: !!askCpf && !!cpf && !normalizeCpf(cpf) && 'Confira o CPF: um dos números não bate.',
     types: !types.length && 'Escolha o tipo de exame.',
     day: performed && (!performedOn ? 'Informe a data do exame.' : performedOn > panel.today && 'A data do exame não pode ser no futuro.'),
     scheduled: !performed && (!scheduledOn || scheduledOn < panel.today) && 'Informe a data marcada, de hoje em diante.',
@@ -132,6 +136,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
       phone: validPhone,
       ...(customer && { customer_id: customer.id }),
       ...(askTutorName && tutorName.trim() && { customer_name: tutorName.trim() }),
+      ...(askCpf && normalizeCpf(cpf) && { document: normalizeCpf(cpf)! }),
       ...(typingPet ? { beneficiary_name: petName.trim() } : { beneficiary_id: petId }),
       type_ids: types,
       ...(kind === 'professional' ? { professional_id: id } : { laboratory_id: id }),
@@ -168,7 +173,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   );
 
   return (
-    <Dialog title="Registrar exame" dirty={!!(phone || petName || tutorName || types.length || otherSender || !performed)} busy={busy} question="Descartar este registro?" onClose={onClose}>
+    <Dialog title="Registrar exame" dirty={!!(phone || petName || tutorName || cpf || types.length || otherSender || !performed)} busy={busy} question="Descartar este registro?" onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate>
         {organization.units.length > 1 && (
           <label>Unidade
@@ -207,6 +212,13 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         )}
         {typingPet && <label>Nome do pet<input {...mark('pet')} value={petName} maxLength={80} autoComplete="off" onChange={(event) => setPetName(event.target.value)} />{note('pet')}</label>}
         {askTutorName && <label>Nome do tutor (opcional)<input value={tutorName} maxLength={120} autoComplete="off" onChange={(event) => setTutorName(event.target.value)} /></label>}
+        {askCpf && (
+          <label>CPF do tutor (opcional)
+            <input {...mark('cpf')} inputMode="numeric" placeholder="000.000.000-00" autoComplete="off" value={cpf} onChange={(event) => setCpf(formatCpf(event.target.value))} />
+            <span className="hint">Com o WhatsApp e o CPF, o tutor entra no site e vê os exames. Sem o CPF, ele não consegue entrar sozinho.</span>
+            {note('cpf')}
+          </label>
+        )}
         <fieldset {...mark('types')}><legend>Exame</legend>
           {panel.types.length ? (
             <TypeChoice types={panel.types} chosen={types} onChange={setTypes} />

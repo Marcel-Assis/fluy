@@ -33,11 +33,13 @@ export interface Panel {
 }
 /** Busca em todas as situações. `more` avisa que há exames além dos mostrados. */
 export interface ExamSearch { exams: PanelExam[]; more: boolean }
-export interface KnownCustomer { id: string; name: string | null; pets: Option[] }
+export interface KnownCustomer { id: string; name: string | null; pets: Option[]; has_document: boolean }
 
 export interface RegisterInput {
   unit_id: string;
   phone: string;
+  /** CPF do tutor, que ele usa para entrar no site. Só é gravado se ele ainda não tiver um. */
+  document?: string;
   customer_id?: string;
   new_customer?: boolean;
   customer_name?: string;
@@ -101,6 +103,8 @@ export interface ExamSettings {
 
 /** O que o tutor vê pelo link. */
 export interface PortalHome { organization: string; brand_color: string | null; privacy_notice: string | null; today: string; exams: PortalExam[] }
+/** Lugares em que a pessoa é cliente, quando há mais de um. */
+export interface PortalChoice { id: string; organization: string; units: string[] }
 export interface PortalEntry { organization: string; brand_color: string | null }
 
 /** Código do link e, para quem vê todos os exames, o código fixo de entrada do tutor. */
