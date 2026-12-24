@@ -2,12 +2,11 @@ import type { ExamSettings as Settings, LaboratorySettings, ProfessionalSettings
 import { CalendarOff, FlaskConical, Stethoscope, TestTubes } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api.ts';
-import { Check, EditDialog } from '../../EditDialog.tsx';
+import { Check, EditDialog, type EditProps } from '../../EditDialog.tsx';
 import { Records } from '../../Records.tsx';
 import { longDate } from './format.ts';
 
 type Editing = { kind: 'type'; item?: TypeSettings } | { kind: 'professional'; item?: ProfessionalSettings } | { kind: 'laboratory'; item?: LaboratorySettings } | { kind: 'holiday'; item?: Settings['holidays'][number] };
-interface EditProps { organizationId: string; onSaved: () => void; onClose: () => void; onSignedOut: () => void }
 
 function EditType({ item, organizationId, ...rest }: EditProps & { item?: TypeSettings | undefined }) {
   const [name, setName] = useState(item?.name ?? '');

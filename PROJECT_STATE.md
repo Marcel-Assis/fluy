@@ -56,7 +56,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 
 ## Etapa 6 — administração da clínica
 - Em Configurações, para quem tem `core.manage`: equipe (convite, função, permissões e unidades), unidades, tipos de exame e prazos, profissionais, laboratórios, feriados, nome, cor e compartilhamento de cadastros entre unidades.
-- Convite e nova senha por link que a administração copia e envia, porque não há domínio para e-mail na fase de testes. "Esqueci a senha" continua por e-mail e depende de configurar os modelos no Supabase.
+- Substituído na etapa 10: convite e nova senha por link que a administração copiava e enviava, porque não há domínio para e-mail na fase de testes. "Esqueci a senha" continua por e-mail e depende de configurar os modelos no Supabase.
 - Ninguém tira o próprio acesso de administração, e a clínica sempre tem uma unidade ativa.
 
 ## Quem vê cada exame
@@ -85,7 +85,17 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Clínica nova mostra os primeiros passos a quem administra. A aba “Clínica” pergunta antes de sair com mudanças não salvas.
 - Testes locais das 8 menores em 23/12/2026: `npm run check` (21 de 21), `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels. Faltam aplicar no banco de teste, com ok do fundador e antes de publicar: `20261223120000_undo_perform` e `20261223140000_code_wait`.
 
-## Etapa 10 — fluxo da recepção
+## Etapa 10 — contas da equipe
+- Pedido do fundador em 24/12/2026: a administração cria usuário e senha para médicos e recepcionistas, com permissões, e pode trocar a senha, editar e apagar. Substitui o convite por link.
+- A pessoa entra com um usuário, como `camila.souza`, ou com o e-mail. O usuário é único em todo o Fluy e vira um endereço interno `.invalid`, que não recebe mensagens (`packages/contracts/src/login.ts`).
+- A senha criada pela administração é provisória: a API recusa tudo até a pessoa criar a própria. A marca fica nos metadados da conta no Supabase Auth.
+- Em “Conta”, cada pessoa troca a própria senha informando a atual. Toda troca encerra as sessões abertas.
+- Desativar é reversível. Apagar tira da equipe, encerra a conta se ela não serve a outra clínica e libera o usuário; exames e auditoria continuam com o nome de quem fez. Nos dois casos, os exames em aberto podem passar para outro profissional.
+- Uma clínica não troca senha nem usuário de quem também trabalha em outra. Ninguém apaga a si mesmo nem perde o próprio acesso de administração.
+- Limite conhecido: quem entra só com usuário não recebe o aviso diário nem recupera a senha por e-mail; pede uma nova à administração.
+- Testes locais em 24/12/2026: `npm run check` (25 de 25), `npm run test:db` (42 de 42) e o percurso no Chrome em 1280 e 390 pixels. As contas foram testadas com login de mentira, não com o Supabase real. Falta aplicar no banco de teste, com ok do fundador e antes de publicar: `20261224130000_team_accounts`.
+
+## Etapa 11 — fluxo da recepção
 - Pedido do fundador em 24/12/2026. A visão “Recepção” junta por tutor quem precisa de contato: retornos de hoje, resultado pronto sem aviso, avisados há 2 dias ou mais que não abriram e próximos retornos. Também junta os atrasados por quem deve o resultado, com mensagem pronta para cobrar.
 - Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
 - O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome.
@@ -93,7 +103,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Nada é enviado sozinho: a equipe manda a mensagem pelo próprio WhatsApp e confirma.
 - Os 2 dias de espera (`quietDays`) e o limite de 60 dias para avisos sem resposta (`unopenedDays`) são propostas a confirmar com a clínica.
 - Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
-- Testes locais em 24/12/2026: `npm run check` (25 de 25), `npm run test:db` (42 de 42) e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
+- Testes locais em 24/12/2026: com as contas da equipe já juntas, `npm run check` (29 de 29), `npm run test:db` (44 de 44) e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
