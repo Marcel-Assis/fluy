@@ -114,6 +114,7 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Quem não trabalha com imagens não vê o campo: ele aparece sozinho só nos tipos de exame que já tiveram imagens; nos outros, em “Adicionar imagens” (pedido do fundador em 24/12/2026).
 - O mesmo envio pode valer para outros exames do pet que esperam resultado. Cada exame guarda a sua cópia dos arquivos; se a internet cair no meio, a nova tentativa continua do exame que faltou.
 - “Editar resultado” parte dos arquivos que estão no ar: cada um mostra se fica, sai ou será trocado, e um resumo diz o que o tutor vai ver antes de salvar (`ResultFiles.tsx`, pedido do fundador em 24/12/2026).
+- “Retirar” fica separado de “Editar”, mais discreto e com o efeito escrito: “O tutor deixa de ver”. O olho riscado significa sempre deixar de ver; a seta curva, desfazer; o arquivo com seta, trocar arquivo.
 - Recado ao tutor (até 500 letras), mostrado junto do resultado.
 - Anotação da equipe (`exams.note`), que o tutor não vê. Pode acompanhar mudança de prazo ou de responsável e sai da lista quando o resultado fica completo.
 - Exame passado por um colega mostra quem passou. O histórico do exame aparece em “Alterar” e em “Ver resultado”.

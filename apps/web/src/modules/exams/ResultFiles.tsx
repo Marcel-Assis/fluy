@@ -1,11 +1,11 @@
-import { Check, FileText, ImagePlus, Plus, RefreshCw, Trash2, Undo2, X, type LucideIcon } from 'lucide-react';
+import { Check, FileInput, FileText, ImagePlus, Plus, Trash2, Undo2, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 
 const megabytes = (size: number) => `${Math.max(size / 1024 / 1024, 0.1).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 type Marks = Pick<ComponentProps<'input'>, 'aria-invalid'>;
 
 /** O que acontece com cada arquivo, sempre com ícone e palavra. */
-const states = { stay: ['Fica', Check], out: ['Sai', X], swap: ['Será trocado', RefreshCw], new: ['Novo', Plus], newImage: ['Nova', Plus] } satisfies Record<string, [string, LucideIcon]>;
+const states = { stay: ['Fica', Check], out: ['Sai', X], swap: ['Será trocado', FileInput], new: ['Novo', Plus], newImage: ['Nova', Plus] } satisfies Record<string, [string, LucideIcon]>;
 type State = keyof typeof states;
 function Badge({ state }: { state: State }) {
   const [label, Icon] = states[state];
@@ -75,7 +75,7 @@ export function ReportFile({ current, file, kept, onFile, onKeep, marks, note }:
         </Row>
       )}
       {file && <NewReport file={file} replacing={!!current} onDrop={() => onFile(undefined)} />}
-      {pick('secondary', file || current ? <><RefreshCw />{file ? 'Escolher outro PDF' : 'Trocar o laudo'}</> : <><Plus />Escolher PDF</>)}
+      {pick('secondary', file || current ? <><FileInput />{file ? 'Escolher outro PDF' : 'Trocar o laudo'}</> : <><Plus />Escolher PDF</>)}
       {note}
     </fieldset>
   );
