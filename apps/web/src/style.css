@@ -184,6 +184,11 @@ summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 
 .group li .situation.late { color: var(--late); }
 .group li .situation.published { color: var(--strong); }
 select:disabled { opacity: .6; }
+.group li .team-note { display: flex; align-items: flex-start; gap: 6px; color: var(--ink); }
+.team-note svg { margin-top: .15em; }
+.history { margin: 0; padding: 0; list-style: none; }
+.history li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.history span { color: var(--muted); font-size: 15px; }
 
 @media (max-width: 1100px) {
   .group li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }

@@ -5,7 +5,7 @@ import { sendDailyNotices } from '../../apps/api/src/modules/exams/daily.ts';
 import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
 import type { Panel, Session } from '../../packages/contracts/src/api.ts';
-import { createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
+import { asApi, createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let pool: pg.Pool;
@@ -597,4 +597,89 @@ test('busca acha qualquer situação, por nome ou celular, sem mostrar exame de 
   await pool.query("delete from core.membership_permissions where user_id = $1 and permission = 'exams.view_all'", [clinic.user]);
   expect(await search('thor')).toEqual([]);
   expect(await search('luna')).toHaveLength(1);
+});
+
+test('imagens saem antes do laudo, e o exame continua cobrando até o laudo sair', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn, services } = browser(clinic);
+  await signIn();
+  const image = '\x89PNG\r\n\x1a\nimagem';
+  const { id, due_on: due } = (await call('POST', '/api/exams', input(clinic))).body.exams[0];
+  // Sem laudo e sem imagem não há resultado.
+  const empty = (await call('POST', '/api/exams/reports/images-only', { exam: id })).body.id;
+  expect((await call('POST', '/api/exams/publish', { id, version: 1, report: empty, pending: true })).status).toBe(400);
+  await call('POST', `/api/exams/images?report=${empty}`, image);
+  expect((await call('POST', '/api/exams/publish', { id, version: 1, report: empty, pending: true, message: ' Repouso até o laudo. ' })).body).toEqual({ version: 2 });
+  // O campo de imagens passa a aparecer só no tipo que já teve imagens.
+  expect(((await call('GET', '/api/exams')).body as Panel).types.map((type) => [type.name, type.images])).toEqual([['Hemograma', false], ['Radiografia', true]]);
+  await call('POST', '/api/exams/notified', { id });
+  const listed = async () => (await call('GET', '/api/exams')).body.exams;
+  expect(await listed()).toMatchObject([{ id, stage: 'published', hasReport: false, reportPending: true, message: 'Repouso até o laudo.', dueOn: due }]);
+  expect((await call('GET', `/api/exams/files?id=${empty}`)).status).toBe(404);
+
+  // O prazo e a anotação ainda mudam; corrigir e cancelar, não.
+  expect((await call('POST', '/api/exams/change', { id, version: 2, command: { kind: 'cancel', reason: 'x' } })).status).toBe(400);
+  expect((await call('POST', '/api/exams/change', { id, version: 2, command: { kind: 'reschedule', date: due, note: 'Aguardando o radiologista' } })).status).toBe(200);
+  expect(await listed()).toMatchObject([{ note: 'Aguardando o radiologista' }]);
+
+  // Quem sai da clínica passa adiante também o laudo que deve.
+  const other = (await call('POST', '/api/exams/settings/professionals', { name: 'Dr. Lucas' })).body.id;
+  const handOver = async (from: string, to: string) => asApi(pool, clinic, async (db) => (await db.query('select exams.hand_over($1, $2) as total', [from, to])).rows[0].total);
+  expect((await call('GET', '/api/exams/settings')).body.professionals).toContainEqual(expect.objectContaining({ id: clinic.professional, open: 1 }));
+  expect(await handOver(clinic.professional, other)).toBe(1);
+  expect(await handOver(other, clinic.professional)).toBe(1);
+
+  // O aviso diário cobra o laudo mesmo com o tutor já avisado das imagens.
+  await pool.query('update exams.exams set requested_on = requested_on - 9, performed_on = performed_on - 9, original_due_on = original_due_on - 9, due_on = due_on - 9 where id = $1', [id]);
+  const mails: string[] = [];
+  await sendDailyNotices(services, async ({ text }) => { mails.push(text); }, 'https://fluy.test');
+  expect(mails.filter((text) => text.includes('Atrasados:\n- Thor, Radiografia'))).toHaveLength(1);
+
+  const full = (await call('POST', `/api/exams/reports?exam=${id}`, '%PDF-1.7 um %%EOF')).body.id;
+  expect((await call('POST', '/api/exams/publish', { id, version: 5, report: full, reason: 'Laudo acrescentado', pending: true })).status).toBe(400);
+  expect((await call('POST', '/api/exams/publish', { id, version: 5, report: full, reason: 'Laudo acrescentado' })).status).toBe(200);
+  // O tutor precisa saber do laudo novo, e a anotação sai da lista.
+  expect(await listed()).toMatchObject([{ hasReport: true, reportPending: false, notifiedAt: null, note: null, message: null }]);
+  const history = (await call('GET', `/api/exams/history?id=${id}`)).body;
+  expect(history.map((event: { action: string }) => event.action)).toEqual(['report_replaced', 'assign', 'assign', 'reschedule', 'notified', 'published', 'registered']);
+  expect(history).toMatchObject([{ reason: 'Laudo acrescentado', pending: false }, {}, {}, { note: 'Aguardando o radiologista', person: 'Pessoa Exemplo' }, {}, { pending: true }, {}]);
+});
+
+test('tutor recebe o recado e as imagens sem laudo, e nunca a anotação da equipe', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn, files } = browser(clinic);
+  await signIn();
+  const id = (await call('POST', '/api/exams', input(clinic, { phone: '11955550177' }))).body.exams[0].id;
+  await call('POST', '/api/exams/change', { id, version: 1, command: { kind: 'note', note: 'segredo da equipe' } });
+  const report = (await call('POST', '/api/exams/reports/images-only', { exam: id })).body.id;
+  const picture = (await call('POST', `/api/exams/images?report=${report}`, '\x89PNG\r\n\x1a\nimagem')).body.id;
+  await call('POST', '/api/exams/publish', { id, version: 2, report, message: 'Está tudo certo.' });
+  const { code } = (await call('POST', '/api/exams/link', { id })).body;
+  const tutor = browser(clinic, clinic.org, files);
+  expect((await tutor.call('POST', '/api/portal/open', { code })).status).toBe(200);
+  const home = (await tutor.call('GET', '/api/portal/exams')).body;
+  expect(home.exams).toMatchObject([{ has_report: false, report_pending: false, message: 'Está tudo certo.', image_ids: [picture] }]);
+  expect(JSON.stringify(home)).not.toContain('segredo');
+  expect((await tutor.call('GET', `/api/portal/files?id=${report}`)).status).toBe(404);
+  expect((await tutor.call('GET', `/api/portal/files?id=${picture}`)).status).toBe(200);
+});
+
+test('exame passado para um colega chega com quem passou e a anotação; terceiros não veem o histórico', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const colleague = randomUUID(), theirs = randomUUID(), stranger = randomUUID();
+  const own = ['exams.view', 'exams.register', 'exams.manage', 'exams.publish'];
+  for (const [user, name] of [[colleague, 'Dr. Lucas'], [stranger, 'Dra. Sofia']]) {
+    await pool.query('insert into auth.users values ($1, $2)', [user, `${user}@exemplo.test`]);
+    await pool.query('insert into core.memberships (organization_id, user_id, display_name, all_units) values ($1, $2, $3, true)', [clinic.org, user, name]);
+    await pool.query('insert into core.membership_permissions select $1, $2, p from unnest($3::text[]) p', [clinic.org, user, own]);
+  }
+  await pool.query("insert into exams.professionals (organization_id, id, name, user_id) values ($1, $2, 'Dr. Lucas', $3)", [clinic.org, theirs, colleague]);
+  const owner = browser(clinic), receiver = browser({ ...clinic, user: colleague }), third = browser({ ...clinic, user: stranger }), outsider = browser(other);
+  for (const person of [owner, receiver, third, outsider]) await person.signIn();
+  const id = (await owner.call('POST', '/api/exams', input(clinic))).body.exams[0].id;
+  expect((await owner.call('GET', '/api/exams')).body.exams).toMatchObject([{ handedBy: null }]);
+  await owner.call('POST', '/api/exams/change', { id, version: 1, command: { kind: 'assign', professional_id: theirs, note: 'Falta assinar' } });
+  expect((await receiver.call('GET', '/api/exams')).body.exams).toMatchObject([{ id, handedBy: 'Pessoa Exemplo', note: 'Falta assinar' }]);
+  expect((await receiver.call('GET', `/api/exams/history?id=${id}`)).body).toHaveLength(2);
+  for (const person of [third, outsider]) expect((await person.call('GET', `/api/exams/history?id=${id}`)).status).toBe(403);
 });

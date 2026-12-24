@@ -13,6 +13,7 @@ Médicos esquecem de enviar exames ou não sabem quais estão pendentes. O tutor
 | EX04 | Recepção tem login próprio e permissões próprias, e pode registrar e enviar no lugar do médico. | fundador |
 | EX05 | Tutor abre um link recebido no WhatsApp e acompanha o andamento até o resultado. | fundador, D025 |
 | EX06 | Tutor vê o laudo e as imagens, quando houver. | fundador |
+| EX10 | Resultado pode sair só com imagens; se o laudo vier depois, o exame continua pendente até ele ser enviado. | proposta de 24/12/2026 |
 | EX07 | Prazo calculado pelo tipo de exame, com dias úteis e feriados da clínica. | já existe no código de origem |
 | EX08 | Laudo errado pode ser retirado ou substituído, com histórico. | já existe no código de origem |
 | EX09 | Aviso diário ao médico com atrasados e vencimentos do dia, por e-mail. | fundador; envio depende de domínio |
