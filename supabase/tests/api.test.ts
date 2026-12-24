@@ -535,9 +535,9 @@ test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta d
   expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(1);
   expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(0);
   expect(mails).toHaveLength(1);
-  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 2 resultados atrasados, 1 exame para confirmar e 1 resultado para avisar' });
-  expect(mails[0]!.text).toMatch(/Atrasados:\n- Mel.*\n- Thor.*Já foi feito\?\n- Nina.*Falta avisar o tutor:\n- Bento.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
-  expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred/);
+  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 2 resultados atrasados e 1 exame para confirmar' });
+  expect(mails[0]!.text).toMatch(/Atrasados:\n- Mel.*\n- Thor.*Já foi feito\?\n- Nina.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
+  expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred|Bento|avisar/);
   expect(idle.org).not.toBe(clinic.org);
 });
 
