@@ -1,6 +1,6 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { Eye, EyeOff, FileText, ImagePlus, Pencil, Undo2, Upload } from 'lucide-react';
+import { Eye, EyeOff, FileText, ImagePlus, Pencil, Upload } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, download, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
@@ -209,11 +209,13 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
           </ul>
         )}
         {exam.message && <p className="message">{exam.message}</p>}
+        {withdrawing && <div className="after"><p><EyeOff /><span><strong>O tutor deixa de ver</strong> este resultado, e o exame volta para a lista em andamento.</span></p></div>}
         {withdrawing && <label>Motivo da retirada<input {...mark('reason')} autoFocus value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} />{note('reason')}</label>}
         {(error || failure) && <p className="error" role="alert">{error || failure}</p>}
         {organization.permissions.includes('exams.publish') && (withdrawing
-          ? <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>
-          : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}>{exam.reportPending ? <Upload /> : <Pencil />}{exam.reportPending ? 'Enviar laudo' : 'Editar'}</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}><Undo2 />Retirar</button></div>)}
+          ? <div className="buttons"><button className="primary danger" disabled={busy}><EyeOff />{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>
+          : <><button type="button" className="secondary" onClick={onReplace}>{exam.reportPending ? <Upload /> : <Pencil />}{exam.reportPending ? 'Enviar laudo' : 'Editar'}</button>
+            <p className="withdraw"><button type="button" className="link" aria-describedby="withdraw-effect" onClick={() => setWithdrawing(true)}><EyeOff />Retirar</button><span id="withdraw-effect" className="hint">O tutor deixa de ver</span></p></>)}
         <ExamHistory organization={organization} exam={exam} onSignedOut={onSignedOut} />
       </form>
     </Dialog>

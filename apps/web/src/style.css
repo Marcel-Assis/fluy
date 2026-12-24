@@ -213,6 +213,8 @@ select:disabled { opacity: .6; }
 .file > div { flex: 1 1 150px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .file span { color: var(--muted); font-size: 15px; }
 .file .link { align-self: auto; }
+.withdraw { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; }
+.withdraw .link { align-self: auto; color: var(--muted); }
 .after p { display: flex; gap: 10px; }
 .after svg { margin-top: .15em; }
 .files em { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 20px; background: var(--soft); font-size: 14px; font-style: normal; font-weight: 600; }
