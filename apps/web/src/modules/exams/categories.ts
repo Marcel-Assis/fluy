@@ -20,8 +20,8 @@ export const categories: readonly { id: ExamCategory; name: string; icon: Lucide
 export const byCategory = <T extends { category: ExamCategory }>(items: readonly T[]) =>
   categories.map((category) => ({ ...category, items: items.filter((item) => item.category === category.id) })).filter((category) => category.items.length);
 
-/** Busca pelo nome e pelos outros nomes do exame. Quem começa com o texto vem primeiro. */
-export function searchTypes<T extends { name: string; also: string }>(types: readonly T[], term: string): T[] {
+/** Busca pelo nome e pelos outros nomes do exame. Quem começa com o texto vem primeiro; no empate, o mais usado e depois o nome mais curto, que costuma ser o exame mais comum. */
+export function searchTypes<T extends { name: string; also: string; uses: number }>(types: readonly T[], term: string): T[] {
   const wanted = plain(term.trim());
   if (!wanted) return [];
   const rank = ({ name, also }: T) => {
@@ -32,5 +32,5 @@ export function searchTypes<T extends { name: string; also: string }>(types: rea
     // Com uma ou duas letras, o meio dos outros nomes só traria ruído.
     return others.some((item) => item.startsWith(wanted) || (wanted.length > 2 && item.includes(wanted))) ? 3 : 4;
   };
-  return types.map((type) => ({ type, order: rank(type) })).filter((item) => item.order < 4).sort((a, b) => a.order - b.order).map((item) => item.type);
+  return types.map((type) => ({ type, order: rank(type) })).filter((item) => item.order < 4).sort((a, b) => a.order - b.order || b.type.uses - a.type.uses || a.type.name.length - b.type.name.length).map((item) => item.type);
 }

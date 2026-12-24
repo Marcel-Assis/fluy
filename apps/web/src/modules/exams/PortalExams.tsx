@@ -1,5 +1,5 @@
 import type { PortalContacts, PortalExam, PortalHome } from '@fluy/contracts/api';
-import { CalendarCheck, CalendarDays, CalendarPlus, ChevronLeft, CircleCheck, FileText, Hourglass, Images, Info, LogOut, MessageCircle, PawPrint, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ChevronLeft, CircleCheck, FileText, Hourglass, Images, Info, LogOut, MessageCircle, PawPrint, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
@@ -69,7 +69,7 @@ function ExamCard({ exam, today, onOpen }: { exam: PortalExam; today: string; on
       <div>
         <h3>{exam.type}</h3>
         <p className="situation">{label}{fresh && <span className="new">Novo</span>}</p>
-        {date && <p className="date"><CalendarCheck />{date}</p>}
+        {date && <p className="date"><CalendarDays />{date}</p>}
         {exam.performed_on && <p className="muted">Exame feito em {dated(exam.performed_on, today)}</p>}
         {detail && <p>{detail}</p>}
         {exam.revised && <p className="notice info"><Info />{exam.report_id ? 'A clínica corrigiu este resultado. Use este no lugar do que você viu antes.' : 'A clínica retirou o resultado anterior para corrigir. Não use o que você viu antes. O novo aparece aqui.'}</p>}
@@ -102,7 +102,7 @@ function summary(exams: PortalExam[], today: string): string {
   const fresh = exams.filter(isNew).length;
   if (fresh) return fresh === 1 ? 'Há um resultado novo para você ver.' : `Há ${fresh} resultados novos para você ver.`;
   const next = nextDue(exams, today);
-  if (next) return `O próximo resultado está previsto para ${dayName(next, today)}. Ele aparece nesta página: volte a partir desse dia.`;
+  if (next) return `O próximo resultado está previsto para ${dayName(next, today)}. Ele aparece nesta página: ${next === today ? 'volte mais tarde' : 'volte a partir desse dia'}.`;
   return exams.some(ongoing) ? 'O resultado aparece nesta página quando ficar pronto.' : 'Todos os resultados estão prontos.';
 }
 
@@ -178,7 +178,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
         : !exams.length ? <h1>Nenhum exame por aqui ainda</h1> : (
           <>
             <div><h1>{pets.length === 1 ? `Exames de ${pets[0]}` : 'Exames dos seus pets'}</h1><p>{summary(exams, home.today)}</p></div>
-            {reminder && !exams.some(isNew) && <a className="button secondary" href={`/api/portal/reminder?date=${reminder}`}><CalendarPlus />Lembrar na minha agenda</a>}
+            {reminder && !exams.some(isNew) && <a className="button secondary" href={`/api/portal/reminder?date=${reminder}`}><CalendarPlus />Lembrar em {shortDate(reminder)} na minha agenda</a>}
             {pets.map((pet) => <PetExams key={pet} {...(pets.length > 1 && { pet })} exams={exams.filter((exam) => exam.pet === pet)} today={home.today} onOpen={open} />)}
           </>
         )}
