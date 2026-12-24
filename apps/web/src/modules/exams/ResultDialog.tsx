@@ -1,14 +1,14 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { FileText, ImagePlus, RefreshCw, Undo2, Upload } from 'lucide-react';
+import { Eye, EyeOff, FileText, ImagePlus, Pencil, Undo2, Upload } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, download, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
-import { Check } from '../../EditDialog.tsx';
 import { useFields } from '../../fields.tsx';
 import { ExamHistory } from './ExamHistory.tsx';
 import { useFiles } from './files.ts';
 import { longDate, shortDate } from './format.ts';
+import { ImageFiles, ReportFile } from './ResultFiles.tsx';
 
 interface Props {
   organization: Organization;
@@ -19,7 +19,12 @@ interface Props {
 }
 
 const maxImages = 30;
-const megabytes = (size: number) => `${Math.max(size / 1024 / 1024, 0.1).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+const images = (total: number) => (total === 1 ? '1 imagem' : `${total} imagens`);
+/** “o laudo atual e 2 imagens” */
+const both = (report: string | false, total: number) => [report, total > 0 && images(total)].filter(Boolean).join(' e ');
+
+/** Dia em que o resultado no ar foi enviado. */
+const sentOn = (exam: PanelExam) => (exam.publishedAt ? new Date(exam.publishedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '');
 
 function Who({ exam }: { exam: PanelExam }) {
   return (
@@ -31,7 +36,7 @@ function Who({ exam }: { exam: PanelExam }) {
   );
 }
 
-/** Envia o laudo, as imagens ou os dois. Se já houver um resultado no ar, ele é substituído. */
+/** Envia o laudo, as imagens ou os dois. Se já houver um resultado no ar, a tela parte dos arquivos dele, e a pessoa diz o que muda. */
 export function SendResult({ organization, exam, others, usesImages, onSignedOut, onClose, onDone }: Props & {
   /** Outros exames do mesmo pet esperando resultado: o laboratório costuma mandar tudo em um PDF só. */
   others: PanelExam[];
@@ -42,12 +47,13 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
   // Só faltava o laudo: completar não é corrigir, então não pede motivo e já mantém as imagens.
   const completing = replacing && exam.reportPending;
   const [report, setReport] = useState<File>();
-  const [preview, setPreview] = useState('');
   const [withImages, setWithImages] = useState(usesImages || exam.imageIds.length > 0);
-  const [images, setImages] = useState<File[]>([]);
-  const [keepReport, setKeepReport] = useState(false);
-  const [keepImages, setKeepImages] = useState(completing);
-  const [later, setLater] = useState<boolean>();
+  const [added, setAdded] = useState<File[]>([]);
+  const [keepReport, setKeepReport] = useState(exam.hasReport);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const current = useFiles('/api/exams/files', exam.hasReport ? exam.reportId : null, exam.imageIds, onSignedOut, organization);
+  // Quem edita um resultado sem laudo já respondeu isto antes.
+  const [later, setLater] = useState(replacing && !exam.hasReport ? exam.reportPending : undefined);
   const [also, setAlso] = useState<string[]>([]);
   const [message, setMessage] = useState(exam.message ?? '');
   const [checked, setChecked] = useState(false);
@@ -57,41 +63,39 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
   // Com mais de um exame, a nova tentativa continua de onde parou.
   const [sent, setSent] = useState<string[]>([]);
 
-  useEffect(() => {
-    setError('');
-    if (!report) return setPreview('');
-    const url = URL.createObjectURL(report);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [report]);
   // A conferência vale só para o que estava escolhido.
-  useEffect(() => { setChecked(false); }, [report, images, keepReport, keepImages, also]);
+  useEffect(() => { setChecked(false); setError(''); }, [report, added, keepReport, removed, also]);
 
-  const keptImages = keepImages ? exam.imageIds : [];
-  const total = images.length + keptImages.length;
-  const withReport = !!report || keepReport;
+  const keptImages = exam.imageIds.filter((id) => !removed.includes(id));
+  const total = added.length + keptImages.length;
+  const keptReport = keepReport && !report;
+  const withReport = !!report || keptReport;
   const imagesOnly = !withReport && total > 0;
+  const filesChanged = !!report || added.length > 0 || removed.length > 0 || keepReport !== exam.hasReport;
+  const changed = filesChanged || message !== (exam.message ?? '') || (imagesOnly && later !== exam.reportPending);
   const targets = [exam, ...others.filter((item) => also.includes(item.id))];
   const { form, refuse, mark, note } = useFields({
     report: !withReport && !total && (withImages ? 'Escolha o laudo ou resultado em PDF, ou pelo menos uma imagem.' : 'Escolha o laudo ou resultado em PDF.'),
     images: total > maxImages && `Escolha até ${maxImages} imagens.`,
     later: imagesOnly && later === undefined && 'Diga se o laudo ainda vai ser enviado.',
-    reason: replacing && !completing && !reason.trim() && 'Informe o motivo da substituição.',
-    checked: (withReport || total > 0) && !checked && 'Confira os arquivos e confirme que são deste pet.',
+    reason: replacing && !completing && changed && !reason.trim() && 'Informe o motivo da mudança.',
+    // Sem arquivo diferente, não há o que conferir de novo.
+    checked: filesChanged && (withReport || total > 0) && !checked && 'Confira os arquivos e confirme que são deste pet.',
   });
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (refuse()) return;
+    if (replacing && !changed) return setError('Nada mudou ainda. Troque, tire ou acrescente um arquivo, ou mude o recado.');
     setError('');
     const done = [...sent];
     try {
-      const file = report ?? (keepReport ? await download(`/api/exams/files?id=${exam.reportId}`, organization.id) : undefined);
+      const file = report ?? (keptReport ? await download(`/api/exams/files?id=${exam.reportId}`, organization.id) : undefined);
       const kept: Blob[] = [];
       for (const id of keptImages) {
         setProgress('Preparando as imagens já enviadas');
         kept.push(await download(`/api/exams/files?id=${id}`, organization.id));
       }
-      const pictures = [...kept, ...images];
+      const pictures = [...kept, ...added];
       // Cada tentativa começa um resultado novo. O tutor só vê algo depois do último passo, então nada fica pela metade para ele.
       for (const target of targets.filter((item) => !done.includes(item.id))) {
         const where = targets.length > 1 ? `${target.type}: ` : '';
@@ -105,14 +109,14 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
         setProgress(`${where}concluindo o envio`);
         await api('POST', '/api/exams/publish', {
           id: target.id, version: target.version, report: id, message: message.trim(), pending: imagesOnly && later === true,
-          ...(replacing && { reason: completing ? (withReport ? 'Laudo acrescentado' : 'Imagens atualizadas') : reason.trim() }),
+          ...(replacing && { reason: completing ? (withReport ? 'Laudo acrescentado' : 'Imagens ou recado atualizados') : reason.trim() }),
         }, organization.id);
         done.push(target.id);
         setSent([...done]);
       }
       onDone(imagesOnly && later ? `Imagens de ${exam.pet} enviadas. Falta o laudo.`
-        : completing ? `Resultado de ${exam.pet} completo.`
-          : targets.length > 1 ? `Resultado de ${targets.length} exames de ${exam.pet} enviado.` : `Resultado de ${exam.pet} ${replacing ? 'substituído' : 'enviado'}.`);
+        : completing && withReport ? `Resultado de ${exam.pet} completo.`
+          : targets.length > 1 ? `Resultado de ${targets.length} exames de ${exam.pet} enviado.` : `Resultado de ${exam.pet} ${replacing ? 'atualizado' : 'enviado'}.`);
     } catch (failure) {
       setProgress('');
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();
@@ -120,27 +124,18 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
       setError(`${messageOf(failure)}${names.length ? ` Já foi enviado: ${names.join(', ')}. Tente de novo para enviar o que falta.` : ''}`);
     }
   }
-  const action = completing ? 'Completar resultado' : replacing ? 'Substituir resultado' : imagesOnly && later ? 'Enviar imagens' : 'Enviar resultado';
+  const action = completing && withReport ? 'Completar resultado' : replacing ? 'Salvar mudanças' : imagesOnly && later ? 'Enviar imagens' : 'Enviar resultado';
 
   return (
-    <Dialog title={completing ? 'Completar resultado' : replacing ? 'Substituir resultado' : 'Enviar resultado'} dirty={!!report || images.length > 0 || !!reason || also.length > 0 || message !== (exam.message ?? '')} busy={!!progress} question="Descartar este envio?" onClose={onClose}>
+    <Dialog title={completing ? 'Completar resultado' : replacing ? 'Editar resultado' : 'Enviar resultado'} dirty={replacing ? changed || !!reason : filesChanged || also.length > 0 || !!message} busy={!!progress} question={replacing ? 'Descartar as mudanças?' : 'Descartar este envio?'} onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate>
         <Who exam={exam} />
         {/* Depois do primeiro exame enviado, o conjunto não muda mais: os outros recebem o mesmo. */}
         <fieldset disabled={!!progress || sent.length > 0}>
-          <label>Laudo ou resultado em PDF
-            <input {...mark('report')} type="file" accept="application/pdf,.pdf" onChange={(event) => { setReport(event.target.files?.[0]); setKeepReport(false); }} />
-            {note('report')}
-          </label>
-          {report && <p className="hint">{megabytes(report.size)}. <a href={preview} target="_blank" rel="noreferrer">Abrir para conferir</a></p>}
-          {replacing && exam.hasReport && !report && <Check checked={keepReport} onChange={setKeepReport}>Manter o laudo atual</Check>}
-          {!withImages && <button type="button" className="link" onClick={() => setWithImages(true)}><ImagePlus />Adicionar imagens</button>}
-          {withImages && <label>{replacing && exam.imageIds.length ? 'Mais imagens' : 'Imagens'}
-            <input {...mark('images')} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setImages([...event.target.files ?? []])} />
-            {note('images')}
-          </label>}
-          {images.length > 0 && <p className="hint">{images.length === 1 ? '1 imagem escolhida' : `${images.length} imagens escolhidas`}, {megabytes(images.reduce((sum, image) => sum + image.size, 0))}</p>}
-          {replacing && exam.imageIds.length > 0 && <Check checked={keepImages} onChange={setKeepImages}>{exam.imageIds.length === 1 ? 'Manter a imagem já enviada' : `Manter as ${exam.imageIds.length} imagens já enviadas`}</Check>}
+          {current.error && <p className="error" role="alert">{current.error}</p>}
+          <ReportFile current={exam.hasReport ? { address: current.report, sentOn: sentOn(exam) } : undefined} file={report} kept={keepReport} onFile={setReport} onKeep={setKeepReport} marks={mark('report')} note={note('report')} />
+          {withImages ? <ImageFiles current={exam.imageIds} addresses={current.images} removed={removed} files={added} onRemoved={setRemoved} onFiles={setAdded} marks={mark('images')} note={note('images')} />
+            : <button type="button" className="link" onClick={() => setWithImages(true)}><ImagePlus />Adicionar imagens</button>}
           {imagesOnly && (
             <fieldset {...mark('later')}><legend>E o laudo?</legend>
               <div className="chips">
@@ -161,8 +156,14 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
           <label>Recado ao tutor (opcional)
             <textarea rows={2} maxLength={500} placeholder="Ex.: seguimos com o mesmo tratamento até o retorno" value={message} onChange={(event) => setMessage(event.target.value)} />
           </label>
-          {replacing && !completing && <label>Motivo da substituição<input {...mark('reason')} value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} />{note('reason')}</label>}
-          {(withReport || total > 0) && <div><label className="check"><input {...mark('checked')} type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />Conferi: {!withReport ? 'as imagens são' : total ? 'o laudo e as imagens são' : 'o laudo é'} de {exam.pet}</label>{note('checked')}</div>}
+          {replacing && !completing && changed && <label>Motivo da mudança<input {...mark('reason')} value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} />{note('reason')}</label>}
+          {replacing && filesChanged && (withReport || total > 0) && (
+            <div className="after" role="status">
+              <p><Eye /><span><strong>O tutor vai ver:</strong> {both(report ? 'o laudo novo' : keptReport && 'o laudo atual', total)}.</span></p>
+              {(exam.hasReport && !keptReport || removed.length > 0) && <p><EyeOff /><span><strong>Ele deixa de ver:</strong> {both(exam.hasReport && !keptReport && 'o laudo atual', removed.length)}.</span></p>}
+            </div>
+          )}
+          {filesChanged && (withReport || total > 0) && <div><label className="check"><input {...mark('checked')} type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />Conferi: {!withReport ? 'as imagens são' : total ? 'o laudo e as imagens são' : 'o laudo é'} de {exam.pet}</label>{note('checked')}</div>}
         </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         <p role="status" className="hint">{progress}</p>
@@ -212,7 +213,7 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
         {(error || failure) && <p className="error" role="alert">{error || failure}</p>}
         {organization.permissions.includes('exams.publish') && (withdrawing
           ? <div className="buttons"><button className="primary" disabled={busy}>{busy ? 'Retirando' : 'Retirar resultado'}</button><button type="button" className="secondary" onClick={() => { setWithdrawing(false); setError(''); }}>Voltar</button></div>
-          : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}>{exam.reportPending ? <Upload /> : <RefreshCw />}{exam.reportPending ? 'Enviar laudo' : 'Substituir'}</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}><Undo2 />Retirar</button></div>)}
+          : <div className="buttons"><button type="button" className="secondary" onClick={onReplace}>{exam.reportPending ? <Upload /> : <Pencil />}{exam.reportPending ? 'Enviar laudo' : 'Editar'}</button><button type="button" className="secondary" onClick={() => setWithdrawing(true)}><Undo2 />Retirar</button></div>)}
         <ExamHistory organization={organization} exam={exam} onSignedOut={onSignedOut} />
       </form>
     </Dialog>
