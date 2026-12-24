@@ -74,6 +74,8 @@ export async function createClinic(pool: pg.Pool, permissions = allPermissions) 
   await pool.query('insert into core.membership_units values ($1, $2, $3)', [org, user, unit]);
   for (const permission of permissions) await pool.query('insert into core.membership_permissions values ($1, $2, $3)', [org, user, permission]);
   await pool.query("insert into exams.professionals (organization_id, id, name, user_id) values ($1, $2, 'Dra. Exemplo', $3)", [org, professional, user]);
+  // Os testes usam dois tipos conhecidos, e não a lista que já vem pronta.
+  await pool.query('delete from exams.exam_types where organization_id = $1', [org]);
   await pool.query("insert into exams.exam_types (organization_id, id, name, days) values ($1, $2, 'Radiografia', 1), ($1, $3, 'Hemograma', 3)", [org, radiography, bloodTest]);
   return { org, user, unit, professional, radiography, bloodTest };
 }

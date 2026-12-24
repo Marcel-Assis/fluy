@@ -36,10 +36,8 @@ await pool.query('update exams.exams set scheduled_on = requested_on - 1, reques
 await pool.query("update core.units set contact_phone = '1155550100' where organization_id = $1", [clinic.org]);
 await register(pool, clinic, { beneficiary_name: 'Fred', phone: '11955550106', professional_id: colleague });
 
-// Uma clínica com movimento: muitos tipos de exame e um grupo longo.
-for (const name of ['Bioquímico', 'Citologia', 'Ecocardiograma', 'Eletrocardiograma', 'Endoscopia', 'Eletroencefalograma', 'Histopatológico', 'Mielograma', 'Sorologia', 'Tomografia', 'Ultrassom abdominal', 'Urinálise']) {
-  await pool.query('insert into exams.exam_types (organization_id, name, days) values ($1, $2, 3)', [clinic.org, name]);
-}
+// Uma clínica com movimento: a lista pronta de exames e um grupo longo.
+await pool.query('select exams.add_common_types($1)', [clinic.org]);
 for (const [index, pet] of ['Belinha', 'Chico', 'Duque', 'Frida', 'Gaia', 'Jade', 'Kiko', 'Lola'].entries()) {
   await register(pool, clinic, { beneficiary_name: pet, phone: `1195555${String(200 + index).padStart(4, '0')}`, type_ids: [clinic.bloodTest], ...(index % 2 && { professional_id: colleague }) });
 }

@@ -35,7 +35,7 @@ export interface Panel {
   today: string;
   exams: PanelExam[];
   /** `uses`: registros dos últimos 180 dias que a pessoa pode ver. `images`: ela já viu resultado deste tipo com imagens. */
-  types: (Option & { uses: number; images: boolean })[];
+  types: (Option & { uses: number; images: boolean; category: ExamCategory; also: string })[];
   professionals: (Option & { mine: boolean })[];
   laboratories: Option[];
 }
@@ -112,7 +112,8 @@ export interface PersonSettings {
 export interface OrganizationSettings {
   name: string; brandColor: string | null; shareCustomers: boolean; privacyNotice: string | null; units: UnitSettings[]; people: PersonSettings[];
 }
-export interface TypeSettings { id: string; name: string; days: number; businessDays: boolean; active: boolean }
+export type ExamCategory = 'imaging' | 'heart' | 'blood' | 'hormones' | 'urine_stool' | 'infections' | 'tissue' | 'skin' | 'eyes' | 'other';
+export interface TypeSettings { id: string; name: string; days: number; businessDays: boolean; active: boolean; category: ExamCategory }
 export interface ProfessionalSettings {
   id: string; name: string; userId: string | null; active: boolean;
   /** Exames sem resultado sob responsabilidade da pessoa. */

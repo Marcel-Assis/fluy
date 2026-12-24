@@ -812,3 +812,31 @@ test('exame passado para um colega chega com quem passou e a anotação; terceir
   expect((await receiver.call('GET', `/api/exams/history?id=${id}`)).body).toHaveLength(2);
   for (const person of [third, outsider]) expect((await person.call('GET', `/api/exams/history?id=${id}`)).status).toBe(403);
 });
+
+test('a clínica começa com a lista de exames, sem repetir nem mudar o que ela já tinha', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  await pool.query("insert into exams.exam_types (organization_id, name, days, active) values ($1, 'Ultrassom', 9, false), ($1, 'Banho medicinal', 1, true)", [clinic.org]);
+  await pool.query('select exams.add_common_types($1)', [clinic.org]);
+  await pool.query('select exams.add_common_types($1)', [clinic.org]);
+  const { types } = (await call('GET', '/api/exams/settings')).body as { types: { id: string; name: string; days: number; active: boolean; category: string }[] };
+  const named = (name: string) => types.filter((type) => type.name === name);
+  expect(types.length).toBeGreaterThan(70);
+  expect(named('Radiografia')).toMatchObject([{ id: clinic.radiography, days: 1, category: 'imaging' }]);
+  expect(named('Ultrassom')).toMatchObject([{ days: 9, active: false, category: 'imaging' }]);
+  expect(named('Ultrassom abdominal')).toEqual([]);
+  expect(named('Banho medicinal')).toMatchObject([{ category: 'other' }]);
+
+  const saved = named('Banho medicinal')[0]!;
+  expect((await call('POST', '/api/exams/settings/types', { ...saved, category: 'skin' })).status).toBe(200);
+  expect((await call('POST', '/api/exams/settings/types', { ...saved, category: 'inventada' })).status).toBe(400);
+  const panel = (await call('GET', '/api/exams')).body as Panel;
+  expect(panel.types.find((type) => type.id === saved.id)).toMatchObject({ category: 'skin', also: '' });
+  expect(panel.types.find((type) => type.name === 'Hemograma')!.also).toContain('exame de sangue');
+
+  // Clínica nova, sem nada cadastrado.
+  const { rows: [created] } = await pool.query("insert into core.organizations (name) values ('Clínica Nova') returning id");
+  await pool.query("insert into core.organization_modules (organization_id, module) values ($1, 'exams')", [created.id]);
+  expect((await pool.query('select count(*)::int as total from exams.exam_types where organization_id = $1', [created.id])).rows[0].total).toBe(82);
+});

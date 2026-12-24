@@ -249,3 +249,11 @@ Oito itens escolhidos pelo fundador em 22/12/2026 para entrar antes do piloto:
 - Feriados nacionais calculados no banco; a clínica inclui os locais e marca os nacionais em que trabalha. Carnaval e Corpus Christi não são feriados nacionais por lei e ficam por conta dela.
 - Aviso de privacidade no rodapé da página do tutor, com texto que a clínica aprova. Sem texto salvo, não aparece.
 - Aviso diário às 7h de Brasília: atrasados, vencimentos do dia, exames marcados sem confirmação e resultados sem aviso ao tutor, para cada médico; atrasados da equipe para a administração. Com laboratório responsável, vai para quem registrou. Nenhum e-mail sai sem `APP_URL`, `RESEND_API_KEY` e `MAIL_FROM`; o envio real nunca foi testado.
+
+## Lista pronta de exames e página do tutor por pet
+Pedido do fundador em 24/12/2026: mais exames prontos, telas "intuitivas até demais" e ícones fáceis de entender.
+- 82 tipos de exame comuns, em dez categorias, entram prontos em toda clínica (`exams.common_types`). O que a clínica já tinha mantém nome, prazo e situação. A clínica edita, inclui e desativa em Configurações, Exames.
+- Prazos iniciais em dias úteis. Os de laboratório partem de tabelas públicas de laboratórios veterinários; os outros são estimativas a confirmar com a clínica.
+- No registro: mais usados, busca que aceita outros nomes ("raio x", "ultrassom") e categorias com ícone.
+- Página do tutor: todos os exames por pet, cada um com situação e previsão no mesmo cartão; "Sair" no topo. Com um exame só, o resultado abre direto.
+- Migração `20261224230000_exam_catalog`: aplicar antes de publicar a API.

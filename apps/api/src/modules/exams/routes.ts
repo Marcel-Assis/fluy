@@ -47,7 +47,7 @@ const panelSql = `
 with today as (select (now() at time zone timezone)::date as day from core.organizations where id = $1)
 select (select day::text from today) as today,
   (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and (e.stage in ('requested', 'processing') or e.report_pending)) x) as exams,
-  (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days'),
+  (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'category', t.category, 'also', t.also, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days'),
     'images', exists (select 1 from exams.exams e join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
       join exams.attachments a on a.organization_id = r.organization_id and a.report_version_id = r.id where e.organization_id = t.organization_id and e.type_id = t.id)) order by t.name), '[]') from exams.exam_types t where t.active) as types,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
@@ -210,8 +210,8 @@ export const examRoutes: readonly Route[] = [
   }),
   staffRoute('GET', '/api/exams/settings', 'core.manage', async (db) => (await db.query('select exams.administration() as r')).rows[0]!.r),
   staffRoute('POST', '/api/exams/settings/types', 'core.manage', async (db, request) => {
-    const { id, name, days, businessDays, active } = await readJson(request);
-    return (await db.query('select exams.save_type($1, $2, $3, $4, $5) as id', [id ?? null, name, days, businessDays === true, active !== false])).rows[0];
+    const { id, name, days, businessDays, active, category } = await readJson(request);
+    return (await db.query('select exams.save_type($1, $2, $3, $4, $5, $6) as id', [id ?? null, name, days, businessDays === true, active !== false, category ?? null])).rows[0];
   }),
   staffRoute('POST', '/api/exams/settings/professionals', 'core.manage', async (db, request) => {
     const { id, name, userId, active } = await readJson(request);

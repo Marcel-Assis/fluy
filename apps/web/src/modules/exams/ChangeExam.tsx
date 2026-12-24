@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../api.ts';
 import { EditDialog } from '../../EditDialog.tsx';
 import { ExamHistory } from './ExamHistory.tsx';
+import { byCategory } from './categories.ts';
 import { longDate } from './format.ts';
 import type { Next } from './ExamsHome.tsx';
 
@@ -44,7 +45,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
   const people: [string, string][] = [...panel.professionals.map((item) => [`professional:${item.id}`, item.name] as [string, string]), ...panel.laboratories.map((item) => [`laboratory:${item.id}`, item.name] as [string, string])];
   // Quem foi desativado continua aparecendo como o responsável atual.
   if (!people.some(([key]) => key === exam.responsibleKey)) people.unshift([exam.responsibleKey, exam.responsible]);
-  const types = panel.types.some((type) => type.id === exam.typeId) ? panel.types : [{ id: exam.typeId, name: exam.type }, ...panel.types];
+  const types = panel.types.some((type) => type.id === exam.typeId) ? panel.types : [{ id: exam.typeId, name: exam.type, category: 'other' as const }, ...panel.types];
 
   function command(): ExamCommand {
     if (kind === 'assign') {
@@ -88,7 +89,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
       </label>}
       {kind === 'correct' && <>
         <label>Nome do pet<input required maxLength={80} autoComplete="off" value={pet} onChange={(event) => setPet(event.target.value)} /></label>
-        <label>Tipo de exame<select value={typeId} onChange={(event) => setTypeId(event.target.value)}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
+        <label>Tipo de exame<select value={typeId} onChange={(event) => setTypeId(event.target.value)}>{byCategory(types).map((group) => <optgroup key={group.id} label={group.name}>{group.items.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</optgroup>)}</select></label>
         {!waiting && <label>Data do exame<input type="date" required max={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
         <p className="hint">Mudar o tipo ou a data recalcula o prazo. Para corrigir o número, toque no nome do tutor na lista.</p>
       </>}
