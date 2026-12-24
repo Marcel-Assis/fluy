@@ -168,5 +168,6 @@ export function fakeFiles(): FileStore & { stored: Map<string, Uint8Array<ArrayB
     stored,
     async put(key, bytes) { stored.set(key, bytes); },
     async get(key) { return stored.get(key) ?? null; },
+    async remove(keys) { for (const key of keys) stored.delete(key); },
   };
 }

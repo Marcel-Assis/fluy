@@ -21,7 +21,7 @@ Médicos esquecem de enviar exames ou não sabem quais estão pendentes. O tutor
 Nome do tutor é opcional no registro e pode ser completado depois (proposta). Fora do piloto: CPF obrigatório, prontuário, IA, integração com laboratório, envio automático por WhatsApp.
 
 ## Acesso do tutor por link (D025)
-Desde 24/12/2026 o caminho principal é a entrada com WhatsApp e CPF (D027, em [decisões](../mvp/decisoes.md)). O link continua valendo, como reserva.
+Desde 24/12/2026 o caminho principal é a entrada com WhatsApp e CPF no primeiro acesso e, depois, com a senha que o tutor criou (D027 e D028, em [decisões](../mvp/decisoes.md)). O link continua valendo, como reserva.
 
 Decidido pelo fundador: a equipe informa só o celular e o tutor entra por link enviado no WhatsApp. Enquanto o WhatsApp do Fluy não existir, a recepção envia a mensagem pronta com um toque.
 
@@ -40,9 +40,9 @@ Regras técnicas propostas (P026):
 | Repositórios públicos ou privados | fundador | decidido em 22/12/2026: privados depois dos testes e do desenvolvimento inicial, ver P032 |
 | Validade do link e prazo de guarda dos exames | fundador e clínica | a definir |
 | Formatos de imagem, inclusive DICOM | clínica | levantar o que os aparelhos exportam |
-| Contratos e papéis da LGPD | fundador e clínica | antes de qualquer dado real |
+| Contratos e papéis da LGPD | fundador e clínica | antes de qualquer dado real; ponto de partida em [LGPD](lgpd.md) |
 
 ## Antes de usar dados reais
-Isolamento entre clínicas testado, envio e leitura de arquivos testados de ponta a ponta, link cancelado sem acesso, cópia de segurança restaurada em ensaio, aviso de privacidade aprovado e autorização da clínica.
+Isolamento entre clínicas testado, envio e leitura de arquivos testados de ponta a ponta, link cancelado sem acesso, cópia de segurança restaurada em ensaio, aviso de privacidade aprovado e autorização da clínica. Lista completa em [LGPD](lgpd.md#falta-antes-do-primeiro-dado-real).
 
 Como o código chega aqui: [plano de migração](migracao.md). Organização: [arquitetura dos módulos](../arquitetura-modulos.md).

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { purgeExpired } from '../../apps/api/src/core/purge.ts';
 import { sendDailyNotices } from '../../apps/api/src/modules/exams/daily.ts';
 import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
-import type { CustomerFile, Panel, Reception, Session } from '../../packages/contracts/src/api.ts';
+import type { CustomerData, CustomerFile, Panel, Reception, Session } from '../../packages/contracts/src/api.ts';
 import { asApi, createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -227,7 +228,7 @@ test('tutor entra com WhatsApp e código fixo, que muda só quando a equipe troc
 
   const enter = async (value: string, number = phone) => {
     const tutor = browser(clinic);
-    const { status, body } = await tutor.call('POST', '/api/portal/enter', { phone: number, code: value });
+    const { status, body } = await tutor.call('POST', '/api/portal/enter', { phone: number, password: value });
     return { status, body, tutor, pets: status === 200 ? (await tutor.call('GET', '/api/portal/exams')).body.exams.map((exam: { pet: string }) => exam.pet) : [] };
   };
   // O código diz em qual clínica o mesmo celular entra.
@@ -255,12 +256,14 @@ test('tutor entra com WhatsApp e código fixo, que muda só quando a equipe troc
   expect((await enter((await access()).entry, '11955557003')).pets).toEqual(['Thor']);
 });
 
-test('tutor entra com WhatsApp e CPF, escolhe a clínica quando há mais de uma e perde o acesso se o CPF for corrigido', async () => {
-  const phone = '11955557020', cpf = '52998224725', right = '11144477735';
+test('tutor usa o CPF só no primeiro acesso, cria a senha e escolhe a clínica quando há mais de uma', async () => {
+  const phone = '11955557020', cpf = '52998224725', right = '11144477735', pin = '482915';
   const clinic = await createClinic(pool), second = await createClinic(pool);
   const staff = browser(clinic), other = browser(second);
   await staff.signIn();
   await other.signIn();
+  // Este teste erra de propósito mais do que o limite permite.
+  const forgive = () => pool.query('delete from core.code_attempts');
   expect((await staff.call('POST', '/api/exams', input(clinic, { phone, document: '52998224724' }))).status).toBe(400);
   const known = async () => (await staff.call('POST', '/api/exams/customers', { phone, unit_id: clinic.unit })).body;
   expect(await known()).toEqual([]);
@@ -271,48 +274,82 @@ test('tutor entra com WhatsApp e CPF, escolhe a clínica quando há mais de uma 
   expect(await known()).toMatchObject([{ has_document: true }]);
   expect(JSON.stringify(await known())).not.toContain(cpf);
 
-  const enter = async (document: string, more: object = {}) => {
+  const enter = async (body: object) => {
     const tutor = browser(clinic);
-    return { tutor, ...(await tutor.call('POST', '/api/portal/enter', { phone, document, ...more })) };
+    return { tutor, ...(await tutor.call('POST', '/api/portal/enter', { phone, ...body })) };
   };
-  const first = await enter(cpf);
-  expect(first).toMatchObject({ status: 200, body: { organization: 'Clínica Exemplo' } });
-  expect((await first.tutor.call('GET', '/api/portal/exams')).body.exams).toHaveLength(2);
-  expect([(await enter(right)).status, (await enter('123')).status]).toEqual([401, 400]);
-
-  // O mesmo tutor em outra clínica escolhe onde entrar.
-  await other.call('POST', '/api/exams', input(second, { phone, beneficiary_name: 'Nina', document: cpf }));
-  const asked = await enter(cpf);
-  expect(asked.body.choices).toHaveLength(2);
+  const pets = async ({ tutor }: { tutor: typeof staff }) => ((await tutor.call('GET', '/api/portal/exams')).body.exams ?? []).map((exam: { pet: string }) => exam.pet);
+  // Só o CPF não abre os exames: antes é preciso criar a senha.
+  const asked = await enter({ document: cpf });
+  expect(asked).toMatchObject({ status: 200, body: { create_password: true } });
   expect(asked.tutor.cookies.size).toBe(0);
-  const nina = asked.body.choices.find((item: { id: string }) => item.id !== customer).id;
-  const chosen = await enter(cpf, { customer: nina });
-  expect((await chosen.tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina' }]);
+  expect((await enter({ document: right })).status).toBe(401);
+  for (const bad of ['123456', '12345', '982247', '555702', 482915]) expect([bad, (await enter({ document: cpf, password: bad })).status]).toEqual([bad, 400]);
+  expect((await enter({ document: '123' })).status).toBe(400);
+  const first = await enter({ document: cpf, password: pin });
+  expect(first).toMatchObject({ status: 200, body: { organization: 'Clínica Exemplo' } });
+  expect(await pets(first)).toEqual(['Thor', 'Thor']);
+
+  // Quem sabe o WhatsApp e o CPF, como a equipe que cadastrou, não entra mais nem troca a senha.
+  for (const body of [{ document: cpf }, { document: cpf, password: '735190' }]) {
+    const attempt = await enter(body);
+    expect(attempt).toMatchObject({ status: 200, body: { has_password: true } });
+    expect(attempt.tutor.cookies.size).toBe(0);
+  }
+  expect(await pets(await enter({ password: pin }))).toHaveLength(2);
+  expect((await enter({ password: '735190' })).status).toBe(401);
+  const { rows: [saved] } = await pool.query('select password_hash from core.customer_passwords where customer_id = $1', [customer]);
+  expect(saved.password_hash).toMatch(/^\$2a\$10\$/);
+  const sheet = async () => (await staff.call('POST', '/api/exams/customer', { id: customer })).body;
+  expect(await sheet()).toMatchObject({ hasPassword: true });
+  expect(JSON.stringify(await sheet())).not.toContain('$2a$');
+
+  // Cadastro novo em outra clínica: a senha que ele já usa passa a valer lá também.
+  await forgive();
+  const { customer_id: nina } = (await other.call('POST', '/api/exams', input(second, { phone, beneficiary_name: 'Nina', document: cpf }))).body;
+  const both = await enter({ password: pin });
+  expect(both.body.choices).toHaveLength(2);
+  expect(both.tutor.cookies.size).toBe(0);
+  expect(await pets(await enter({ password: pin, customer: nina }))).toEqual(['Nina']);
   // Escolher um cadastro que não é seu não entra.
   const stranger = (await staff.call('POST', '/api/exams', input(clinic, { phone: '11955557021', document: right }))).body.customer_id;
-  expect((await enter(cpf, { customer: stranger })).status).toBe(401);
+  expect((await enter({ password: pin, customer: stranger })).status).toBe(401);
 
-  // Registrar de novo com outro CPF não troca; corrigir troca e encerra quem entrou com o anterior.
+  // Esqueceu: a recepção libera, os acessos abertos caem e o CPF volta a valer uma vez.
+  expect((await other.call('POST', '/api/customers/password/reset', { id: customer })).status).toBe(404);
+  expect((await staff.call('POST', '/api/customers/password/reset', { id: customer })).status).toBe(200);
+  expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect(await sheet()).toMatchObject({ hasPassword: false });
+  const again = await enter({ document: cpf, password: '735190' });
+  expect(await pets(again)).toEqual(['Thor', 'Thor']);
+
+  // Registrar de novo com outro CPF não troca; corrigir troca, encerra quem entrou e apaga a senha.
   await staff.call('POST', '/api/exams', input(clinic, { phone, beneficiary_name: 'Luna', document: right }));
-  expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(200);
+  expect((await again.tutor.call('GET', '/api/portal/exams')).status).toBe(200);
   expect((await other.call('POST', '/api/customers/document', { id: customer, document: right })).status).toBe(404);
   expect((await staff.call('POST', '/api/customers/document', { id: customer, document: right })).status).toBe(200);
-  expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
-  expect((await enter(right)).status).toBe(200);
+  expect((await again.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  expect((await enter({ password: '735190' })).status).toBe(401);
+  await forgive();
+  expect((await enter({ document: right, password: '735190' })).status).toBe(200);
 
-  // Celular novo com o mesmo CPF: acha o cadastro, só na própria clínica, e troca o número.
+  // Celular novo com o mesmo CPF: acha o cadastro, só na própria clínica, e troca o número. A senha continua.
   const byCpf = async (who: typeof staff, unit: string, document = right) => (await who.call('POST', '/api/exams/customers', { document, unit_id: unit })).body;
   expect((await byCpf(staff, clinic.unit)).map((item: { id: string; phone: string }) => [item.id === customer, item.phone])).toEqual(expect.arrayContaining([[true, phone]]));
   expect(await byCpf(other, second.unit)).toEqual([]);
   expect((await other.call('POST', '/api/customers/phone', { id: customer, phone: '11955557029' })).status).toBe(404);
   expect((await staff.call('POST', '/api/customers/phone', { id: customer, phone: '11955557029' })).status).toBe(200);
-  expect((await enter(right)).status).toBe(401);
-  expect((await enter(right, { phone: '11955557029' })).status).toBe(200);
+  expect((await enter({ password: '735190' })).status).toBe(401);
+  expect((await enter({ password: '735190', phone: '11955557029' })).status).toBe(200);
   await staff.call('POST', '/api/customers/phone', { id: customer, phone });
 
-  // O mesmo limite de tentativas do código.
-  for (let tries = 0; tries < 5; tries++) await enter('39053344705');
-  expect((await enter(right)).status).toBe(429);
+  // Acertar o CPF entre os palpites não zera a conta de erros.
+  await forgive();
+  for (let tries = 0; tries < 5; tries++) {
+    expect((await enter({ password: `60318${tries}` })).status).toBe(401);
+    if (tries < 4) expect((await enter({ document: right })).body).toEqual({ has_password: true });
+  }
+  expect([(await enter({ password: '735190' })).status, (await enter({ document: right })).status]).toEqual([429, 429]);
 });
 
 test('cinco erros travam o celular, mesmo com o código certo e mesmo sem cadastro', async () => {
@@ -324,21 +361,21 @@ test('cinco erros travam o celular, mesmo com o código certo e mesmo sem cadast
   const { entry, code } = (await call('POST', '/api/exams/link', { id })).body as { entry: string; code: string };
   const wrong = entry === '000000' ? '000001' : '000000';
   for (const number of [phone, '11955557011']) {
-    const results = await Promise.all(Array.from({ length: 8 }, () => call('POST', '/api/portal/enter', { phone: number, code: wrong })));
+    const results = await Promise.all(Array.from({ length: 8 }, () => call('POST', '/api/portal/enter', { phone: number, password: wrong })));
     expect(results.map(({ status }) => status).sort()).toEqual([401, 401, 401, 401, 401, 429, 429, 429]);
   }
-  expect(await call('POST', '/api/portal/enter', { phone, code: entry })).toMatchObject({ status: 429, body: { error: expect.stringContaining('de novo em 15 minutos') } });
+  expect(await call('POST', '/api/portal/enter', { phone, password: entry })).toMatchObject({ status: 429, body: { error: expect.stringContaining('de novo em 15 minutos') } });
   // Vinte erros em um dia travam por mais tempo, contado do mais antigo deles.
   await pool.query("update core.code_attempts set tried_at = now() - interval '20 hours'");
   await pool.query('insert into core.code_attempts select phone_hash, tried_at from core.code_attempts, generate_series(1, 3)');
-  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).body.error).toContain('de novo em 4 horas');
+  expect((await call('POST', '/api/portal/enter', { phone, password: entry })).body.error).toContain('de novo em 4 horas');
   await pool.query('delete from core.code_attempts');
   await pool.query("insert into core.code_attempts select sha256($1::bytea), now() - interval '10 minutes' from generate_series(1, 5)", [phone]);
-  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).body.error).toContain('de novo em 5 minutos');
+  expect((await call('POST', '/api/portal/enter', { phone, password: entry })).body.error).toContain('de novo em 5 minutos');
   // O link não depende disso.
   expect((await call('POST', '/api/portal/open', { code })).status).toBe(200);
   await pool.query("update core.code_attempts set tried_at = tried_at - interval '16 minutes'");
-  expect((await call('POST', '/api/portal/enter', { phone, code: entry })).status).toBe(200);
+  expect((await call('POST', '/api/portal/enter', { phone, password: entry })).status).toBe(200);
 });
 
 test('médico que só vê os próprios exames envia o link sem o código', async () => {
@@ -845,4 +882,104 @@ test('a clínica começa com a lista de exames, sem repetir nem mudar o que ela 
   const { rows: [created] } = await pool.query("insert into core.organizations (name) values ('Clínica Nova') returning id");
   await pool.query("insert into core.organization_modules (organization_id, module) values ($1, 'exams')", [created.id]);
   expect((await pool.query('select count(*)::int as total from exams.exam_types where organization_id = $1', [created.id])).rows[0].total).toBe(82);
+});
+
+const pdf = '%PDF-1.7\nexemplo\n%%EOF\n';
+
+test('cópia dos dados do tutor: completa, com CPF mascarado, e só para quem vê tudo', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool), viewer = await createClinic(pool, ['exams.view', 'exams.register', 'core.customers']);
+  const staff = browser(clinic), outsider = browser(other), limited = browser(viewer);
+  await staff.signIn(); await outsider.signIn(); await limited.signIn();
+  const { customer_id: id, exams: [exam] } = (await staff.call('POST', '/api/exams', input(clinic, { phone: '11955557101', customer_name: 'Maria Oliveira', document: '52998224725' }))).body;
+  await staff.call('POST', '/api/exams/contacts', { exam: exam.id, kind: 'spoke', note: 'Quer buscar impresso' });
+  await staff.call('POST', '/api/portal/enter', { phone: '11955557101', document: '52998224725', password: '482915' });
+  const { status, body } = await staff.call('POST', '/api/exams/customer/export', { id });
+  expect(status).toBe(200);
+  expect(body as CustomerData).toMatchObject({ organization: 'Clínica Exemplo', name: 'Maria Oliveira', phone: '11955557101', document: '***.***.***-25', pets: ['Thor'],
+    exams: [{ pet: 'Thor', type: 'Radiografia', responsible: 'Dra. Exemplo', hasReport: false, images: 0 }], contacts: [{ note: 'Quer buscar impresso' }], entries: [expect.any(String)] });
+  expect(JSON.stringify(body)).not.toMatch(/52998224725|\$2a\$/);
+  expect((await outsider.call('POST', '/api/exams/customer/export', { id })).status).toBe(403);
+  // Quem não vê todos os exames do tutor não leva uma cópia pela metade.
+  const mine = (await limited.call('POST', '/api/exams', input(viewer, { phone: '11955557102' }))).body.customer_id;
+  expect((await limited.call('POST', '/api/exams/customer/export', { id: mine })).status).toBe(200);
+  const colleague = randomUUID(), professional = randomUUID();
+  await pool.query('insert into auth.users values ($1)', [colleague]);
+  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Dr. Bruno')", [viewer.org, colleague]);
+  await pool.query("insert into exams.professionals (organization_id, id, name, user_id) values ($1, $2, 'Dr. Bruno', $3)", [viewer.org, professional, colleague]);
+  await pool.query('update exams.exams set professional_id = $2, performer_professional_id = $2, created_by = $3 where customer_id = $1', [mine, professional, colleague]);
+  expect((await limited.call('POST', '/api/exams/customer/export', { id: mine })).status).toBe(403);
+});
+
+test('apagar um tutor leva tudo dele, inclusive os arquivos, e nada dos outros', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool), desk = await createClinic(pool, ['exams.view', 'exams.view_all', 'exams.register', 'core.customers']);
+  const staff = browser(clinic), outsider = browser(other), reception = browser(desk);
+  await staff.signIn(); await outsider.signIn(); await reception.signIn();
+  const create = async (phone: string, pet: string) => {
+    const { customer_id: customer, exams: [exam] } = (await staff.call('POST', '/api/exams', input(clinic, { phone, beneficiary_name: pet, customer_name: `Tutor de ${pet}`, document: '52998224725' }))).body;
+    const { id: report } = (await staff.call('POST', `/api/exams/reports?exam=${exam.id}`, pdf)).body;
+    expect((await staff.call('POST', '/api/exams/publish', { id: exam.id, version: 1, report })).status).toBe(200);
+    await staff.call('POST', '/api/exams/contacts', { exam: exam.id, kind: 'spoke', note: `Sobre ${pet}` });
+    await staff.call('POST', '/api/exams/link', { id: exam.id });
+    const tutor = browser(clinic, clinic.org, staff.files);
+    await tutor.call('POST', '/api/portal/enter', { phone, document: '52998224725', password: '482915' });
+    const home = await tutor.call('GET', '/api/portal/exams');
+    expect(home.body.exams).toHaveLength(1);
+    return { customer, exam: exam.id as string, tutor };
+  };
+  const gone = await create('11955557201', 'Thor'), kept = await create('11955557202', 'Luna');
+  expect(staff.files.stored.size).toBe(2);
+  const erase = (who: typeof staff, reason?: string) => who.call('POST', '/api/exams/customer/erase', { id: gone.customer, reason });
+  expect([(await erase(outsider, 'x')).status, (await erase(reception, 'x')).status, (await erase(staff, ' ')).status]).toEqual([403, 403, 400]);
+
+  // Se o armazenamento falhar, nada se perde e dá para tentar de novo.
+  const { remove } = staff.files;
+  staff.files.remove = async () => { throw new Error('fora do ar'); };
+  expect((await erase(staff, 'Pedido do tutor')).status).toBe(500);
+  expect((await staff.call('POST', '/api/exams/customer', { id: gone.customer })).status).toBe(200);
+  staff.files.remove = remove;
+  expect((await erase(staff, 'Pedido do tutor')).status).toBe(200);
+
+  expect(staff.files.stored.size).toBe(1);
+  expect((await staff.call('POST', '/api/exams/customer', { id: gone.customer })).status).toBe(404);
+  expect((await gone.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
+  // Nenhuma tabela, inclusive as que forem criadas depois, pode continuar apontando para o tutor ou para o exame.
+  const { rows: columns } = await pool.query(`select format('%I.%I', table_schema, table_name) as name, column_name from information_schema.columns
+    where table_schema in ('core', 'exams') and column_name in ('customer_id', 'exam_id')`);
+  expect(columns.length).toBeGreaterThan(8);
+  for (const { name, column_name: column } of columns) {
+    const { rowCount } = await pool.query(`select 1 from ${name} where ${column} = any ($1::uuid[])`, [[gone.customer, gone.exam]]);
+    expect([name, rowCount]).toEqual([name, 0]);
+  }
+  const { rows: trail } = await pool.query('select * from core.audit_events where organization_id = $1', [clinic.org]);
+  expect(JSON.stringify(trail)).not.toMatch(/Thor|11955557201/);
+  expect(trail.find((item) => item.action === 'erased')).toMatchObject({ entity_id: gone.customer, reason: 'Pedido do tutor', metadata: { exams: 1, files: 1 } });
+  expect((await kept.tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Luna' }]);
+});
+
+test('a limpeza diária apaga acessos antigos e guarda os recentes, os exames e os arquivos', async () => {
+  const clinic = await createClinic(pool);
+  const staff = browser(clinic);
+  await staff.signIn();
+  const { customer_id: id, exams: [exam] } = (await staff.call('POST', '/api/exams', input(clinic, { phone: '11955557301', document: '52998224725' }))).body;
+  const enter = (body: object) => staff.call('POST', '/api/portal/enter', { phone: '11955557301', ...body });
+  await enter({ document: '52998224725', password: '482915' });
+  await pool.query("update core.access_links set created_at = now() - interval '26 months', expires_at = now() - interval '25 months' where customer_id = $1", [id]);
+  await pool.query("update core.access_sessions set created_at = now() - interval '26 months', expires_at = now() - interval '25 months' where organization_id = $1", [clinic.org]);
+  await pool.query("update core.access_events set created_at = now() - interval '26 months' where organization_id = $1", [clinic.org]);
+  await enter({ password: '482915' });
+  const count = async (table: string) => (await pool.query(`select 1 from core.${table} where organization_id = $1`, [clinic.org])).rowCount;
+  expect([await count('access_links'), await count('access_sessions'), await count('access_events')]).toEqual([2, 2, 2]);
+  await purgeExpired(staff.services);
+  expect([await count('access_links'), await count('access_sessions'), await count('access_events')]).toEqual([1, 1, 1]);
+  expect((await staff.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ id: exam.id }]);
+});
+
+test('muitas tentativas na mesma conta travam mesmo vindo de lugares diferentes', async () => {
+  const clinic = await createClinic(pool);
+  const staff = browser(clinic);
+  const keys: string[] = [];
+  staff.services.allowLogin = async (key) => { keys.push(key); return !key.startsWith('account:'); };
+  expect(await staff.signIn()).toMatchObject({ status: 429, body: { error: expect.stringContaining('nesta conta') } });
+  // O usuário não aparece legível na chave.
+  expect(keys.join()).not.toContain('equipe');
 });

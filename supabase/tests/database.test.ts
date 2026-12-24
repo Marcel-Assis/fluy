@@ -43,7 +43,7 @@ test('todas as tabelas têm RLS forçada e uma empresa nunca vê a outra', async
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter((t) => !t.secured)).toEqual([]);
   // Sem leitura completa pela API: códigos de link e sessões.
-  expect(tables.filter((t) => !t.readable).map((t) => t.name).sort()).toEqual(['core.access_links', 'core.access_sessions', 'core.code_attempts', 'core.customer_codes', 'core.customer_documents', 'exams.daily_notices']);
+  expect(tables.filter((t) => !t.readable).map((t) => t.name).sort()).toEqual(['core.access_links', 'core.access_sessions', 'core.code_attempts', 'core.customer_codes', 'core.customer_documents', 'core.customer_passwords', 'exams.daily_notices']);
   for (const { name, scoped } of tables.filter((t) => t.readable)) {
     const column = scoped ? 'organization_id' : 'id';
     const other = await asApi(pool, a, (db) => db.query(`select 1 from ${name} where ${column} = $1`, [b.org]));

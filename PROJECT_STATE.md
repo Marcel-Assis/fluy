@@ -138,6 +138,15 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
 - Testes locais em 24/12/2026: já com as etapas 10 a 13, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception` e `20261224180000_no_tutor_notice`.
 
+## Etapa 15 — senha do tutor, LGPD e testes dos fluxos
+- D028: no primeiro acesso o tutor usa WhatsApp e CPF e cria uma senha de 6 números; depois, só ela vale. A tela tem um campo, “CPF ou senha”, que também aceita o código fixo. Quem esqueceu pede à recepção, que libera em “Esqueceu a senha”, na ficha.
+- Senhas óbvias ou com números do WhatsApp e do CPF são recusadas. Acertar o CPF não zera a conta de erros. Corrigir o CPF apaga a senha; corrigir o número, não. A mesma pessoa em outra clínica, com WhatsApp e CPF iguais, usa a mesma senha.
+- [LGPD](docs/exames/lgpd.md): cópia e exclusão dos dados do tutor na ficha, aviso antes de informar o CPF, texto padrão quando a clínica não salvou o dela, limpeza diária de acessos antigos, registro das operações e roteiro para vazamentos.
+- Entrada da equipe com limite também por conta, além do limite por conexão.
+- `npm run test:e2e`: cinco fluxos no navegador, também na verificação dos pull requests.
+- A exclusão apaga os arquivos antes de confirmar a transação. Se o armazenamento falhar, nada muda e dá para repetir.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (52 de 52) e `npm run test:e2e` (5 de 5). Não testados: exclusão no Supabase Storage real, celular real e Safari. Aplicar `20261224200000_customer_password` e `20261224210000_privacy` e publicar em seguida: entre um passo e outro, a entrada do tutor não funciona.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

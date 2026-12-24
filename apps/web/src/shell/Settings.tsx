@@ -12,7 +12,7 @@ import { Records } from '../Records.tsx';
 import { beforeLeaving, Unsaved } from '../unsaved.tsx';
 import { AccessCard, type Access } from './AccessCard.tsx';
 import { EditPerson, RemovePerson, ResetPassword, roleOf } from './People.tsx';
-import { suggestedPrivacy } from './privacy.ts';
+import { suggestedPrivacy } from '../privacy.ts';
 import { TutorAddress } from './TutorAddress.tsx';
 
 function EditUnit({ unit, organizationId, ...rest }: EditProps & { unit?: UnitSettings | undefined }) {
@@ -67,8 +67,8 @@ function Clinic({ settings, organizationId, onSaved, onSignedOut }: { settings: 
       </div>
       <label className="privacy">Aviso de privacidade
         <textarea rows={privacy ? 12 : 3} maxLength={6000} value={privacy} onChange={(event) => setPrivacy(event.target.value)} />
-        <span className="hint">Aparece no rodapé da página do tutor. Em branco, não aparece. Quem responde pela clínica precisa ler e aprovar o texto antes de salvar.</span>
-        {!privacy && <button type="button" className="link" onClick={() => { setPrivacy(suggestedPrivacy(name)); setStatus(''); }}><FileText />Começar com um texto sugerido</button>}
+        <span className="hint">Aparece na página do tutor, em “Privacidade”. Em branco, vale o texto padrão do Fluy. Quem responde pela clínica precisa ler o texto e ajustar o que for diferente.</span>
+        {!privacy && <button type="button" className="link" onClick={() => { setPrivacy(suggestedPrivacy(name)); setStatus(''); }}><FileText />Ver e editar o texto padrão</button>}
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={status === 'saving'}><Save />{status === 'saving' ? 'Salvando' : 'Salvar'}</button>

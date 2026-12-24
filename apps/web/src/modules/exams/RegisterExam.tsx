@@ -257,7 +257,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
           <>
             <label>CPF do tutor
               <input {...mark('cpf')} inputMode="numeric" placeholder="000.000.000-00" autoComplete="off" value={cpf} onChange={(event) => { setCpf(formatCpf(event.target.value)); setWithoutCpf(false); }} />
-              <span className="hint">O tutor entra no site com o WhatsApp e o CPF.</span>
+              <span className="hint">O tutor usa o WhatsApp e o CPF no primeiro acesso ao site.</span>
               {note('cpf')}
             </label>
             {!cpf && (withoutCpf || note('cpf')) && <label className="check"><input type="checkbox" checked={withoutCpf} onChange={(event) => setWithoutCpf(event.target.checked)} />Registrar sem o CPF desta vez</label>}

@@ -3,7 +3,8 @@ import { CalendarCheck, CalendarDays, CalendarPlus, ChevronLeft, CircleCheck, Fi
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
-import { Dialog } from '../../Dialog.tsx';
+import { Privacy } from '../../Privacy.tsx';
+import { suggestedPrivacy } from '../../privacy.ts';
 import { forget, remember, remembered } from '../../remember.ts';
 import { longDate, shortDate } from './format.ts';
 import { whatsappLink } from './message.ts';
@@ -57,21 +58,6 @@ function question(exam: PortalExam, today: string): string {
   return ongoing(exam) && exam.due_on && exam.due_on < today
     ? `Olá! O resultado d${which} estava previsto para ${shortDate(exam.due_on)}. Vocês têm uma nova previsão?`
     : `Olá! Quero falar sobre ${which}.`;
-}
-
-function Privacy({ organization, text }: { organization: string; text: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="link" onClick={() => setOpen(true)}>Privacidade</button>
-      {open && (
-        <Dialog title="Privacidade" dismiss="Fechar" onClose={() => setOpen(false)}>
-          <p className="muted">{organization}</p>
-          <p className="text">{text}</p>
-        </Dialog>
-      )}
-    </>
-  );
 }
 
 function ExamCard({ exam, today, onOpen }: { exam: PortalExam; today: string; onOpen: (id: string) => void }) {
@@ -197,7 +183,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
           </>
         )}
       {contacts.map(([phone, unit]) => <ClinicContact key={phone} phone={phone} {...(contacts.length > 1 && { unit })} message={messageTo(phone)} />)}
-      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span>{home.privacy_notice && <Privacy organization={home.organization} text={home.privacy_notice} />}</footer>
+      <footer className="muted">Acompanhamento feito com <span className="logo">fluy</span><Privacy organization={home.organization} text={home.privacy_notice ?? suggestedPrivacy(home.organization)} /></footer>
     </main>
   );
 }
