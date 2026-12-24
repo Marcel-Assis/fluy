@@ -119,6 +119,15 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Exame passado por um colega mostra quem passou. O histórico do exame aparece em “Alterar” e em “Ver resultado”.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (suíte completa, já com as contas da equipe e o acesso do tutor) e o percurso no Chrome em 1280, 390 e 320 pixels. Não testado em celular real nem no Safari. Falta aplicar no banco de teste, antes de publicar: `20261224150000_doctor_flow`.
 
+## Etapa 13 — tutor entra com WhatsApp e CPF
+- D027, do fundador em 24/12/2026: a equipe não envia mais mensagens aos tutores. O tutor entra em `/ver` com o WhatsApp e o CPF. O link e o código de 6 números continuam aceitos, como reserva.
+- Registro: WhatsApp, CPF e nome do pet, mais o tipo de exame em um toque. Data (hoje), quem fez e unidade vêm preenchidos e ficam em “Mudar”; quem não tem profissional ligado ainda escolhe o responsável. O nome do tutor saiu do registro.
+- O cadastro existente é achado pelo WhatsApp e, se o número for novo, pelo CPF. Só entram pets e exames novos. Quem tem `core.customers` pode trocar o número ali mesmo.
+- O CPF (`core.customer_documents`) é conferido pelos dígitos verificadores e nunca volta para a tela. Registrar de novo não troca o CPF; corrigir troca e encerra os acessos abertos. O limite de tentativas é o mesmo do código.
+- Mesmo WhatsApp e CPF em mais de um cadastro: o tutor escolhe onde entrar.
+- Em Configurações, Clínica: cartão com endereço e QR code para o balcão. O endereço é o do site em uso; imprimir de novo quando o domínio mudar.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (46 de 46) e o percurso no Chrome em 390 pixels. Aplicar `20261224190000_customer_document` antes de publicar.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

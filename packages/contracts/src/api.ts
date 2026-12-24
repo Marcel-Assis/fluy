@@ -41,7 +41,7 @@ export interface Panel {
 }
 /** Busca em todas as situações. `more` avisa que há exames além dos mostrados. */
 export interface ExamSearch { exams: PanelExam[]; more: boolean }
-export interface KnownCustomer { id: string; name: string | null; pets: Option[]; has_document: boolean }
+export interface KnownCustomer { id: string; name: string | null; phone: string; pets: Option[]; has_document: boolean }
 
 export interface RegisterInput {
   unit_id: string;

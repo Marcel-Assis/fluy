@@ -84,11 +84,12 @@ export const examRoutes: readonly Route[] = [
   }),
   // POST para o celular não ficar em endereço nem em registro de acesso.
   staffRoute('POST', '/api/exams/customers', 'exams.register', async (db, request) => {
-    const { phone, unit_id: unit } = await readJson(request);
+    const { phone, document, unit_id: unit } = await readJson(request);
+    // Pelo CPF, acha quem já tem cadastro e trocou de número.
     const { rows } = await db.query(`
-      select c.id, c.name, core.has_customer_document(c.id) as has_document, (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name) order by b.name), '[]')
+      select c.id, c.name, c.phone, core.has_customer_document(c.id) as has_document, (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name) order by b.name), '[]')
         from core.beneficiaries b where b.organization_id = c.organization_id and b.customer_id = c.id) as pets
-      from core.customers c where c.phone = $1 and c.id in (select core.customers_in_unit($2)) order by c.created_at`, [phoneOf(phone), unit]);
+      from core.customers c where ${document === undefined ? 'c.phone = $1' : 'c.id in (select core.customers_by_document($1))'} and c.id in (select core.customers_in_unit($2)) order by c.created_at`, [document === undefined ? phoneOf(phone) : cpfOf(document), unit]);
     return rows as unknown as KnownCustomer[];
   }),
   staffRoute('POST', '/api/exams/change', 'exams.manage', async (db, request) => {
@@ -174,6 +175,13 @@ export const examRoutes: readonly Route[] = [
     const { rows } = await db.query('select c.id, c.version from exams.exams e join core.customers c on c.organization_id = e.organization_id and c.id = e.customer_id where e.id = $1', [id]);
     if (!rows[0]) throw new Refusal(404, 'Exame não encontrado.');
     await db.query('select core.change_customer_phone($1, $2, $3)', [rows[0].id, rows[0].version, normalizePhone(String(phone))]);
+    return { ok: true };
+  }),
+  staffRoute('POST', '/api/customers/phone', 'core.customers', async (db, request) => {
+    const { id, phone } = await readJson(request);
+    const { rows } = await db.query('select version from core.customers where id = $1', [id]);
+    if (!rows[0]) throw new Refusal(404, 'Tutor não encontrado.');
+    await db.query('select core.change_customer_phone($1, $2, $3)', [id, rows[0].version, phoneOf(phone)]);
     return { ok: true };
   }),
   // Corrige o CPF do tutor. Os acessos abertos com o anterior terminam.

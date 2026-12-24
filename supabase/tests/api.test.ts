@@ -294,6 +294,16 @@ test('tutor entra com WhatsApp e CPF, escolhe a clínica quando há mais de uma 
   expect((await first.tutor.call('GET', '/api/portal/exams')).status).toBe(401);
   expect((await enter(right)).status).toBe(200);
 
+  // Celular novo com o mesmo CPF: acha o cadastro, só na própria clínica, e troca o número.
+  const byCpf = async (who: typeof staff, unit: string, document = right) => (await who.call('POST', '/api/exams/customers', { document, unit_id: unit })).body;
+  expect((await byCpf(staff, clinic.unit)).map((item: { id: string; phone: string }) => [item.id === customer, item.phone])).toEqual(expect.arrayContaining([[true, phone]]));
+  expect(await byCpf(other, second.unit)).toEqual([]);
+  expect((await other.call('POST', '/api/customers/phone', { id: customer, phone: '11955557029' })).status).toBe(404);
+  expect((await staff.call('POST', '/api/customers/phone', { id: customer, phone: '11955557029' })).status).toBe(200);
+  expect((await enter(right)).status).toBe(401);
+  expect((await enter(right, { phone: '11955557029' })).status).toBe(200);
+  await staff.call('POST', '/api/customers/phone', { id: customer, phone });
+
   // O mesmo limite de tentativas do código.
   for (let tries = 0; tries < 5; tries++) await enter('39053344705');
   expect((await enter(right)).status).toBe(429);

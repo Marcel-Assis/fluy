@@ -20,6 +20,12 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from core.customer_documents where organization_id = core.current_organization() and customer_id = p_customer)
 $$;
 
+-- Cadastros da empresa com este CPF. Quem chama ainda filtra pelo que a pessoa da equipe vê.
+create function core.customers_by_document(p_document text) returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select customer_id from core.customer_documents where organization_id = core.current_organization() and document = p_document
+$$;
+
 -- Guarda o CPF. Sem p_replace, quem já tem um fica como está. Trocar cancela links e sessões, porque o anterior podia ser de outra pessoa.
 -- A API confere antes se a pessoa da equipe vê este cliente.
 create function core.set_customer_document(p_customer uuid, p_document text, p_replace boolean default false) returns void
@@ -101,7 +107,7 @@ begin
   return jsonb_build_object('organization', owner.name, 'brand_color', owner.brand_color);
 end $$;
 
-revoke all on function core.has_customer_document(uuid), core.set_customer_document(uuid, text, boolean), core.entry_free_at(bytea),
+revoke all on function core.has_customer_document(uuid), core.customers_by_document(text), core.set_customer_document(uuid, text, boolean), core.entry_free_at(bytea),
   core.enter_with_document(text, text, bytea, uuid) from public;
-grant execute on function core.has_customer_document(uuid), core.set_customer_document(uuid, text, boolean),
+grant execute on function core.has_customer_document(uuid), core.customers_by_document(text), core.set_customer_document(uuid, text, boolean),
   core.enter_with_document(text, text, bytea, uuid) to fluy_api;
