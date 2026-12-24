@@ -95,7 +95,18 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Limite conhecido: quem entra só com usuário não recebe o aviso diário nem recupera a senha por e-mail; pede uma nova à administração.
 - Testes locais em 24/12/2026: `npm run check` (25 de 25), `npm run test:db` (42 de 42) e o percurso no Chrome em 1280 e 390 pixels. As contas foram testadas com login de mentira, não com o Supabase real. Falta aplicar no banco de teste, com ok do fundador e antes de publicar: `20261224130000_team_accounts`.
 
-## Etapa 11 — fluxo da recepção
+## Etapa 11 — acesso do tutor
+- Pedido do fundador em 24/12/2026: cobrir as nuances do acesso do tutor, tendo os concorrentes como guia. Referências lidas em 24/12/2026, só nas páginas públicas: [VetSoft](https://www.vetsoft.com.br/area-tutor), [SimplesVet](https://suporte.simples.vet/pt-BR/articles/741798-quais-informacoes-meus-clientes-poderao-visualizar-no-portal-simplespet), [Vello](https://software.idexx.com/vello), [Instinct](https://instinct.vet/blog/instinct-portal-introduction/) e [Diagno Prime](https://diagnoprime.com.br/exames-online). Nenhum produto foi testado.
+- O laudo abre direto do servidor, com nome de arquivo, e as imagens só são baixadas quando chegam perto da tela. Antes, tudo era baixado inteiro ao abrir a página.
+- “Enviar laudo a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.
+- Imagens em tela cheia, com ampliar, baixar e enviar.
+- “Tutor abriu” passa a valer por resultado (`exams.result_openings`): conta quando o laudo ou uma imagem daquele exame é carregada, não quando a página abre.
+- Resultados ainda não abertos ficam em destaque, os outros exames ficam separados por pet, e o tutor é avisado de resultado corrigido ou retirado e de previsão alterada. O motivo escrito pela equipe não aparece para ele.
+- Na entrada, dá para colar a mensagem inteira da clínica. O botão da clínica abre o WhatsApp já com o assunto.
+- A página já aceita `message`, `has_report` e `report_pending`, que vêm da etapa do fluxo do médico.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
+
+## Etapa 12 — fluxo da recepção
 - Pedido do fundador em 24/12/2026. A visão “Recepção” junta por tutor quem precisa de contato: retornos de hoje, resultado pronto sem aviso, avisados há 2 dias ou mais que não abriram e próximos retornos. Também junta os atrasados por quem deve o resultado, com mensagem pronta para cobrar.
 - Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
 - O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome.
@@ -103,7 +114,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Nada é enviado sozinho: a equipe manda a mensagem pelo próprio WhatsApp e confirma.
 - Os 2 dias de espera (`quietDays`) e o limite de 60 dias para avisos sem resposta (`unopenedDays`) são propostas a confirmar com a clínica.
 - Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
-- Testes locais em 24/12/2026: com as contas da equipe já juntas, `npm run check` (29 de 29), `npm run test:db` (44 de 44) e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
+- Testes locais em 24/12/2026: com as contas da equipe e o acesso do tutor já juntos, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
