@@ -66,6 +66,10 @@ test('entra, registra, vê no painel, avança etapa e sai', async () => {
   const panel = { ...both, exams: both.exams.filter((exam) => exam.type === 'Radiografia') };
   expect(panel.exams).toMatchObject([{ pet: 'Thor', type: 'Radiografia', mine: true, stage: 'processing', version: 1 }]);
   expect(panel.types).toHaveLength(2);
+  // Para sugerir prazos: a regra de cada tipo e os dias sem expediente, só de hoje em diante.
+  expect(panel.types.every((type) => typeof type.businessDays === 'boolean')).toBe(true);
+  expect(panel.holidays.some((day) => day.endsWith('-12-25'))).toBe(true);
+  expect(panel.holidays.every((day) => day >= panel.today)).toBe(true);
   const waiting = both.exams.find((exam) => exam.type !== 'Radiografia')!;
   expect(waiting.stage).toBe('requested');
   const change = { id: waiting.id, version: 1, command: { kind: 'perform', date: both.today } };

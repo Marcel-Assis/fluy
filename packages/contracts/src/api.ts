@@ -35,7 +35,9 @@ export interface Panel {
   today: string;
   exams: PanelExam[];
   /** `uses`: registros dos últimos 180 dias que a pessoa pode ver. `images`: ela já viu resultado deste tipo com imagens. */
-  types: (Option & { uses: number; images: boolean; category: ExamCategory; also: string })[];
+  types: (Option & { uses: number; images: boolean; businessDays: boolean; category: ExamCategory; also: string })[];
+  /** Dias sem expediente a partir de hoje, para sugerir prazos. */
+  holidays: string[];
   professionals: (Option & { mine: boolean })[];
   laboratories: Option[];
 }
