@@ -16,7 +16,7 @@ interface Props {
   unitId: string;
   onSignedOut: () => void;
   onClose: () => void;
-  onRegistered: (message: string) => void;
+  onRegistered: (message: string, examId: string) => void;
 }
 
 const another = 'another';
@@ -149,7 +149,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
       const pet = typingPet ? petName.trim() : customer!.pets.find((item) => item.id === petId)!.name;
       const due = result.exams.map((exam) => exam.due_on).filter((day) => day !== null).sort()[0];
       remember(`unit.${organization.id}`, unit);
-      onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` Primeiro prazo: ${longDate(due)}.` : ''}`);
+      onRegistered(`${result.exams.length > 1 ? `${result.exams.length} exames registrados` : 'Exame registrado'} para ${pet}.${due ? ` Primeiro prazo: ${longDate(due)}.` : ''}`, result.exams[0]!.id);
     } catch (failure) {
       setBusy(false);
       if (failure instanceof ApiError && failure.code === 'signed_out') return onSignedOut();

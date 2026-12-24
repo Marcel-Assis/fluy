@@ -5,7 +5,7 @@ import { dueText } from './format.ts';
 export interface ReturnTask { customerId: string; tutor: string | null; phone: string; exams: ReceptionExam[]; contact: NonNullable<ReceptionExam['lastContact']>; day: string }
 export interface ChaseTask { key: string; name: string; exams: ReceptionExam[] }
 
-const isLate = (exam: ReceptionExam, today: string) => exam.stage === 'processing' && !!exam.dueOn && exam.dueOn < today;
+const isLate = (exam: ReceptionExam, today: string) => (exam.stage === 'processing' || exam.reportPending) && !!exam.dueOn && exam.dueOn < today;
 
 /** O que a recepção tem para resolver: retornos combinados com tutores e resultados atrasados, por quem os deve. */
 export function receptionTasks(exams: ReceptionExam[], today: string): { now: ReturnTask[]; later: ReturnTask[]; chases: ChaseTask[] } {
@@ -19,7 +19,7 @@ export function receptionTasks(exams: ReceptionExam[], today: string): { now: Re
     const contact = own[0]!.lastContact;
     // Quem não atendeu e depois abriu o resultado sozinho não precisa mais do retorno.
     if (!contact?.followUpOn || (contact.kind === 'no_answer' && own.some((exam) => exam.seenAt && exam.seenAt > contact.at))) return [];
-    const about = own.filter((exam) => exam.id === contact.examId || exam.stage === 'processing');
+    const about = own.filter((exam) => exam.id === contact.examId || exam.stage === 'processing' || exam.reportPending);
     return [{ customerId, tutor: own[0]!.tutor, phone: own[0]!.phone, exams: about.length ? about : own, contact, day: contact.followUpOn }];
   }).sort((a, b) => a.day.localeCompare(b.day));
   return {

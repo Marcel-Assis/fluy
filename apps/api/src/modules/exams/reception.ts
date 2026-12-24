@@ -20,7 +20,7 @@ with last as materialized (
   select distinct on (k.exam_id) k.exam_id, ${contactSql} as contact
   from exams.contacts k join core.memberships m on m.organization_id = k.organization_id and m.user_id = k.created_by
   where k.organization_id = $1 and k.kind = 'chased' order by k.exam_id, k.created_at desc, k.id
-), listed as (${examsSql} and ((e.stage = 'processing' and e.due_on < ${todaySql})
+), listed as (${examsSql} and (((e.stage = 'processing' or e.report_pending) and e.due_on < ${todaySql})
   or exists (select 1 from last w where w.customer_id = e.customer_id and w.follow_up_on is not null and (e.stage <> 'cancelled' or e.id = w.exam_id))))
 select ${todaySql}::text as today, (select coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('lastContact', l.contact, 'lastChase', h.contact) order by x."dueOn" nulls last, x.pet), '[]')
   from listed x left join last l on l.customer_id = x."customerId" left join chases h on h.exam_id = x.id) as exams`;

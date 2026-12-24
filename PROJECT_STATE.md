@@ -106,7 +106,19 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - A página já aceita `message`, `has_report` e `report_pending`, que vêm da etapa do fluxo do médico.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
 
-## Etapa 12 — fluxo da recepção
+## Etapa 12 — fluxo do médico
+Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do médico.
+- Depois de registrar um exame feito, ou de tocar em “Já foi feito”, o aviso oferece “Enviar resultado”.
+- O resultado pode ter só imagens. A pessoa diz se o laudo vem depois ou se o exame não tem laudo. Com laudo pendente (`exams.report_pending`), o exame segue na lista e no aviso diário, com o mesmo prazo.
+- Quem não trabalha com imagens não vê o campo: ele aparece sozinho só nos tipos de exame que já tiveram imagens; nos outros, em “Adicionar imagens” (pedido do fundador em 24/12/2026).
+- O mesmo envio pode valer para outros exames do pet que esperam resultado. Cada exame guarda a sua cópia dos arquivos; se a internet cair no meio, a nova tentativa continua do exame que faltou.
+- Ao substituir, dá para manter o laudo ou as imagens que já estavam no ar.
+- Recado ao tutor (até 500 letras), mostrado junto do resultado.
+- Anotação da equipe (`exams.note`), que o tutor não vê. Pode acompanhar mudança de prazo ou de responsável e sai da lista quando o resultado fica completo.
+- Exame passado por um colega mostra quem passou. O histórico do exame aparece em “Alterar” e em “Ver resultado”.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (suíte completa, já com as contas da equipe e o acesso do tutor) e o percurso no Chrome em 1280, 390 e 320 pixels. Não testado em celular real nem no Safari. Falta aplicar no banco de teste, antes de publicar: `20261224150000_doctor_flow`.
+
+## Etapa 13 — fluxo da recepção
 - Pedido do fundador em 24/12/2026. A visão “Recepção” traz os retornos combinados com tutores e os resultados atrasados, juntos por quem os deve, com mensagem pronta para cobrar.
 - Decisão do fundador em 24/12/2026: a equipe não avisa mais o tutor pelo WhatsApp. Saíram o grupo “Falta avisar o tutor” e os botões “Avisar tutor” da lista. Enquanto a entrada com WhatsApp e CPF não chega, o link continua como opção na ficha do tutor.
 - Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
@@ -114,7 +126,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - `exams.contacts` guarda conversas, tentativas e cobranças (`chased`), com quem fez e quando. Cada linha pertence a um exame e segue o acesso dele. `exams.mark_notified` passou a gravar ali também.
 - A cobrança sai pelo WhatsApp de quem está na recepção, que confirma depois de enviar.
 - Referência: o ezyVet mostra retornos ao cliente em uma lista de pendências ([guia da Cornell](https://bpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/4/8441/files/2018/09/Communications-Terms-and-Scenario-Guide-v1-zxh0vl.pdf), consultado em 24/12/2026; guia de 2018).
-- Testes locais em 24/12/2026: com as contas da equipe e o acesso do tutor já juntos, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception`.
+- Testes locais em 24/12/2026: já com as etapas 10 a 12, `npm run check`, `npm run test:db` e o percurso no Chrome em 1280, 390 e 320 pixels. Falta aplicar no banco de teste, antes de publicar: `20261224160000_reception` e `20261224180000_no_tutor_notice`.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).

@@ -6,7 +6,7 @@ const today = '2026-12-22';
 const exam = (extra: Partial<ReceptionExam>): ReceptionExam => ({
   id: 'e1', version: 1, unitId: 'u', unit: 'Centro', pet: 'Thor', customerId: 'c1', tutor: 'Maria', phone: '11955550101', type: 'Radiografia', typeId: 't',
   responsibleKey: 'professional:p', responsible: 'Dra. Exemplo', mine: false, stage: 'published', scheduledOn: null, performedOn: '2026-12-15', performer: null, dueOn: '2026-12-16',
-  reportId: 'r', publishedAt: '2026-12-18T12:00:00Z', imageIds: [], notifiedAt: null, seenAt: null, lastContact: null, lastChase: null, ...extra,
+  reportId: 'r', publishedAt: '2026-12-18T12:00:00Z', imageIds: [], notifiedAt: null, seenAt: null, petId: 'p1', note: null, handedBy: null, hasReport: true, reportPending: false, message: null, lastContact: null, lastChase: null, ...extra,
 });
 const contact = (extra: Partial<ExamContact>): ExamContact => ({ id: 'k', examId: 'e1', kind: 'notified', note: null, followUpOn: null, by: 'Recepção', at: '2026-12-19T12:00:00Z', ...extra });
 const returns = (...exams: ReceptionExam[]) => { const { now, later } = receptionTasks(exams, today); return [now, later].map((tasks) => tasks.map((task) => [task.customerId, task.exams.map((item) => item.id)])); };
@@ -29,6 +29,8 @@ test('atrasados se juntam por quem deve o resultado, e a cobrança não cita o t
   const late = exam({ stage: 'processing', publishedAt: null, dueOn: '2026-12-20' });
   const { chases, now } = receptionTasks([late, exam({ ...late, id: 'e2', pet: 'Luna', customerId: 'c2' }), exam({ ...late, id: 'e3', dueOn: today })], today);
   expect(now).toEqual([]);
+  // Só as imagens saíram: o laudo continua sendo cobrado.
+  expect(receptionTasks([exam({ reportPending: true })], today).chases).toHaveLength(1);
   expect(chases.map((task) => [task.name, task.exams.map((item) => item.id)])).toEqual([['Dra. Exemplo', ['e1', 'e2']]]);
   const message = chaseMessage('Clínica Exemplo', chases[0]!.exams, today);
   expect(message).toContain('• Thor, Radiografia: atrasado há 2 dias');

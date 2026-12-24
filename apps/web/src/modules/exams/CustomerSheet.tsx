@@ -15,9 +15,9 @@ import { Situation } from './Situation.tsx';
 /** O que responder ao tutor sobre um exame. */
 function answer(exam: PanelExam, today: string): string {
   if (exam.stage === 'cancelled') return '';
-  if (exam.publishedAt) return `Pronto em ${dayOf(exam.publishedAt)}. ${exam.seenAt ? `O tutor abriu em ${dayOf(exam.seenAt)}.`  : 'O tutor ainda não abriu.'}`;
-  if (!exam.dueOn) return `${scheduleText(exam.scheduledOn, today)}, com ${exam.responsible}.`;
-  return `${exam.dueOn < today ? `Era para ${shortDate(exam.dueOn)}. ${dueText(exam.dueOn, today)}` : `Previsto para ${shortDate(exam.dueOn)}`}, com ${exam.responsible}.`;
+  if (exam.publishedAt && !exam.reportPending) return `Pronto em ${dayOf(exam.publishedAt)}. ${exam.seenAt ? `O tutor abriu em ${dayOf(exam.seenAt)}.`  : 'O tutor ainda não abriu.'}`;
+  if (!exam.dueOn) return `${scheduleText(exam.scheduledOn, today).replace(/[^?]$/, '$&.')} Responsável: ${exam.responsible}.`;
+  return `${exam.reportPending ? 'As imagens já estão no site; falta o laudo. ' : ''}${exam.dueOn < today ? `Era para ${shortDate(exam.dueOn)}. ${dueText(exam.dueOn, today)}` : `Previsto para ${shortDate(exam.dueOn)}`}, com ${exam.responsible}.`;
 }
 
 /** Tudo de um tutor em uma tela, para responder na hora quem liga ou chega ao balcão. */
