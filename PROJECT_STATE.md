@@ -161,7 +161,7 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Alerta pelo GitHub quando o site, o banco ou a cópia falha, porque ainda não há domínio para e-mail. A data da última cópia aparece em Configurações, Clínica.
 - `scripts/restore.ts` recupera uma cópia em um projeto novo. Um teste copia, recupera e compara tabela por tabela.
 - Antes de publicar: criar o balde privado `fluy-backups` e aplicar `20261225000000_backup`. Sem o balde, a publicação falha.
-- Não testados: R2 e Supabase reais, e a chegada do aviso do GitHub.
+- No ar no ambiente de teste desde 24/12/2026, com a primeira cópia completa. Não testada: a recuperação em um projeto Supabase real.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
