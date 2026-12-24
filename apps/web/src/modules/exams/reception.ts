@@ -3,12 +3,13 @@ import { dueText } from './format.ts';
 
 /** Um tutor que espera um retorno. `exams` traz o assunto da conversa e o que mais ele tem em aberto. */
 export interface ReturnTask { customerId: string; tutor: string | null; phone: string; exams: ReceptionExam[]; contact: NonNullable<ReceptionExam['lastContact']>; day: string }
-export interface ChaseTask { key: string; name: string; exams: ReceptionExam[] }
+/** Sem `phone`, quem cobra escolhe a conversa no WhatsApp. */
+export interface ChaseTask { key: string; name: string; phone: string | undefined; exams: ReceptionExam[] }
 
 const isLate = (exam: ReceptionExam, today: string) => (exam.stage === 'processing' || exam.reportPending) && !!exam.dueOn && exam.dueOn < today;
 
 /** O que a recepção tem para resolver: retornos combinados com tutores e resultados atrasados, por quem os deve. */
-export function receptionTasks(exams: ReceptionExam[], today: string): { now: ReturnTask[]; later: ReturnTask[]; chases: ChaseTask[] } {
+export function receptionTasks(exams: ReceptionExam[], today: string, phones: Record<string, string> = {}): { now: ReturnTask[]; later: ReturnTask[]; chases: ChaseTask[] } {
   const customers = new Map<string, ReceptionExam[]>(), responsible = new Map<string, ReceptionExam[]>();
   const add = (map: Map<string, ReceptionExam[]>, key: string, exam: ReceptionExam) => { map.set(key, [...(map.get(key) ?? []), exam]); };
   for (const exam of exams) {
@@ -25,7 +26,7 @@ export function receptionTasks(exams: ReceptionExam[], today: string): { now: Re
   return {
     now: returns.filter((task) => task.day <= today),
     later: returns.filter((task) => task.day > today),
-    chases: [...responsible].map(([key, late]) => ({ key, name: late[0]!.responsible, exams: late })).sort((a, b) => b.exams.length - a.exams.length || a.name.localeCompare(b.name)),
+    chases: [...responsible].map(([key, late]) => ({ key, name: late[0]!.responsible, phone: phones[key], exams: late })).sort((a, b) => b.exams.length - a.exams.length || a.name.localeCompare(b.name)),
   };
 }
 

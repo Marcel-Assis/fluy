@@ -1,10 +1,12 @@
 import type { PersonSettings, ProfessionalSettings, UnitSettings } from '@fluy/contracts/api';
 import { isUsername, loginOf, suggestLogin } from '@fluy/contracts/login';
+import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
 import { minimumPassword, type Permission } from '@fluy/contracts/permissions';
-import { KeyRound, RefreshCw, Trash2 } from 'lucide-react';
+import { KeyRound, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { Check, EditDialog, type EditProps } from '../EditDialog.tsx';
+import { PhoneInput } from '../PhoneInput.tsx';
 import type { Access } from './AccessCard.tsx';
 import { temporaryPassword } from './temporary.ts';
 
@@ -69,22 +71,33 @@ export function EditPerson({ person, professionals, units, self, organizationId,
   const [performs, setPerforms] = useState(person ? !!professional?.active : true);
   const [allUnits, setAllUnits] = useState(person?.allUnits ?? units.length === 1);
   const [unitIds, setUnitIds] = useState<string[]>(person?.unitIds ?? []);
+  const [phone, setPhone] = useState(formatPhone(person?.phone ?? ''));
+  // Em quem é novo, usuário e senha já vêm prontos e ficam resumidos em uma linha.
+  const [credentials, setCredentials] = useState(!!person);
   const [active, setActive] = useState(person?.active ?? true);
   const [heir, setHeir] = useState('');
   const [saved, setSaved] = useState(person?.id);
   const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((other) => other !== item));
   const role = roleFor(permissions);
   // Do médico já se espera que faça exames. Em acesso personalizado também fica dentro, para não mudar de lugar ao marcar as permissões.
-  const inside = !role || role[0] === 'Médico';
+  const inside = !role || role[0] === 'Médico' || (!person && role[0] === 'Recepção');
   const performing = <Check checked={performs} onChange={setPerforms}>Faz exames</Check>;
 
   async function save() {
+    const whatsapp = phone.trim() ? normalizePhone(phone) : null;
+    if (phone.trim() && !whatsapp) throw new Error('Confira o WhatsApp: DDD e 9 números.');
+    if (!login) {
+      setCredentials(true);
+      throw new Error('Escolha um usuário para a pessoa entrar.');
+    }
     // Em quem já existe, o usuário só vai quando mudou.
     const newLogin = !saved || (person && login !== loginOf(person.email)) ? login : undefined;
-    const { id, existing } = await api<{ id: string; existing?: boolean }>('POST', '/api/settings/people', { id: saved, login: newLogin, ...(!saved && { password }), name, active, allUnits, unitIds, permissions }, organizationId);
+    const { id, existing } = await api<{ id: string; existing?: boolean }>('POST', '/api/settings/people', { id: saved, login: newLogin, ...(!saved && { password }), name, active, allUnits, unitIds, permissions, phone: whatsapp ?? '' }, organizationId)
+      // O usuário sugerido pode já existir: a pessoa precisa ver o campo para trocar.
+      .catch((failure: unknown) => { setCredentials(true); throw failure; });
     // Se o passo seguinte falhar, tentar de novo edita a pessoa em vez de criar outra conta.
     if (existing) onExisting();
-    else if (!saved) onAccess({ name, login: login.trim().toLowerCase(), password, isNew: true });
+    else if (!saved) onAccess({ name, login: login.trim().toLowerCase(), password, phone: whatsapp, isNew: true });
     setSaved(id);
     if (!active) await handOver(professional, heir, organizationId);
     if (professional || performs) await api('POST', '/api/exams/settings/professionals', { id: professional?.id, name, userId: id, active: performs && active }, organizationId);
@@ -122,11 +135,20 @@ export function EditPerson({ person, professionals, units, self, organizationId,
         </fieldset>
       )}
       <div>
+        <label>WhatsApp (opcional)<PhoneInput autoComplete="off" value={phone} onChange={setPhone} /></label>
+        <p className="hint">Para falar direto com a pessoa. Só vê quem administra ou cobra resultados.</p>
+      </div>
+      {!credentials ? (
+        <div className="defaults">
+          <p className="hint">{login ? <>Usuário <strong>{login}</strong> e senha provisória prontos.</> : 'O usuário e a senha provisória são criados a partir do nome.'}</p>
+          <button type="button" className="link" onClick={() => setCredentials(true)}><Pencil />Mudar</button>
+        </div>
+      ) : <div>
         <label>Usuário para entrar<input required minLength={3} maxLength={254} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="camila.souza" value={login} disabled={!person && !!saved}
           onChange={(event) => { setTypedLogin(true); setLogin(event.target.value); }} /></label>
         <p className="hint">{person && !isUsername(person.email) ? 'Esta pessoa entra com o e-mail.' : 'Pode ser um e-mail. O resumo diário de pendências, quando estiver ligado, só chega a quem entra com e-mail.'}</p>
-      </div>
-      {!person && <TemporaryPassword value={password} onChange={setPassword} />}
+      </div>}
+      {!person && credentials && <TemporaryPassword value={password} onChange={setPassword} />}
       {person && !self && (
         <>
           <div>
@@ -149,7 +171,7 @@ export function ResetPassword({ person, organizationId, onAccess, ...rest }: Edi
   const [password, setPassword] = useState(temporaryPassword);
   async function save() {
     await api('POST', '/api/settings/people/password', { id: person.id, password }, organizationId);
-    onAccess({ name: person.name, login: loginOf(person.email), password, isNew: false });
+    onAccess({ name: person.name, login: loginOf(person.email), password, phone: person.phone, isNew: false });
   }
   return (
     <EditDialog {...rest} title="Trocar senha" action="Trocar senha" save={save}>

@@ -6,4 +6,5 @@ test('mensagem abre inteira no WhatsApp', () => {
   expect(url.pathname).toBe('/5511955550101');
   expect(url.searchParams.get('text')).toBe('Clínica A & B #1');
   expect(whatsappLink('11955550101')).toBe('https://wa.me/5511955550101');
+  expect(whatsappLink(null, 'Oi')).toBe('https://wa.me/?text=Oi');
 });

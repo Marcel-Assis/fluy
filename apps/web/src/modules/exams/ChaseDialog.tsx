@@ -3,9 +3,10 @@ import { Check, Copy, CopyCheck, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
+import { whatsappLink } from './message.ts';
 import { chaseMessage, type ChaseTask } from './reception.ts';
 
-/** Mensagem pronta para quem deve resultados. Quem envia é a recepção, que escolhe a conversa no próprio WhatsApp. */
+/** Mensagem pronta para quem deve resultados. Quem envia é a recepção, pelo próprio WhatsApp. */
 export function ChaseDialog({ organization, today, task, onSignedOut, onClose, onDone }: {
   organization: Organization; today: string; task: ChaseTask; onSignedOut: () => void; onClose: () => void; onDone: (message: string) => void;
 }) {
@@ -40,7 +41,8 @@ export function ChaseDialog({ organization, today, task, onSignedOut, onClose, o
     <Dialog title={`Cobrar ${task.name}`} dismiss="Fechar" busy={busy} onClose={onClose}>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="message">{message}</p>
-      <a className={`button ${opened ? 'secondary' : 'primary'}`} onClick={() => setOpened(true)} href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle />Escolher a conversa no WhatsApp</a>
+      <a className={`button ${opened ? 'secondary' : 'primary'}`} onClick={() => setOpened(true)} href={whatsappLink(task.phone, message)} target="_blank" rel="noreferrer"><MessageCircle />{task.phone ? 'Abrir a conversa no WhatsApp' : 'Escolher a conversa no WhatsApp'}</a>
+      {!task.phone && task.key.startsWith('professional:') && <p className="hint">Com o WhatsApp de {task.name} no cadastro da equipe, a conversa abre direto.</p>}
       <button type="button" className="secondary" onClick={copy}>{copied ? <CopyCheck /> : <Copy />}{copied ? 'Mensagem copiada' : 'Copiar mensagem'}</button>
       <button type="button" className={opened ? 'primary large' : 'secondary'} disabled={busy} onClick={confirm}><Check />{busy ? 'Salvando' : 'Já cobrei'}</button>
     </Dialog>

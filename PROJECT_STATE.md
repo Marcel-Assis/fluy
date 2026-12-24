@@ -164,6 +164,14 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Antes de publicar: criar o balde privado `fluy-backups` e aplicar `20261225000000_backup`. Sem o balde, a publicação falha.
 - No ar no ambiente de teste desde 24/12/2026, com a primeira cópia completa. Não testada: a recuperação em um projeto Supabase real.
 
+## Etapa 18 — menos passos para a equipe
+- O fundador escolheu em 24/12/2026 as 9 simplificações da [avaliação de cada usuário](https://claude.ai/artifact/UVbXBtn6N211tqnXn9FTS1). Esta etapa traz as nº 3, 4, 5 e 8.
+- “Primeiros passos” pede equipe, WhatsApp da unidade, cartaz com QR code e primeiro exame. O cartaz conta como feito no aparelho em que alguém tocou em “Imprimir”.
+- WhatsApp opcional da equipe em `core.member_phones`, que só as funções do banco leem. O número vai para quem administra e, só de quem está na lista, para quem cobra. “Cobrar” e “Acesso criado” abrem a conversa da pessoa. “Já cobrei” continua, porque abrir o WhatsApp não garante o envio.
+- “Nova pessoa” pede nome, função, unidade e WhatsApp. Usuário e senha provisória ficam em “Mudar”, que se abre sozinho se o usuário já existir.
+- No celular, unidade e médico ficam em “Filtrar”, e o botão diz quais filtros estão valendo.
+- Aplicar `20261225100000_staff_phone` antes de publicar: sem ela, Configurações e Pendências não abrem.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

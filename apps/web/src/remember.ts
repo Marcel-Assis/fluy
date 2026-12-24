@@ -8,3 +8,6 @@ export function remembered(key: string): string | null {
 export function forget(key: string): void {
   try { localStorage.removeItem(`fluy.${key}`); } catch { /* nada guardado */ }
 }
+
+/** O cartaz do balcão já foi impresso por este aparelho. */
+export const posterKey = (organizationId: string) => `poster.${organizationId}`;

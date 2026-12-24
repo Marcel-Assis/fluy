@@ -8,7 +8,7 @@ import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
 import type { CustomerData, CustomerFile, Panel, Reception, Session } from '../../packages/contracts/src/api.ts';
 import { readCopy, restoreDatabase } from '../../scripts/restore.ts';
-import { asApi, createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
+import { allPermissions, asApi, createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let pool: pg.Pool;
@@ -751,6 +751,39 @@ test('recepção registra os contatos, vê os retornos e cobra os atrasados', as
   const withDocument = (await call('POST', '/api/exams/customer', { id })).body;
   expect(withDocument.hasDocument).toBe(true);
   expect(JSON.stringify(withDocument)).not.toContain('52998224725');
+});
+
+test('o WhatsApp da equipe só chega a quem administra ou cobra', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool);
+  const { call, signIn } = browser(clinic), outsider = browser(other);
+  await signIn(); await outsider.signIn();
+  const me = { id: clinic.user, name: 'Dra. Exemplo', allUnits: true, unitIds: [], permissions: allPermissions };
+  const save = (phone?: string) => call('POST', '/api/settings/people', { ...me, phone });
+  const stored = async () => (await call('GET', '/api/settings')).body.people[0].phone;
+  const phones = async () => (await call('GET', '/api/exams/reception')).body.phones;
+  const { exams: [exam] } = (await call('POST', '/api/exams', input(clinic))).body;
+  expect(await stored()).toBeNull();
+  expect((await save('123')).status).toBe(400);
+  expect((await save('(11) 95555-0900')).status).toBe(200);
+  // Salvar sem mandar o campo não apaga o número.
+  expect((await save()).status).toBe(200);
+  expect(await stored()).toBe('11955550900');
+  expect(await phones()).toEqual({});
+  await pool.query('update exams.exams set requested_on = requested_on - 9, performed_on = performed_on - 9, original_due_on = due_on - 5, due_on = due_on - 5 where id = $1', [exam.id]);
+  expect(await phones()).toEqual({ [`professional:${clinic.professional}`]: '11955550900' });
+  expect((await outsider.call('GET', '/api/exams/reception')).body.phones).toEqual({});
+  expect((await outsider.call('POST', '/api/settings/people', { ...me, phone: '11955550901' })).status).toBe(403);
+  for (const path of ['/api/session', '/api/exams']) expect(JSON.stringify((await call('GET', path)).body)).not.toContain('11955550900');
+  expect(JSON.stringify((await pool.query('select * from core.audit_events where entity_id = $1', [clinic.user])).rows)).not.toContain('11955550900');
+
+  // Quem vê todos os exames mas não cobra fica sem o número.
+  await pool.query("delete from core.membership_permissions where user_id = $1 and permission = 'core.links'", [clinic.user]);
+  expect(await phones()).toEqual({});
+  expect((await save('')).status).toBe(200);
+  expect(await stored()).toBeNull();
+  await save('11955550900');
+  await pool.query('update core.memberships set active = false, removed_at = now() where user_id = $1', [clinic.user]);
+  expect((await pool.query('select 1 from core.member_phones where user_id = $1', [clinic.user])).rowCount).toBe(0);
 });
 
 test('contatos seguem o exame: outra clínica e colega sem acesso não veem', async () => {

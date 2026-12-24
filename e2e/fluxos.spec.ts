@@ -172,9 +172,68 @@ test('nas pendências, a recepção escolhe o que houve no contato e envia o res
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('Contato anotado.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Anotar contato: Pedro Lima' })).toHaveCount(0);
+  // Com o WhatsApp no cadastro da equipe, a conversa de quem deve abre direto.
+  await page.getByRole('button', { name: 'Cobrar Dra. Camila' }).click();
+  await expect(page.getByRole('link', { name: 'Abrir a conversa no WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5511955550900\?text=/);
+  await page.getByRole('button', { name: 'Fechar' }).click();
   await sendResult(page, 'Pipoca');
   await expect(page.getByRole('button', { name: 'Enviar resultado: Radiografia de Pipoca' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Pendências' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a clínica nova segue os primeiros passos, e cada um abre a tela certa', async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => {}; });
+  await signIn(page, 'nova@exemplo.test');
+  const steps = page.getByRole('listitem'), step = (name: string) => steps.filter({ hasText: name });
+  await expect(steps).toHaveCount(4);
+  await expect(page.getByLabel('Feito')).toHaveCount(0);
+
+  await step('Crie a equipe').getByRole('button').click();
+  await page.getByRole('button', { name: 'Nova pessoa' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nome').fill('Rafael Costa');
+  await dialog.getByRole('button', { name: 'Recepção' }).click();
+  await dialog.getByRole('button', { name: 'Criar acesso' }).click();
+  await expect(dialog).toContainText('Usuário: rafael.costa');
+  await dialog.getByRole('button', { name: 'Fechar' }).click();
+  // Usuário repetido: o campo aparece para a pessoa trocar.
+  await page.getByRole('button', { name: 'Nova pessoa' }).click();
+  await dialog.getByLabel('Nome').fill('Rafael Costa');
+  await dialog.getByRole('button', { name: 'Criar acesso' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('já existe');
+  await expect(dialog.getByLabel('Usuário para entrar')).toHaveValue('rafael.costa');
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await dialog.getByRole('button', { name: 'Descartar' }).click();
+
+  const home = page.getByRole('button', { name: 'Exames', exact: true });
+  await home.click();
+  await step('Informe o WhatsApp da unidade').getByRole('button').click();
+  await page.getByRole('button', { name: /Unidade Centro/ }).click();
+  await dialog.getByLabel('WhatsApp para os tutores').fill('1155550100');
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('WhatsApp (11) 5555-0100')).toBeVisible();
+  await home.click();
+  await step('Imprima o cartaz').getByRole('button').click();
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeInViewport();
+  await page.getByRole('button', { name: 'Imprimir' }).click();
+  await home.click();
+  await expect(page.getByLabel('Feito')).toHaveCount(3);
+  await step('Registre o primeiro exame').getByRole('button').click();
+  await expect(dialog.getByRole('heading', { name: 'Registrar exame' })).toBeVisible();
+});
+
+test('no celular, os filtros ficam em um botão que diz o que está valendo', async ({ browser }) => {
+  const page = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'pt-BR' })).newPage();
+  await signIn(page, 'recepcao');
+  await page.getByRole('button', { name: 'Em andamento' }).click();
+  await expect(page.getByLabel('Unidade')).toBeHidden();
+  await page.getByRole('button', { name: 'Filtrar' }).click();
+  await page.getByLabel('Unidade').selectOption({ label: 'Unidade Norte' });
+  await page.getByLabel('Médico').selectOption({ label: 'Dra. Camila' });
+  await page.getByRole('button', { name: 'Filtro: Unidade Norte, Dra. Camila' }).click();
+  await expect(page.getByLabel('Unidade')).toBeHidden();
+  await page.getByRole('button', { name: 'Pendências' }).click();
+  await expect(page.getByRole('button', { name: 'Filtro: Unidade Norte', exact: true })).toBeVisible();
 });
 
 test('a administração cria o acesso de um médico, que troca a senha e só vê os próprios exames', async ({ page, browser }) => {
@@ -187,10 +246,14 @@ test('a administração cria o acesso de um médico, que troca a senha e só vê
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nome').fill('Dra. Elisa Prado');
   await dialog.getByLabel('Todas, inclusive as novas').check();
+  await expect(dialog.getByLabel('Senha provisória')).toHaveCount(0);
+  await dialog.getByLabel('WhatsApp (opcional)').fill('11955550902');
+  await dialog.getByRole('button', { name: 'Mudar' }).click();
   const login = await dialog.getByLabel('Usuário para entrar').inputValue();
   const temporary = await dialog.getByLabel('Senha provisória').inputValue();
   await dialog.getByRole('button', { name: 'Criar acesso' }).click();
   await expect(page.getByRole('dialog')).toContainText(login);
+  await expect(page.getByRole('link', { name: 'Enviar para Dra. Elisa Prado' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5511955550902\?text=/);
 
   const doctor = await (await browser.newContext({ locale: 'pt-BR' })).newPage();
   await signIn(doctor, login, temporary);

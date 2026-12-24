@@ -52,7 +52,8 @@ export interface ExamContact {
 }
 /** `lastContact` é o do tutor, sobre qualquer exame dele; `lastChase`, a última cobrança deste exame. */
 export interface ReceptionExam extends PanelExam { lastContact: ExamContact | null; lastChase: ExamContact | null }
-export interface Reception { today: string; exams: ReceptionExam[] }
+/** `phones`: WhatsApp de quem deve resultado, por `responsibleKey`. Só vem para quem cobra. */
+export interface Reception { today: string; exams: ReceptionExam[]; phones: Record<string, string> }
 /** Ficha do tutor. `contacts` vem do mais novo para o mais antigo. */
 export interface CustomerFile { id: string; version: number; name: string | null; phone: string; hasDocument: boolean; hasPassword: boolean; today: string; exams: PanelExam[]; contacts: ExamContact[] }
 
@@ -117,6 +118,8 @@ export interface PortalExam {
 export interface UnitSettings { id: string; name: string; phone: string | null; active: boolean }
 export interface PersonSettings {
   id: string; name: string; email: string; active: boolean; allUnits: boolean; unitIds: string[]; permissions: string[];
+  /** WhatsApp da pessoa, opcional. */
+  phone: string | null;
   /** Já entrou alguma vez. */
   signedIn: boolean;
 }

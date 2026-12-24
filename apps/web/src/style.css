@@ -68,6 +68,7 @@ label.organization { flex-direction: row; align-items: center; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
 .filters .search { flex: 1 1 240px; }
 .unit { flex: 0 1 200px; }
+.filter { display: none; }
 .with-icon { position: relative; }
 .with-icon svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
 .with-icon input:not([type=checkbox], [type=color]) { padding-left: 42px; }
@@ -273,6 +274,10 @@ select:disabled { opacity: .6; }
   .filters .chips { flex: 1 1 100%; }
   .filters .chips button { flex: 1; }
   .unit { flex: 1 1 calc(50% - 7px); }
+  .unit.closed { display: none; }
+  .filters .search { flex-basis: 170px; }
+  .filter { flex: 0 1 auto; min-height: 48px; display: inline-flex; border: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+  .filter.on { flex-grow: 1; justify-content: flex-start; border-color: var(--strong); background: var(--soft); color: var(--strong); }
   .filters .chips button { padding-inline: 8px; }
   .group .action { gap: 0 14px; }
   .group .action button { gap: 5px; padding-inline: 0; font-size: 15px; }

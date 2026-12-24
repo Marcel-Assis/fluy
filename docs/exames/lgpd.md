@@ -18,6 +18,7 @@ Modelo simplificado permitido a agentes de pequeno porte (Resolução CD/ANPD 2/
 | Entradas na página | tutor | segurança e saber se o resultado foi visto | legítimo interesse | clínica, em resumo | 1 ano |
 | Tentativas erradas de entrada | quem tentou | impedir adivinhação | legítimo interesse | ninguém: só o hash do número | 1 dia |
 | Nome, usuário ou e-mail, permissões, histórico de ações | equipe | acesso e auditoria | contrato e legítimo interesse | administração da clínica | enquanto a clínica usar o Fluy |
+| WhatsApp (opcional) | equipe | entregar o acesso e cobrar resultados | legítimo interesse | administração e quem cobra resultados atrasados | até a pessoa sair da equipe |
 
 A limpeza diária (`core.purge_expired`) aplica os prazos de 1 ano e de 1 dia. Exames nunca são apagados sozinhos.
 

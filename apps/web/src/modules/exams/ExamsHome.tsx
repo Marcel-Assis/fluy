@@ -1,7 +1,7 @@
 import type { ExamCommand, ExamSearch, Organization, Panel, PanelExam, Reception as ReceptionData } from '@fluy/contracts/api';
 import { urgency, type Urgency } from '@fluy/contracts/exams';
 import { formatPhone } from '@fluy/contracts/phone';
-import { CalendarDays, Check, Circle, CircleAlert, CircleCheck, Clock, Eye, Hourglass, ListTodo, Pencil, Plus, Search, StickyNote, Undo2, Upload, X, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Check, Circle, CircleAlert, CircleCheck, Clock, Eye, Hourglass, ListFilter, ListTodo, Pencil, Plus, Search, StickyNote, Undo2, Upload, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { ChangeExam, type Change } from './ChangeExam.tsx';
@@ -9,7 +9,7 @@ import { ChaseDialog } from './ChaseDialog.tsx';
 import { ContactDialog, type Conversation } from './ContactDialog.tsx';
 import { CustomerSheet } from './CustomerSheet.tsx';
 import { dayOf, dueText, greeting, scheduleText, shortDate, tutorName } from './format.ts';
-import { FirstSteps } from './FirstSteps.tsx';
+import { FirstSteps, type SetupScreen } from './FirstSteps.tsx';
 import { Reception, receptionTitle, sendText } from './Reception.tsx';
 import type { ChaseTask } from './reception.ts';
 import { RegisterExam } from './RegisterExam.tsx';
@@ -39,7 +39,7 @@ function Rows({ exams, whole = false, row }: { exams: PanelExam[]; whole?: boole
 /** Ainda falta enviar algo ao tutor: o resultado inteiro ou só o laudo. */
 const owed = (exam: PanelExam) => exam.stage === 'processing' || exam.reportPending;
 
-export function ExamsHome({ organization, onSignedOut, onConfigure }: { organization: Organization; onSignedOut: () => void; onConfigure: (tab: 'people' | 'exams') => void }) {
+export function ExamsHome({ organization, onSignedOut, onConfigure }: { organization: Organization; onSignedOut: () => void; onConfigure: (start: SetupScreen) => void }) {
   const [panel, setPanel] = useState<Panel>();
   // `error` é de leitura e some na próxima que der certo. `refused` é de uma ação e fica até a pessoa fechar ou agir de novo.
   const [error, setError] = useState('');
@@ -60,6 +60,7 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
   const [sending, setSending] = useState<PanelExam>();
   const [changing, setChanging] = useState<{ exam: PanelExam; start: Change }>();
   const [opened, setOpened] = useState<PanelExam>();
+  const [filtering, setFiltering] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState('');
   const can = (permission: string) => organization.permissions.includes(permission);
@@ -179,6 +180,9 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
   // Enquanto a resposta não chega, o resultado anterior continua na tela.
   const results = searching ? found : undefined;
   const filtered = !!(unitId || personKey);
+  const choosesUnit = organization.units.length > 1, choosesPerson = canFilterPerson && !receiving;
+  // No celular os filtros ficam recolhidos, e o botão diz quais estão valendo, para ninguém achar que faltam exames.
+  const filters = [choosesUnit && organization.units.find((unit) => unit.id === unitId)?.name, choosesPerson && people.find((item) => item.key === personKey)?.name].filter(Boolean).join(', ');
   // Só para quem administra, até sair o primeiro exame.
   const starting = can('core.manage') && !panel.exams.length && (!panel.types.length || !people.length || panel.types.every((type) => !type.uses));
   // Com uma pessoa só na lista, o nome dela em todas as linhas não diz nada.
@@ -213,19 +217,20 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
         </div>
         {can('exams.register') && organization.units.length > 0 && <button className="primary large" onClick={() => { setNotice(''); setRegistering(true); }}><Plus />Registrar exame</button>}
       </div>
-      {starting && <FirstSteps panel={panel} onConfigure={onConfigure} />}
+      {starting && <FirstSteps organization={organization} panel={panel} onConfigure={onConfigure} onRegister={() => { setNotice(''); setRegistering(true); }} />}
       <div className="filters">
         <label className="search">Buscar<span className="with-icon"><Search /><input type="search" placeholder="Pet, tutor ou celular" value={search} onChange={(event) => setSearch(event.target.value)} /></span></label>
-        {organization.units.length > 1 && (
-          <label className="unit">Unidade
+        {(choosesUnit || choosesPerson) && <button type="button" className={`filter${filters ? ' on' : ''}`} disabled={searching} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}><ListFilter />{filters ? `Filtro: ${filters}` : 'Filtrar'}</button>}
+        {choosesUnit && (
+          <label className={`unit${filtering ? '' : ' closed'}`}>Unidade
             <select value={unitId} disabled={searching} onChange={(event) => setUnitId(event.target.value)}>
               <option value="">Todas</option>
               {organization.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
             </select>
           </label>
         )}
-        {canFilterPerson && !receiving && (
-          <label className="unit">{panel.laboratories.length ? 'Médico ou laboratório' : 'Médico'}
+        {choosesPerson && (
+          <label className={`unit${filtering ? '' : ' closed'}`}>{panel.laboratories.length ? 'Médico ou laboratório' : 'Médico'}
             <select value={personKey} disabled={searching} onChange={(event) => setPerson(event.target.value)}>
               <option value="">Todos</option>
               {people.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
