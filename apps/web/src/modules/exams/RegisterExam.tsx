@@ -1,8 +1,8 @@
 import type { ExamCategory, KnownCustomer, Organization, Panel, RegisterInput } from '@fluy/contracts/api';
 import { formatCpf, normalizeCpf } from '@fluy/contracts/document';
 import { formatPhone, normalizePhone } from '@fluy/contracts/phone';
-import { CalendarDays, Check, ChevronLeft, CircleCheck, Search } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CalendarDays, Check, ChevronLeft, CircleCheck, Plus, Search, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
 import { useFields } from '../../fields.tsx';
@@ -24,25 +24,54 @@ interface Props {
 const another = 'another';
 const fewTypes = 8;
 const frequentTypes = 6;
+const fewPeople = 6;
 
-/** Com muitos tipos: os mais usados, a busca e as categorias. Os escolhidos ficam sempre à vista. */
+interface Person { key: string; name: string }
+
+/** Com muitos tipos: os mais usados, a busca e as categorias. Escolhido um exame, a lista se fecha até a pessoa pedir outro. */
 function TypeChoice({ types, chosen, onChange }: { types: Panel['types']; chosen: string[]; onChange: (chosen: string[]) => void }) {
   const [term, setTerm] = useState('');
   const [category, setCategory] = useState<ExamCategory>();
+  const [adding, setAdding] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
   const many = types.length > fewTypes;
   const used = types.filter((type) => type.uses).sort((a, b) => b.uses - a.uses).slice(0, frequentTypes);
   const groups = byCategory(types);
   const open = groups.find((item) => item.id === category);
   const wanted = !!term.trim();
   const listed = !many ? types : wanted ? searchTypes(types, term).slice(0, fewTypes) : open ? open.items : used;
-  const toggle = (id: string) => { onChange(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id]); setTerm(''); };
+  const closed = many && chosen.length > 0 && !adding;
+  // O botão tocado some quando a lista se fecha ou se abre; o foco segue para o que ficou no lugar.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    (closed ? more : list).current?.focus();
+  }, [closed, chosen]);
+  const toggle = (id: string) => {
+    const removing = chosen.includes(id);
+    onChange(removing ? chosen.filter((item) => item !== id) : [...chosen, id]);
+    setTerm('');
+    if (!many || (removing && !closed)) return;
+    moved.current = true;
+    setAdding(false);
+    setCategory(undefined);
+  };
   const show = (next?: ExamCategory) => { setCategory(next); list.current?.focus(); };
   const chip = (type: Panel['types'][number]) => {
     const on = chosen.includes(type.id);
     return <button key={type.id} type="button" aria-pressed={on} onClick={() => toggle(type.id)}>{on && <Check />}{type.name}</button>;
   };
   if (!many) return <div className="chips">{types.map(chip)}</div>;
+  if (closed) {
+    return (
+      <div className="chips" role="group" aria-label="Exames escolhidos">
+        {types.filter((type) => chosen.includes(type.id)).map((type) => <button key={type.id} type="button" aria-pressed aria-label={`Tirar ${type.name}`} onClick={() => toggle(type.id)}>{type.name}<X /></button>)}
+        <button ref={more} type="button" className="add" onClick={() => { moved.current = true; setAdding(true); }}><Plus />Adicionar outro exame</button>
+      </div>
+    );
+  }
   const apart = types.filter((type) => chosen.includes(type.id) && !listed.includes(type));
   return (
     <>
@@ -66,6 +95,27 @@ function TypeChoice({ types, chosen, onChange }: { types: Panel['types']; chosen
   );
 }
 
+/** Quem fez ou vai enviar: botões para poucos nomes, lista para muitos. */
+function PersonChoice({ label, people, value, onChange, mark, note }: { label: string; people: Person[]; value: string; onChange: (key: string) => void; mark: object; note: ReactNode }) {
+  if (people.length > fewPeople) {
+    return (
+      <label>{label}
+        <select {...mark} value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">Escolha</option>
+          {people.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
+        </select>
+        {note}
+      </label>
+    );
+  }
+  return (
+    <fieldset {...mark}><legend>{label}</legend>
+      <div className="chips">{people.map((item) => <button key={item.key} type="button" aria-pressed={value === item.key} onClick={() => onChange(item.key)}>{value === item.key && <Check />}{item.name}</button>)}</div>
+      {note}
+    </fieldset>
+  );
+}
+
 export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose, onRegistered }: Props) {
   const request = useRef({ body: '', key: '' });
   const [unit, setUnit] = useState(() => {
@@ -82,9 +132,10 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
   /** Cadastros com o CPF digitado e outro WhatsApp. */
   const [sameCpf, setSameCpf] = useState<{ cpf: string; found: KnownCustomer[] }>();
   const [types, setTypes] = useState<string[]>(() => (panel.types.length === 1 ? [panel.types[0]!.id] : []));
+  const people: Person[] = [...panel.professionals.map((item) => ({ key: `professional:${item.id}`, name: item.name })), ...panel.laboratories.map((item) => ({ key: `laboratory:${item.id}`, name: item.name }))];
   const [responsible, setResponsible] = useState(() => {
     const mine = panel.professionals.find((item) => item.mine);
-    return mine ? `professional:${mine.id}` : '';
+    return mine ? `professional:${mine.id}` : people.length === 1 ? people[0]!.key : '';
   });
   const [otherSender, setOtherSender] = useState(false);
   const [sender, setSender] = useState('');
@@ -216,14 +267,6 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
     }
   }
 
-  const people = (
-    <>
-      <option value="">Escolha</option>
-      {panel.professionals.map((item) => <option key={item.id} value={`professional:${item.id}`}>{item.name}</option>)}
-      {panel.laboratories.map((item) => <option key={item.id} value={`laboratory:${item.id}`}>{item.name}</option>)}
-    </>
-  );
-
   return (
     <Dialog title="Registrar exame" dirty={!!(phone || petName || cpf || (types.length && panel.types.length > 1) || otherSender || !performed)} busy={busy} question="Descartar este registro?" onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate>
@@ -240,7 +283,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
           <PhoneInput {...mark('phone')} autoComplete="off" value={phone} onChange={setPhone} />
           {note('phone')}
         </label>
-        <div role="status" className="hint">
+        <div role="status" className="hint found">
           {customers?.length === 0 && 'Primeiro exame deste celular.'}
           {customers?.length === 1 && (customers[0]!.name ? `${customers[0]!.name}, já com cadastro.` : 'Celular já cadastrado.')}
           {customers && customers.length > 1 && 'Há mais de um cadastro com este celular.'}
@@ -257,7 +300,7 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
           <>
             <label>CPF do tutor
               <input {...mark('cpf')} inputMode="numeric" placeholder="000.000.000-00" autoComplete="off" value={cpf} onChange={(event) => { setCpf(formatCpf(event.target.value)); setWithoutCpf(false); }} />
-              <span className="hint">O tutor usa o WhatsApp e o CPF no primeiro acesso ao site.</span>
+              <span className="hint">O tutor usa no primeiro acesso ao site.</span>
               {note('cpf')}
             </label>
             {!cpf && (withoutCpf || note('cpf')) && <label className="check"><input type="checkbox" checked={withoutCpf} onChange={(event) => setWithoutCpf(event.target.checked)} />Registrar sem o CPF desta vez</label>}
@@ -297,21 +340,15 @@ export function RegisterExam({ organization, panel, unitId, onSignedOut, onClose
         {!performed && <label>Data marcada<input {...mark('scheduled')} type="date" value={scheduledOn} min={panel.today} onChange={(event) => setScheduledOn(event.target.value)} />{note('scheduled')}</label>}
         {more && performed && <label>Data do exame<input {...mark('day')} type="date" value={performedOn} max={panel.today} onChange={(event) => setPerformedOn(event.target.value)} />{note('day')}</label>}
         {(askResponsible || more) && (
-          <label>{performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'}
-            <select {...mark('responsible')} value={responsible} onChange={(event) => setResponsible(event.target.value)}>{people}</select>
-            {note('responsible')}
-          </label>
+          <PersonChoice label={performed ? 'Quem fez o exame' : 'Quem vai cuidar do exame'} people={people} value={responsible} onChange={setResponsible} mark={mark('responsible')} note={note('responsible')} />
         )}
         {more && performed && <label className="check"><input type="checkbox" checked={otherSender} onChange={(event) => setOtherSender(event.target.checked)} />Outra pessoa vai enviar o resultado</label>}
         {performed && otherSender && (
-          <label>Quem vai enviar o resultado
-            <select {...mark('sender')} value={sender} onChange={(event) => setSender(event.target.value)}>{people}</select>
-            {note('sender')}
-          </label>
+          <PersonChoice label="Quem vai enviar o resultado" people={people} value={sender} onChange={setSender} mark={mark('sender')} note={note('sender')} />
         )}
         {!more && (performed || !askResponsible) && (
           <div className="defaults">
-            <p className="hint">{[performed ? 'Feito hoje' : 'Responsável:', !askResponsible && `${performed ? 'por ' : ''}${panel.professionals.find((item) => `professional:${item.id}` === responsible)?.name}`].filter(Boolean).join(' ')}{!askUnit && organization.units.length > 1 && `, ${organization.units.find((item) => item.id === unit)?.name}`}.</p>
+            <p className="hint">{[performed ? 'Feito hoje' : 'Responsável:', !askResponsible && `${performed ? 'por ' : ''}${people.find((item) => item.key === responsible)?.name}`].filter(Boolean).join(' ')}{!askUnit && organization.units.length > 1 && `, ${organization.units.find((item) => item.id === unit)?.name}`}.</p>
             <button type="button" className="link" onClick={() => setMore(true)}>Mudar</button>
           </div>
         )}

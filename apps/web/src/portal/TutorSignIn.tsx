@@ -112,7 +112,7 @@ export function TutorSignIn({ onEnter }: { onEnter: (entry: PortalEntry) => void
       {first ? (
         <label key="cpf">Seu CPF<input {...mark('secret')} name="document" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" onPaste={paste} value={secret} onChange={(event) => setSecret(formatCpf(event.target.value))} /><span className="hint">O mesmo que você informou à clínica. Em seguida, você cria a sua senha.</span>{note('secret')}</label>
       ) : (
-        <label key="password">Sua senha<input {...mark('secret')} name="password" inputMode="numeric" autoComplete="off" maxLength={6} onPaste={paste} value={secret} onChange={(event) => setSecret(event.target.value.replace(/\D/g, ''))} /><span className="hint">Os 6 números que você criou. Se a clínica passou um código, use o código.</span>{note('secret')}</label>
+        <label key="password">Sua senha<input {...mark('secret')} name="password" inputMode="numeric" autoComplete="off" maxLength={6} onPaste={paste} value={secret} onChange={(event) => setSecret(event.target.value.replace(/\D/g, ''))} /><span className="hint">Os 6 números que você criou no primeiro acesso.</span>{note('secret')}</label>
       )}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}><LogIn />{busy ? 'Entrando' : 'Ver exames'}</button>

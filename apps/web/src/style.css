@@ -77,6 +77,7 @@ label.organization { flex-direction: row; align-items: center; }
 .deadline small { display: block; font-size: 15px; font-weight: 400; }
 .chips button { border: 1px solid var(--line); overflow-wrap: anywhere; }
 .chips button[aria-pressed=true] { border-color: var(--strong); background: var(--soft); color: var(--strong); }
+.chips button.add { padding-inline: 10px; border-color: transparent; color: var(--strong); }
 .filters .chips { flex-wrap: nowrap; gap: 0; }
 .filters .chips button { min-height: 48px; border-radius: 0; margin-left: -1px; }
 .filters .chips button:first-child { border-radius: 10px 0 0 10px; }
@@ -103,6 +104,7 @@ h2 { display: flex; align-items: center; gap: 8px; }
 .register h1 { font-size: 27px; }
 .register .large { min-height: 50px; }
 .register .hint:empty { display: none; }
+.register .found { margin-top: -10px; }
 .content form { display: flex; flex-direction: column; gap: 18px; }
 .expired { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; color: inherit; }
 .text { white-space: pre-line; overflow-wrap: anywhere; }
@@ -143,7 +145,8 @@ summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 
 .pet-exams ul { display: flex; flex-direction: column; gap: 12px; }
 .exam-card { padding: 18px; border: 1px solid var(--line); border-radius: 16px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
 .exam-card > div { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
-.exam-card > button { flex: 1 1 100%; }
+.exam-card > button, .exam-card > .actions { flex: 1 1 100%; }
+.exam-card > .actions .link { align-self: center; }
 .exam-card h3 { margin: 0; font-size: 19px; font-weight: 600; }
 .exam-card .situation { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .exam-card.ready .situation { color: var(--strong); font-weight: 600; }
@@ -255,7 +258,7 @@ select:disabled { opacity: .6; }
 .history li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .history span { color: var(--muted); font-size: 15px; }
 
-@media (min-width: 640px) { .exam-card > button { flex: none; align-self: center; } }
+@media (min-width: 640px) { .exam-card > button, .exam-card > .actions { flex: none; align-self: center; } }
 @media (max-width: 1100px) {
   .group li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
   .group .due { text-align: right; grid-column: 2; grid-row: 1; }

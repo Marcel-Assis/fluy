@@ -1,5 +1,5 @@
 import type { PortalContacts, PortalExam, PortalHome } from '@fluy/contracts/api';
-import { CalendarDays, CalendarPlus, ChevronLeft, CircleCheck, FileText, Hourglass, Images, Info, LogOut, MessageCircle, PawPrint, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ChevronLeft, CircleCheck, FileText, Hourglass, Images, Info, LogOut, MessageCircle, PawPrint, Share2, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, messageOf } from '../../api.ts';
 import { applyBrand } from '../../brand.ts';
@@ -8,8 +8,8 @@ import { suggestedPrivacy } from '../../privacy.ts';
 import { forget, remember, remembered } from '../../remember.ts';
 import { longDate, shortDate } from './format.ts';
 import { whatsappLink } from './message.ts';
-import { inOrder, isNew, ongoing } from './portalOrder.ts';
-import { TutorResult } from './TutorResult.tsx';
+import { inOrder, isNew, ongoing, onlyReport } from './portalOrder.ts';
+import { fileUrl, TutorResult } from './TutorResult.tsx';
 
 /** Exames de outros anos mostram o ano. */
 const dated = (date: string, today: string) => (date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : `${shortDate(date)}/${date.slice(0, 4)}`);
@@ -60,7 +60,7 @@ function question(exam: PortalExam, today: string): string {
     : `Olá! Quero falar sobre ${which}.`;
 }
 
-function ExamCard({ exam, today, onOpen }: { exam: PortalExam; today: string; onOpen: (id: string) => void }) {
+function ExamCard({ exam, today, onOpen, onSeen }: { exam: PortalExam; today: string; onOpen: (id: string) => void; onSeen: () => void }) {
   const { icon: Icon, label, date, detail } = situation(exam, today);
   const fresh = isNew(exam);
   return (
@@ -74,7 +74,12 @@ function ExamCard({ exam, today, onOpen }: { exam: PortalExam; today: string; on
         {detail && <p>{detail}</p>}
         {exam.revised && <p className="notice info"><Info />{exam.report_id ? 'A clínica corrigiu este resultado. Use este no lugar do que você viu antes.' : 'A clínica retirou o resultado anterior para corrigir. Não use o que você viu antes. O novo aparece aqui.'}</p>}
       </div>
-      {exam.report_id && <button className={fresh ? 'primary' : 'secondary'} onClick={() => onOpen(exam.id)}><FileText />{exam.has_report === false ? 'Ver imagens' : 'Ver resultado'}</button>}
+      {exam.report_id && onlyReport(exam) ? (
+        <div className="actions">
+          <a className={`button ${fresh ? 'primary' : 'secondary'}`} href={fileUrl(exam.report_id)} target="_blank" rel="noreferrer" onClick={onSeen}><FileText />Abrir resultado</a>
+          <button className="link" onClick={() => onOpen(exam.id)}><Share2 />Baixar ou enviar</button>
+        </div>
+      ) : exam.report_id && <button className={fresh ? 'primary' : 'secondary'} onClick={() => onOpen(exam.id)}><FileText />{exam.has_report === false ? 'Ver imagens' : 'Ver resultado'}</button>}
     </li>
   );
 }
@@ -82,13 +87,13 @@ function ExamCard({ exam, today, onOpen }: { exam: PortalExam; today: string; on
 const preview = 6;
 
 /** Todos os exames de um pet. Os mais antigos ficam atrás de um botão. */
-function PetExams({ pet, exams, today, onOpen }: { pet?: string; exams: PortalExam[]; today: string; onOpen: (id: string) => void }) {
+function PetExams({ pet, exams, today, onOpen, onSeen }: { pet?: string; exams: PortalExam[]; today: string; onOpen: (id: string) => void; onSeen: () => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? exams : exams.filter((exam, index) => index < preview || isNew(exam) || ongoing(exam));
   return (
     <section className="pet-exams">
       {pet && <h2><PawPrint />{pet}</h2>}
-      <ul>{shown.map((exam) => <ExamCard key={exam.id} exam={exam} today={today} onOpen={onOpen} />)}</ul>
+      <ul>{shown.map((exam) => <ExamCard key={exam.id} exam={exam} today={today} onOpen={onOpen} onSeen={onSeen} />)}</ul>
       {shown.length < exams.length && <button className="link" onClick={() => setAll(true)}>Ver os exames mais antigos ({exams.length - shown.length})</button>}
     </section>
   );
@@ -144,6 +149,8 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
     history.pushState({ exam: id }, '');
     setOpened(id);
   }
+  // O laudo abre em outra aba. Voltar para cá já atualiza; isto cobre o aparelho que só baixa o arquivo.
+  const seen = () => { setTimeout(() => void load(), 3000); };
   async function leave() {
     try {
       await api('DELETE', '/api/portal/session');
@@ -179,7 +186,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
           <>
             <div><h1>{pets.length === 1 ? `Exames de ${pets[0]}` : 'Exames dos seus pets'}</h1><p>{summary(exams, home.today)}</p></div>
             {reminder && !exams.some(isNew) && <a className="button secondary" href={`/api/portal/reminder?date=${reminder}`}><CalendarPlus />Lembrar em {shortDate(reminder)} na minha agenda</a>}
-            {pets.map((pet) => <PetExams key={pet} {...(pets.length > 1 && { pet })} exams={exams.filter((exam) => exam.pet === pet)} today={home.today} onOpen={open} />)}
+            {pets.map((pet) => <PetExams key={pet} {...(pets.length > 1 && { pet })} exams={exams.filter((exam) => exam.pet === pet)} today={home.today} onOpen={open} onSeen={seen} />)}
           </>
         )}
       {contacts.map(([phone, unit]) => <ClinicContact key={phone} phone={phone} {...(contacts.length > 1 && { unit })} message={messageTo(phone)} />)}
