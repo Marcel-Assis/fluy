@@ -93,7 +93,7 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - “Tutor abriu” passa a valer por resultado (`exams.result_openings`): conta quando o laudo ou uma imagem daquele exame é carregada, não quando a página abre.
 - Resultados ainda não abertos ficam em destaque, os outros exames ficam separados por pet, e o tutor é avisado de resultado corrigido ou retirado e de previsão alterada. O motivo escrito pela equipe não aparece para ele.
 - Na entrada, dá para colar a mensagem inteira da clínica. O botão da clínica abre o WhatsApp já com o assunto.
-- A página já aceita `message` e `has_report`, que vêm da etapa do fluxo do médico.
+- A página já aceita `message`, `has_report` e `report_pending`, que vêm da etapa do fluxo do médico.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
 
 ## Aguardam o fundador

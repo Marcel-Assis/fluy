@@ -57,7 +57,10 @@ language sql stable security definer set search_path = '' as $$
     'opened', exists (select 1 from exams.report_versions r join exams.result_openings o on o.organization_id = r.organization_id and o.report_version_id = r.id
       where r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'),
     'revised', exists (select 1 from exams.report_versions r join exams.result_openings o on o.organization_id = r.organization_id and o.report_version_id = r.id
-      where r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'withdrawn'),
+      where r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'withdrawn'
+      -- O laudo que chega depois das imagens completa o resultado, não corrige.
+      and not (e.stage = 'published' and exists (select 1 from core.audit_events a where a.organization_id = e.organization_id and a.entity_type = 'exam' and a.entity_id = e.id
+        and a.metadata->>'report_version_id' = r.id::text and a.metadata->>'pending' = 'true'))),
     'first_due_on', case when e.original_due_on <> e.due_on then e.original_due_on end)), '{}')
   from core.session_customer(p_session_hash) s
   join exams.exams e on e.organization_id = s.organization_id and e.customer_id = s.customer_id and e.stage <> 'cancelled'

@@ -39,6 +39,7 @@ export function lastClinic(): Pick<PortalContacts, 'organization' | 'contacts'> 
 
 /** Situação na lista de exames do pet. */
 function status(exam: PortalExam, today: string): [string, LucideIcon] {
+  if (exam.report_pending) return ['Falta o laudo', Hourglass];
   if (exam.report_id) return ['Pronto', CircleCheck];
   if (exam.stage !== 'requested') return ['Em andamento', Hourglass];
   return [exam.scheduled_on && exam.scheduled_on >= today ? `Marcado para ${shortDate(exam.scheduled_on)}` : 'Ainda não feito', CalendarDays];
@@ -52,7 +53,7 @@ export function ClinicContact({ phone, unit, message }: { phone: string; unit?: 
 /** Mensagem que já diz de qual exame a pessoa quer falar. */
 function question(exam: PortalExam, today: string): string {
   const which = `o exame ${exam.type} de ${exam.pet}`;
-  return !exam.report_id && exam.due_on && exam.due_on < today
+  return (!exam.report_id || exam.report_pending) && exam.due_on && exam.due_on < today
     ? `Olá! O resultado d${which} estava previsto para ${shortDate(exam.due_on)}. Vocês têm uma nova previsão?`
     : `Olá! Quero falar sobre ${which}.`;
 }
@@ -125,7 +126,7 @@ function ExamList({ title, exams, today, onOpen }: { title: string; exams: Porta
             <li key={item.id}>
               <button onClick={() => onOpen(item.id)}>
                 <span><strong>{item.type}</strong>{item.performed_on ? `Feito em ${dated(item.performed_on, today)}` : `Pedido em ${dated(item.requested_on, today)}`}</span>
-                <span className={item.report_id ? 'ready' : 'muted'}><Icon />{label}<ChevronRight /></span>
+                <span className={item.report_id && !item.report_pending ? 'ready' : 'muted'}><Icon />{label}<ChevronRight /></span>
               </button>
             </li>
           );
@@ -199,7 +200,7 @@ export function PortalExams({ onSignedOut }: { onSignedOut: () => void }) {
       <p className="muted">{home.organization}</p>
       {error && <p className="error" role="alert">{error}</p>}
       {!main ? <h1>Nenhum exame por aqui ainda</h1>
-        : main.report_id ? <TutorResult key={main.id} exam={main} onSignedOut={onSignedOut} onFailed={load} /> : <Ongoing exam={main} today={home.today} />}
+        : main.report_id ? <TutorResult key={main.id} exam={main} today={home.today} onSignedOut={onSignedOut} onFailed={load} /> : <Ongoing exam={main} today={home.today} />}
       {main?.unit_phone && <ClinicContact phone={main.unit_phone} message={question(main, home.today)} />}
       {fresh.length > 0 && <FreshResults exams={fresh} onOpen={open} />}
       {pets.map((pet) => <ExamList key={pet} title={pet === main?.pet ? `Outros exames de ${pet}` : `Exames de ${pet}`} exams={rest.filter((item) => item.pet === pet)} today={home.today} onOpen={open} />)}

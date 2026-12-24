@@ -94,13 +94,14 @@ function Viewer({ ids, start, pet, onClose, onSignedOut, onFailed }: { ids: stri
 }
 
 /** Resultado pronto. As imagens só são baixadas quando chegam perto da tela, para não gastar os dados do celular. */
-export function TutorResult({ exam, onSignedOut, onFailed }: { exam: PortalExam; onSignedOut: () => void; onFailed: () => void }) {
+export function TutorResult({ exam, today, onSignedOut, onFailed }: { exam: PortalExam; today: string; onSignedOut: () => void; onFailed: () => void }) {
   const [viewing, setViewing] = useState<number>();
   const total = exam.image_ids.length;
   return (
     <>
-      <div><CircleCheck className="done" /><h1>O resultado de {exam.pet} está pronto</h1><p className="muted">{exam.type}{exam.performed_on && `, exame feito em ${longDate(exam.performed_on)}`}</p></div>
+      <div><CircleCheck className="done" /><h1>{exam.report_pending ? `As imagens de ${exam.pet} estão prontas` : `O resultado de ${exam.pet} está pronto`}</h1><p className="muted">{exam.type}{exam.performed_on && `, exame feito em ${longDate(exam.performed_on)}`}</p></div>
       {exam.revised && <p className="notice info"><Info />A clínica corrigiu este resultado. Use este no lugar do que você viu antes.</p>}
+      {exam.report_pending && <p>O laudo ainda vai ser enviado{exam.due_on && exam.due_on >= today && `, com previsão para ${longDate(exam.due_on)}`}.</p>}
       {exam.message && <section className="clinic-note"><h2>Recado da clínica</h2><p className="text">{exam.message}</p></section>}
       {exam.has_report !== false && (
         <div className="stack">

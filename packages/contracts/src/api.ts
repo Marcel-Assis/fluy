@@ -61,6 +61,8 @@ export interface PortalExam {
   message?: string | null;
   /** Falso quando o resultado tem só imagens. */
   has_report?: boolean;
+  /** As imagens saíram, e o laudo ainda vem. */
+  report_pending?: boolean;
   /** Já abriu o resultado que está no ar. */
   opened?: boolean;
   /** Abriu um resultado que a clínica depois retirou ou trocou. */
