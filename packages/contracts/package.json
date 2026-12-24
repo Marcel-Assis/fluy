@@ -8,6 +8,7 @@
     "./exams": "./src/exams.ts",
     "./brand": "./src/brand.ts",
     "./api": "./src/api.ts",
+    "./login": "./src/login.ts",
     "./permissions": "./src/permissions.ts"
   }
 }

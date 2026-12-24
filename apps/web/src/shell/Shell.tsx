@@ -1,11 +1,12 @@
 import type { Session } from '@fluy/contracts/api';
-import { ClipboardList, LogOut, Settings as SettingsIcon } from 'lucide-react';
+import { ClipboardList, LogOut, Settings as SettingsIcon, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, messageOf } from '../api.ts';
 import { applyBrand } from '../brand.ts';
 import { useBack } from '../Dialog.tsx';
 import { ExamsHome } from '../modules/exams/ExamsHome.tsx';
 import { beforeLeaving } from '../unsaved.tsx';
+import { Account, FirstPassword } from './Account.tsx';
 import { Settings, type SettingsTab } from './Settings.tsx';
 import { SignIn } from './SignIn.tsx';
 
@@ -27,6 +28,7 @@ export function Shell() {
   const [expired, setExpired] = useState(false);
   const [selected, setSelected] = useState('');
   const [configuring, setConfiguring] = useState<SettingsTab>();
+  const [account, setAccount] = useState(false);
   const [error, setError] = useState('');
 
   // Com a tela aberta, só pede para entrar de novo; o que estava preenchido fica na memória da página.
@@ -48,6 +50,7 @@ export function Shell() {
     if (next.user !== session?.user) {
       setSelected('');
       setConfiguring(undefined);
+      setAccount(false);
     }
     setSession(next);
     setExpired(false);
@@ -67,8 +70,9 @@ export function Shell() {
   if (!session) {
     return <main className="sign-in">{error ? <><p role="alert">{error}</p><button className="primary" onClick={load}>Tentar de novo</button></> : <p>Carregando</p>}</main>;
   }
+  if (session.mustChangePassword) return <FirstPassword session={session} onDone={load} onSignOut={signOut} onSignedOut={() => setSession(null)} />;
   if (!organization) {
-    return <main className="sign-in"><h1>Sem acesso</h1><p>Sua conta ainda não foi ligada a uma clínica.</p><button className="primary" onClick={signOut}>Sair</button></main>;
+    return <main className="sign-in"><h1>Sem acesso</h1><p>Sua conta não tem acesso a nenhuma clínica. Fale com quem administra a sua.</p><button className="primary" onClick={signOut}>Sair</button></main>;
   }
   const manages = organization.permissions.includes('core.manage');
   return (
@@ -88,14 +92,16 @@ export function Shell() {
             <button aria-current={configuring ? 'page' : undefined} onClick={() => setConfiguring((now) => now ?? 'people')}><SettingsIcon /><span>Configurações</span></button>
           </nav>
         )}
+        <button className="sign-out" onClick={() => setAccount(true)}><UserRound />Conta</button>
         <button className="sign-out" onClick={() => beforeLeaving(() => void signOut())}><LogOut />Sair</button>
       </header>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
         {configuring && manages
-          ? <Settings key={organization.id} start={configuring} organizationId={organization.id} onChanged={load} onSignedOut={signedOut} />
+          ? <Settings key={organization.id} start={configuring} user={session.user} organizationId={organization.id} onChanged={load} onSignedOut={signedOut} />
           : <ExamsHome key={organization.id} organization={organization} onSignedOut={signedOut} onConfigure={setConfiguring} />}
       </main>
+      {account && <Account session={session} person={organization.person} onClose={() => setAccount(false)} onSignedOut={signedOut} />}
       {expired && <Expired onSignIn={signIn} />}
     </div>
   );
