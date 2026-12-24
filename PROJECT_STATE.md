@@ -95,7 +95,18 @@ A equipe vê quando o tutor abriu a página depois da publicação.
 - Limite conhecido: quem entra só com usuário não recebe o aviso diário nem recupera a senha por e-mail; pede uma nova à administração.
 - Testes locais em 24/12/2026: `npm run check` (25 de 25), `npm run test:db` (42 de 42) e o percurso no Chrome em 1280 e 390 pixels. As contas foram testadas com login de mentira, não com o Supabase real. Falta aplicar no banco de teste, com ok do fundador e antes de publicar: `20261224130000_team_accounts`.
 
-## Etapa 11 — fluxo do médico
+## Etapa 11 — acesso do tutor
+- Pedido do fundador em 24/12/2026: cobrir as nuances do acesso do tutor, tendo os concorrentes como guia. Referências lidas em 24/12/2026, só nas páginas públicas: [VetSoft](https://www.vetsoft.com.br/area-tutor), [SimplesVet](https://suporte.simples.vet/pt-BR/articles/741798-quais-informacoes-meus-clientes-poderao-visualizar-no-portal-simplespet), [Vello](https://software.idexx.com/vello), [Instinct](https://instinct.vet/blog/instinct-portal-introduction/) e [Diagno Prime](https://diagnoprime.com.br/exames-online). Nenhum produto foi testado.
+- O laudo abre direto do servidor, com nome de arquivo, e as imagens só são baixadas quando chegam perto da tela. Antes, tudo era baixado inteiro ao abrir a página.
+- “Enviar laudo a outra pessoa” usa o compartilhamento do aparelho e manda só o arquivo, sem dar acesso aos outros exames. Só aparece onde o navegador permite.
+- Imagens em tela cheia, com ampliar, baixar e enviar.
+- “Tutor abriu” passa a valer por resultado (`exams.result_openings`): conta quando o laudo ou uma imagem daquele exame é carregada, não quando a página abre.
+- Resultados ainda não abertos ficam em destaque, os outros exames ficam separados por pet, e o tutor é avisado de resultado corrigido ou retirado e de previsão alterada. O motivo escrito pela equipe não aparece para ele.
+- Na entrada, dá para colar a mensagem inteira da clínica. O botão da clínica abre o WhatsApp já com o assunto.
+- A página já aceita `message`, `has_report` e `report_pending`, que vêm da etapa do fluxo do médico.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (40 de 40) e o percurso no Chrome em 390 pixels, com o compartilhamento simulado. Não testados: iPhone, Android e Safari reais. Aplicar `20261224170000_tutor_access` no banco antes de publicar a API.
+
+## Etapa 12 — fluxo do médico
 Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do médico.
 - Depois de registrar um exame feito, ou de tocar em “Já foi feito”, o aviso oferece “Enviar resultado”.
 - O resultado pode ter só imagens. A pessoa diz se o laudo vem depois ou se o exame não tem laudo. Com laudo pendente (`exams.report_pending`), o exame segue na lista e no aviso diário, com o mesmo prazo.
@@ -104,7 +115,7 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Recado ao tutor (até 500 letras), mostrado junto do resultado.
 - Anotação da equipe (`exams.note`), que o tutor não vê. Pode acompanhar mudança de prazo ou de responsável e sai da lista quando o resultado fica completo.
 - Exame passado por um colega mostra quem passou. O histórico do exame aparece em “Alterar” e em “Ver resultado”.
-- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (45 testes, já com as contas da equipe) e o percurso no Chrome em 1280, 390 e 320 pixels. Não testado em celular real nem no Safari. Falta aplicar no banco de teste, antes de publicar: `20261224150000_doctor_flow`.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (suíte completa, já com as contas da equipe e o acesso do tutor) e o percurso no Chrome em 1280, 390 e 320 pixels. Não testado em celular real nem no Safari. Falta aplicar no banco de teste, antes de publicar: `20261224150000_doctor_flow`.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).

@@ -81,6 +81,12 @@ export interface PortalExam {
   message: string | null;
   id: string; pet: string; unit: string; unit_phone: string | null; type: string; stage: Exclude<ExamStage, 'cancelled'>; requested_on: string; scheduled_on: string | null; performed_on: string | null;
   due_on: string | null; published_at: string | null; report_id: string | null; image_ids: string[];
+  /** Já abriu o resultado que está no ar. */
+  opened?: boolean;
+  /** Abriu um resultado que a clínica depois retirou ou trocou. */
+  revised?: boolean;
+  /** Primeira previsão, quando ela mudou. */
+  first_due_on?: string | null;
 }
 export interface UnitSettings { id: string; name: string; phone: string | null; active: boolean }
 export interface PersonSettings {

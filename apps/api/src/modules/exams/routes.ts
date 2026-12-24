@@ -1,4 +1,4 @@
-import type { ExamSearch, KnownCustomer, Panel, TutorAccess } from '@fluy/contracts/api';
+import type { ExamSearch, KnownCustomer, Panel, PortalHome, TutorAccess } from '@fluy/contracts/api';
 import { normalizePhone } from '@fluy/contracts/phone';
 import { receiveFile, type FileStore, type Upload } from '../../core/files.ts';
 import { readJson, Refusal } from '../../core/http.ts';
@@ -55,6 +55,8 @@ async function fileResponse(files: FileStore, file?: Record<string, unknown>): P
   if (!body) throw new Refusal(404, 'Arquivo não encontrado.');
   return new Response(body, { headers: { 'content-type': file!.media_type as string, 'content-disposition': 'attachment', 'cache-control': 'no-store' } });
 }
+
+const extensions: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 const query = (request: Request, name: string) => new URL(request.url).searchParams.get(name);
 
@@ -162,10 +164,21 @@ export const examRoutes: readonly Route[] = [
     await db.query('select core.change_customer_phone($1, $2, $3)', [rows[0].id, rows[0].version, normalizePhone(String(phone))]);
     return { ok: true };
   }),
-  portalRoute('/api/portal/exams', async (db, session) => (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home),
+  portalRoute('/api/portal/exams', async (db, session) => {
+    const home = (await db.query('select exams.portal_exams($1) as home', [session])).rows[0]!.home as PortalHome;
+    const changes = (await db.query('select exams.portal_changes($1) as changes', [session])).rows[0]!.changes as Record<string, object>;
+    // Só os exames que portal_exams liberou recebem as mudanças.
+    return { ...home, exams: home.exams.map((exam) => ({ ...exam, ...changes[exam.id] })) } satisfies PortalHome;
+  }),
   portalRoute('/api/portal/files', async (db, session, request, { files }) => {
-    const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, query(request, 'id')]);
-    return fileResponse(files, rows[0]);
+    const id = query(request, 'id');
+    const { rows } = await db.query('select * from exams.portal_file($1, $2)', [session, id]);
+    const response = await fileResponse(files, rows[0]);
+    const name = (await db.query('select exams.open_result($1, $2) as name', [session, id])).rows[0]!.name as string;
+    // Abre direto no aparelho e, se for guardado, já tem nome.
+    const encoded = encodeURIComponent(`${name}.${extensions[rows[0]!.media_type as string] ?? 'bin'}`).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+    response.headers.set('content-disposition', `inline; filename*=UTF-8''${encoded}`);
+    return response;
   }),
   staffRoute('GET', '/api/exams/settings', 'core.manage', async (db) => (await db.query('select exams.administration() as r')).rows[0]!.r),
   staffRoute('POST', '/api/exams/settings/types', 'core.manage', async (db, request) => {
