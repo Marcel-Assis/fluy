@@ -10,14 +10,14 @@ import { temporaryPassword } from './temporary.ts';
 
 const access: [Permission, string][] = [
   ['exams.view', 'Ver os próprios exames'], ['exams.view_all', 'Ver os exames de todos os médicos'], ['exams.register', 'Registrar exames'], ['exams.manage', 'Marcar como feito, mudar prazo, corrigir e cancelar'],
-  ['exams.publish', 'Enviar, substituir e retirar resultados'], ['core.links', 'Anotar contatos e enviar o link ao tutor'],
-  ['core.customers', 'Corrigir o WhatsApp do tutor'], ['core.manage', 'Administrar a clínica: equipe, unidades e prazos'],
+  ['exams.publish', 'Enviar, substituir e retirar resultados'], ['core.links', 'Anotar contatos com o tutor'],
+  ['core.customers', 'Corrigir os dados do tutor'], ['core.manage', 'Administrar a clínica: equipe, unidades e prazos'],
 ];
 const all = access.map(([permission]) => permission);
 const doctor: Permission[] = ['exams.view', 'exams.register', 'exams.manage', 'exams.publish', 'core.links'];
 const roles: [string, Permission[], string][] = [
-  ['Médico', doctor, 'Registra exames, envia resultados e avisa o tutor. Vê só os próprios exames.'],
-  ['Recepção', [...doctor, 'exams.view_all', 'core.customers'], 'Cuida dos exames de todos os médicos e corrige o WhatsApp do tutor.'],
+  ['Médico', doctor, 'Registra exames, envia resultados e anota contatos. Vê só os próprios exames.'],
+  ['Recepção', [...doctor, 'exams.view_all', 'core.customers'], 'Cuida dos exames de todos os médicos e corrige os dados do tutor.'],
   ['Administração', all, 'Faz tudo, inclusive criar contas, trocar senhas e mudar as configurações.'],
 ];
 const sameAccess = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));
@@ -74,6 +74,9 @@ export function EditPerson({ person, professionals, units, self, organizationId,
   const [saved, setSaved] = useState(person?.id);
   const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((other) => other !== item));
   const role = roleFor(permissions);
+  // Do médico já se espera que faça exames. Em acesso personalizado também fica dentro, para não mudar de lugar ao marcar as permissões.
+  const inside = !role || role[0] === 'Médico';
+  const performing = <Check checked={performs} onChange={setPerforms}>Faz exames</Check>;
 
   async function save() {
     // Em quem já existe, o usuário só vai quando mudou.
@@ -95,7 +98,7 @@ export function EditPerson({ person, professionals, units, self, organizationId,
       <fieldset>
         <legend>Função</legend>
         <div className="chips">
-          {roles.map(([title, items]) => <button key={title} type="button" aria-pressed={sameAccess(items, permissions)} disabled={self && title !== 'Administração'} onClick={() => { setPermissions(items); if (!person) setPerforms(title === 'Médico'); }}>{title}</button>)}
+          {roles.map(([title, items]) => <button key={title} type="button" aria-pressed={sameAccess(items, permissions)} disabled={self && title !== 'Administração'} onClick={() => { setPermissions(items); if (!person || title === 'Médico') setPerforms(title === 'Médico'); }}>{title}</button>)}
         </div>
         <p className="hint">{self ? 'Você não pode tirar o seu próprio acesso de administração.' : role ? role[2] : 'Permissões escolhidas uma a uma, abaixo.'}</p>
       </fieldset>
@@ -106,8 +109,9 @@ export function EditPerson({ person, professionals, units, self, organizationId,
           <Check key={permission} checked={permissions.includes(permission)} disabled={permission === 'exams.view' && permissions.includes(permission) || self && permission === 'core.manage'}
             onChange={(on) => setPermissions(toggle(permissions, permission, on))}>{title}</Check>
         ))}
+        {inside && performing}
       </details>
-      <Check checked={performs} onChange={setPerforms}>Faz exames</Check>
+      {!inside && performing}
       {units.length > 1 && (
         <fieldset>
           <legend>Unidades</legend>

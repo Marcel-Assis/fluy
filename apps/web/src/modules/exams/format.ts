@@ -27,3 +27,6 @@ export function dueText(dueOn: string, today: string): string {
 /** Dia e mês de um momento, no fuso de quem está vendo. */
 export const dayOf = (moment: string) => new Date(moment).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 export const nextDay = (date: string) => new Date(noon(date).getTime() + 86_400_000).toISOString().slice(0, 10);
+
+/** Como chamar o tutor. Sem nome no cadastro, o pet diz de quem se trata. */
+export const tutorName = ({ tutor, pet }: { tutor: string | null; pet: string }): string => tutor ?? `Tutor de ${pet}`;

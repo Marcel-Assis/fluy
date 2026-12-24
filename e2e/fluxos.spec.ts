@@ -52,9 +52,9 @@ async function tutorEnters(page: Page, phone: string, secret: string) {
   await page.getByLabel(first ? 'Seu CPF' : 'Sua senha').fill(secret);
   await page.getByRole('button', { name: 'Ver exames' }).click();
 }
-async function openSheet(page: Page, phone: string) {
+async function openSheet(page: Page, phone: string, pet: string) {
   await page.getByLabel('Buscar').fill(phone.replace(/\D/g, ''));
-  await page.getByRole('region', { name: 'Resultado da busca' }).getByRole('button', { name: phone }).first().click();
+  await page.getByRole('region', { name: 'Resultado da busca' }).getByRole('button', { name: `Tutor de ${pet}` }).first().click();
   await expect(page.getByRole('heading', { name: 'Contatos' })).toBeVisible();
 }
 
@@ -102,7 +102,7 @@ test('dados errados não entram e travam depois de cinco erros', async ({ browse
 test('a recepção acha o tutor, corrige o cadastro e libera a senha de quem esqueceu', async ({ page, browser }) => {
   const { phone, cpf } = tutors.reception;
   await signIn(page, 'recepcao');
-  await expect(page.getByRole('button', { name: 'Recepção' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Pendências' })).toHaveAttribute('aria-pressed', 'true');
   await registerExam(page, { phone, cpf, pet: 'Biscoito', doctor: 'Dr. Lucas' });
   const tutor = await tutorPhone(browser);
   await tutorEnters(tutor, phone, cpf);
@@ -110,14 +110,37 @@ test('a recepção acha o tutor, corrige o cadastro e libera a senha de quem esq
   await tutor.getByRole('button', { name: 'Criar senha e ver exames' }).click();
   await expect(tutor.getByRole('heading', { level: 1 })).toContainText('Biscoito');
 
-  await openSheet(page, phone);
+  await openSheet(page, phone, 'Biscoito');
   await expect(page.getByRole('button', { name: 'Apagar dados' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Corrigir dados' }).click();
+  await page.getByLabel('Nome').fill('Sofia Ramos');
+  await page.getByLabel('CPF').fill('111.111.111-11');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('alert')).toContainText('Confira o CPF');
+  await page.getByLabel('CPF').fill('');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Dados do tutor corrigidos.')).toBeVisible();
+  await page.getByRole('region', { name: 'Resultado da busca' }).getByRole('button', { name: 'Sofia Ramos' }).click();
   await page.getByRole('button', { name: 'Esqueceu a senha' }).click();
   await page.getByRole('button', { name: 'Liberar' }).click();
   await expect(page.getByText('Senha liberada.')).toBeVisible();
   await tutor.reload();
   await tutorEnters(tutor, phone, cpf);
   await expect(tutor.getByRole('heading', { name: 'Crie a sua senha' })).toBeVisible();
+});
+
+test('nas pendências, a recepção escolhe o que houve no contato e envia o resultado atrasado', async ({ page }) => {
+  await signIn(page, 'recepcao');
+  await page.getByRole('button', { name: 'Anotar contato: Pedro Lima' }).click();
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('alert')).toContainText('Escolha se você falou');
+  await page.getByRole('button', { name: 'Falei com o tutor' }).click();
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Contato anotado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Anotar contato: Pedro Lima' })).toHaveCount(0);
+  await sendResult(page, 'Pipoca');
+  await expect(page.getByRole('button', { name: 'Enviar resultado: Radiografia de Pipoca' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pendências' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a administração cria o acesso de um médico, que troca a senha e só vê os próprios exames', async ({ page, browser }) => {
@@ -140,7 +163,7 @@ test('a administração cria o acesso de um médico, que troca a senha e só vê
   await expect(doctor.getByText('Nenhum exame em andamento.')).toBeVisible();
   await doctor.getByLabel('Buscar').fill('Thor');
   await expect(doctor.getByText('Nenhum exame encontrado')).toBeVisible();
-  await expect(doctor.getByRole('button', { name: 'Recepção' })).toHaveCount(0);
+  await expect(doctor.getByRole('button', { name: 'Pendências' })).toHaveCount(0);
 });
 
 test('a administração entrega a cópia dos dados e apaga o tutor', async ({ page, browser }) => {
@@ -148,7 +171,7 @@ test('a administração entrega a cópia dos dados e apaga o tutor', async ({ pa
   await signIn(page, 'camila@exemplo.test');
   await registerExam(page, { phone, cpf, pet: 'Farofa' });
   await sendResult(page, 'Farofa');
-  await openSheet(page, phone);
+  await openSheet(page, phone, 'Farofa');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar cópia dos dados' }).click();
   const text = await readFile(await (await download).path(), 'utf8');

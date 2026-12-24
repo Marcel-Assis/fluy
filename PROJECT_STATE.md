@@ -130,8 +130,8 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (46 de 46) e o percurso no Chrome em 390 pixels. Aplicar `20261224190000_customer_document` antes de publicar.
 
 ## Etapa 14 — fluxo da recepção
-- Pedido do fundador em 24/12/2026. A visão “Recepção” traz os retornos combinados com tutores e os resultados atrasados, juntos por quem os deve, com mensagem pronta para cobrar.
-- Decisão do fundador em 24/12/2026: a equipe não avisa mais o tutor pelo WhatsApp. Saíram o grupo “Falta avisar o tutor” e os botões “Avisar tutor” da lista. O link continua como opção na ficha do tutor.
+- Pedido do fundador em 24/12/2026. A visão “Pendências” (antes “Recepção”) traz os retornos combinados com tutores e os resultados atrasados, juntos por quem os deve, com mensagem pronta para cobrar.
+- Decisão do fundador em 24/12/2026: a equipe não avisa mais o tutor pelo WhatsApp. Saíram o grupo “Falta avisar o tutor” e os botões “Avisar tutor” da lista. O link também saiu da ficha (etapa 16).
 - Aparece para quem tem `exams.view_all` e `core.links`. Quem não faz exames nem administra começa por ela.
 - O nome do tutor abre a ficha dele, com os exames de todos os pets, os contatos anotados e a correção do nome, do número e do CPF. A ficha diz só se há CPF, nunca qual é.
 - `exams.contacts` guarda conversas, tentativas e cobranças (`chased`), com quem fez e quando. Cada linha pertence a um exame e segue o acesso dele. `exams.mark_notified` passou a gravar ali também.
@@ -147,6 +147,14 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - `npm run test:e2e`: cinco fluxos no navegador, também na verificação dos pull requests.
 - A exclusão apaga os arquivos antes de confirmar a transação. Se o armazenamento falhar, nada muda e dá para repetir.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (52 de 52) e `npm run test:e2e` (5 de 5). Não testados: exclusão no Supabase Storage real, celular real e Safari. Aplicar `20261224200000_customer_password` e `20261224210000_privacy` e publicar em seguida: entre um passo e outro, a entrada do tutor não funciona.
+
+## Etapa 16 — revisão das telas da equipe
+- O fundador escolheu em 24/12/2026 as 14 melhorias da [revisão das telas](https://claude.ai/artifact/Gx6QjviKTyWGMWt3YyypEv). Esta etapa traz as da lista, das pendências, da ficha do tutor e do cadastro da equipe (nº 2, 3, 5, 6, 8, 10, 11 e parte do 14).
+- “Anotar contato” começa sem nada marcado. O resultado atrasado pode ser enviado direto das pendências, por quem tem `exams.publish`.
+- A ficha não envia mais o link; as rotas `/api/exams/link` e `/api/exams/notified` ficaram sem tela. Links e códigos já entregues continuam funcionando.
+- “Corrigir dados” reúne nome, WhatsApp e CPF. O nome do médico só aparece na lista quando há mais de um.
+- Cada ícone tem um significado só na área da equipe.
+- Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (52 de 52), `npm run test:e2e` (6 de 6) e o percurso no Chrome em 1280, 390 e 320 pixels. Sem migração. Não testado em celular real nem no Safari.
 
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
