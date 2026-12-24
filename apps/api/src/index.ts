@@ -27,7 +27,7 @@ function servicesOf(env: Env): Services {
   const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, SUPABASE_SECRET_KEY: secret, HYPERDRIVE: database, LOGIN_LIMIT: limiter } = env;
   return {
     auth: url && key ? supabaseAuth(url, key, secret) : {
-      signIn: unavailable, refresh: unavailable, user: unavailable, signOut: unavailable, invite: unavailable, passwordCode: unavailable, recover: unavailable, setPassword: unavailable,
+      signIn: unavailable, refresh: unavailable, user: unavailable, signOut: unavailable, create: unavailable, update: unavailable, discard: unavailable, retire: unavailable, recover: unavailable, setPassword: unavailable,
     },
     files: url && secret ? supabaseFiles(url, secret, 'exams') : { put: unavailable, get: unavailable },
     // Sem antivírus, por decisão do fundador (P029): valem só o login da equipe e a conferência de formato em receiveFile.
