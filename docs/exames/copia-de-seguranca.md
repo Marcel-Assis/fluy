@@ -8,6 +8,8 @@ Escrito em 24/12/2026. O plano gratuito do Supabase não faz cópia do banco, e 
 
 Tudo vai para o balde privado `fluy-backups`, no R2 da Cloudflare, outra empresa que não o Supabase. O R2 não cobra até 10 GB por mês, somados todos os baldes da conta.
 
+Nas três primeiras execuções, a tarefa usou de 14 a 34 ms de processamento, acima dos 10 ms do plano gratuito da Cloudflare. Ela tolera excessos, mas pode passar a interromper a cópia; nesse caso o alerta dispara, e a saída é o plano pago.
+
 ## Prazos
 - Cópias do banco vencem em 30 dias, e só são apagadas depois que uma nova deu certo.
 - Um arquivo apagado do sistema continua na cópia por 30 dias. Isso protege de uma exclusão por engano e vale também para o tutor que pediu para apagar os dados.
