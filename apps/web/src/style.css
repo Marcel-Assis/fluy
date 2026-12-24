@@ -184,6 +184,22 @@ summary { min-height: 44px; padding: 10px 0; color: var(--strong); font-weight: 
 .group li .situation.late { color: var(--late); }
 .group li .situation.published { color: var(--strong); }
 select:disabled { opacity: .6; }
+@media (min-width: 1101px) { .desk li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 350px; } }
+/* Nome que abre a ficha do tutor. */
+.name { align-self: flex-start; justify-content: flex-start; min-height: 32px; padding: 0; border-radius: 4px; color: inherit; font-weight: 400; text-align: left; text-decoration: underline; text-decoration-color: var(--field); text-underline-offset: 3px; }
+.pet .name { font-size: 18px; font-weight: 600; }
+.group h3 { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.chase + .chase { margin-top: 18px; }
+.chase-head { padding: 6px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.chase + .muted { margin-top: 14px; }
+.edits { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.sheet h2 { padding-bottom: 6px; }
+.sheet li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; }
+.sheet li p { flex: 1 1 100%; color: var(--muted); }
+.sheet li > span { color: var(--muted); font-size: 15px; }
+.sheet .situation { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.sheet .situation.late { color: var(--late); }
+.sheet .situation.published { color: var(--strong); }
 .group li .team-note { display: flex; align-items: flex-start; gap: 6px; color: var(--ink); }
 .team-note svg { margin-top: .15em; }
 .history { margin: 0; padding: 0; list-style: none; }
@@ -208,6 +224,14 @@ select:disabled { opacity: .6; }
   .group .action { gap: 0 14px; }
   .group .action button { gap: 5px; padding-inline: 0; font-size: 15px; }
   .register { height: 100dvh; margin: 0; border-radius: 0; }
+}
+@media (max-width: 720px) {
+  .group.desk .due { grid-column: 1 / -1; grid-row: auto; text-align: left; }
+  .desk .pet { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .filters .chips svg { display: none; }
+  .filters .chips button { flex: 1 1 auto; min-width: min-content; padding-inline: 6px; font-size: 15px; overflow-wrap: normal; }
 }
 
 .same-cpf { padding: 14px 16px; border-radius: 10px; background: var(--soft); display: flex; flex-direction: column; gap: 10px; }

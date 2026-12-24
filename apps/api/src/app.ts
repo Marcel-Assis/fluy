@@ -4,6 +4,7 @@ import { portalRoutes } from './core/portal.ts';
 import { dispatch, type Route } from './core/router.ts';
 import type { Services } from './core/services.ts';
 import { sessionRoutes } from './core/session.ts';
+import { receptionRoutes } from './modules/exams/reception.ts';
 import { examRoutes } from './modules/exams/routes.ts';
 
 const routes: readonly Route[] = [
@@ -12,6 +13,7 @@ const routes: readonly Route[] = [
   ...portalRoutes,
   ...administrationRoutes,
   ...examRoutes,
+  ...receptionRoutes,
 ];
 
 export async function handle(request: Request, services: Services, assets: (request: Request) => Promise<Response>): Promise<Response> {

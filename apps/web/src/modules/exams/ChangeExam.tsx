@@ -64,7 +64,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
   };
   return (
     <EditDialog title="Alterar exame" action={kind === 'cancel' ? 'Cancelar exame' : 'Salvar'} dismiss="Fechar" onSignedOut={onSignedOut} onClose={onClose} changed={pet !== exam.pet || typeId !== exam.typeId}
-      onSaved={() => onDone(messages[kind], kind === 'perform' ? { undo: { id: exam.id, version: version.current, pet: exam.pet } } : kind === 'reschedule' || kind === 'schedule' ? { contact: { examId: exam.id, phone: exam.phone, ready: false } } : undefined)}
+      onSaved={() => onDone(messages[kind], kind === 'perform' ? { undo: { id: exam.id, version: version.current, pet: exam.pet } } : undefined)}
       save={async () => { version.current = (await api<{ version: number }>('POST', '/api/exams/change', { id: exam.id, version: exam.version, command: command() }, organization.id)).version; }}>
       <div className="who"><strong>{exam.pet}</strong><span>{exam.type}, com {exam.responsible}</span></div>
       <div className="chips" role="group" aria-label="O que mudar">
@@ -90,7 +90,7 @@ export function ChangeExam({ organization, panel, exam, start, onSignedOut, onCl
         <label>Nome do pet<input required maxLength={80} autoComplete="off" value={pet} onChange={(event) => setPet(event.target.value)} /></label>
         <label>Tipo de exame<select value={typeId} onChange={(event) => setTypeId(event.target.value)}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
         {!waiting && <label>Data do exame<input type="date" required max={panel.today} value={date} onChange={(event) => setDate(event.target.value)} /></label>}
-        <p className="hint">Mudar o tipo ou a data recalcula o prazo. O número do tutor se corrige em “Avisar tutor”.</p>
+        <p className="hint">Mudar o tipo ou a data recalcula o prazo. Para corrigir o número, toque no nome do tutor na lista.</p>
       </>}
       {kind === 'cancel' && <p className="hint">O exame sai da lista e da página do tutor.</p>}
       {(kind === 'correct' || kind === 'cancel') && <label>Motivo<input required maxLength={240} value={reason} onChange={(event) => setReason(event.target.value)} /></label>}

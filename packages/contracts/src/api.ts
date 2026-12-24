@@ -12,7 +12,7 @@ export interface Session {
 }
 
 export interface PanelExam {
-  id: string; version: number; unitId: string; unit: string; pet: string; tutor: string | null; phone: string; type: string;
+  id: string; version: number; unitId: string; unit: string; pet: string; customerId: string; tutor: string | null; phone: string; type: string;
   typeId: string;
   /** "professional:id" ou "laboratory:id". */
   responsibleKey: string;
@@ -41,6 +41,19 @@ export interface Panel {
 }
 /** Busca em todas as situações. `more` avisa que há exames além dos mostrados. */
 export interface ExamSearch { exams: PanelExam[]; more: boolean }
+/** Conversa com o tutor sobre um exame, ou cobrança (`chased`) a quem precisa enviar o resultado. */
+export interface ExamContact {
+  id: string; examId: string; kind: 'notified' | 'spoke' | 'no_answer' | 'chased'; note: string | null;
+  /** Dia combinado para falar de novo. */
+  followUpOn: string | null;
+  by: string; at: string;
+}
+/** `lastContact` é o do tutor, sobre qualquer exame dele; `lastChase`, a última cobrança deste exame. */
+export interface ReceptionExam extends PanelExam { lastContact: ExamContact | null; lastChase: ExamContact | null }
+export interface Reception { today: string; exams: ReceptionExam[] }
+/** Ficha do tutor. `contacts` vem do mais novo para o mais antigo. */
+export interface CustomerFile { id: string; version: number; name: string | null; phone: string; hasDocument: boolean; today: string; exams: PanelExam[]; contacts: ExamContact[] }
+
 export interface KnownCustomer { id: string; name: string | null; phone: string; pets: Option[]; has_document: boolean }
 
 export interface RegisterInput {

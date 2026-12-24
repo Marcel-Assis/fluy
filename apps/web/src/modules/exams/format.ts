@@ -23,3 +23,7 @@ export function dueText(dueOn: string, today: string): string {
   if (days > 1) return `Faltam ${days} dias`;
   return days === -1 ? 'Atrasado há 1 dia' : `Atrasado há ${-days} dias`;
 }
+
+/** Dia e mês de um momento, no fuso de quem está vendo. */
+export const dayOf = (moment: string) => new Date(moment).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+export const nextDay = (date: string) => new Date(noon(date).getTime() + 86_400_000).toISOString().slice(0, 10);

@@ -1,6 +1,6 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { FileText, ImagePlus, MessageCircle, RefreshCw, Undo2, Upload } from 'lucide-react';
+import { FileText, ImagePlus, RefreshCw, Undo2, Upload } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, download, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
@@ -173,7 +173,7 @@ export function SendResult({ organization, exam, others, usesImages, onSignedOut
 }
 
 /** Mostra o que foi enviado e permite substituir ou retirar. */
-export function PublishedResult({ organization, exam, onSignedOut, onClose, onDone, onReplace, onLink }: Props & { onReplace: () => void; onLink: () => void }) {
+export function PublishedResult({ organization, exam, onSignedOut, onClose, onDone, onReplace }: Props & { onReplace: () => void }) {
   const { report, images, error: failure } = useFiles('/api/exams/files', exam.hasReport ? exam.reportId : null, exam.imageIds, onSignedOut, organization);
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState('');
@@ -208,7 +208,6 @@ export function PublishedResult({ organization, exam, onSignedOut, onClose, onDo
           </ul>
         )}
         {exam.message && <p className="message">{exam.message}</p>}
-        {organization.permissions.includes('core.links') && !withdrawing && <button type="button" className="primary" onClick={onLink}><MessageCircle />Avisar tutor</button>}
         {withdrawing && <label>Motivo da retirada<input {...mark('reason')} autoFocus value={reason} maxLength={240} onChange={(event) => setReason(event.target.value)} />{note('reason')}</label>}
         {(error || failure) && <p className="error" role="alert">{error || failure}</p>}
         {organization.permissions.includes('exams.publish') && (withdrawing

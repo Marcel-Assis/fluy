@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { sendDailyNotices } from '../../apps/api/src/modules/exams/daily.ts';
 import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
-import type { Panel, Session } from '../../packages/contracts/src/api.ts';
+import type { CustomerFile, Panel, Reception, Session } from '../../packages/contracts/src/api.ts';
 import { asApi, createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -117,7 +117,7 @@ test('envia laudo e imagem, publica, substitui e retira', async () => {
   const picture = (await call('POST', `/api/exams/images?report=${first}`, image)).body.id;
   expect((await call('GET', '/api/exams/published')).body).toEqual([]);
   expect((await call('POST', '/api/exams/publish', { id, version: 1, report: first })).body).toEqual({ version: 2 });
-  expect((await call('GET', '/api/exams')).body.exams).toMatchObject([{ id, stage: 'published', notifiedAt: null, seenAt: null }]);
+  expect((await call('GET', '/api/exams')).body.exams).toEqual([]);
   expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ id, reportId: first, imageIds: [picture], version: 2 }]);
   expect((await call('GET', `/api/exams/files?id=${first}`)).body).toBe(pdf('um'));
   expect((await call('GET', `/api/exams/files?id=${picture}`)).status).toBe(200);
@@ -446,7 +446,7 @@ test('esqueci a senha responde igual com ou sem conta', async () => {
   expect((await call('POST', '/api/password', { code, password: 'senha-nova-1' })).status).toBe(400);
 });
 
-test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tutor abrir', async () => {
+test('resultado enviado sai da lista de pendências e mostra quando o tutor abriu', async () => {
   const clinic = await createClinic(pool), files = fakeFiles();
   const { call, signIn } = browser(clinic, clinic.org, files);
   await signIn();
@@ -457,24 +457,24 @@ test('resultado publicado fica em "Falta avisar" até a equipe confirmar ou o tu
     expect((await call('POST', '/api/exams/publish', { id, version: 1, report })).status).toBe(200);
     return id as string;
   };
-  const unwarned = async () => ((await call('GET', '/api/exams')).body as Panel).exams.map((exam) => exam.pet).sort();
+  const unseen = async () => ((await call('GET', '/api/exams/published')).body as Panel['exams']).filter((exam) => !exam.seenAt).map((exam) => exam.pet).sort();
   const thor = await publish('Thor', '11955550101');
   await publish('Luna', '11955550101');
   const nina = await publish('Nina', '11955550102');
-  expect(await unwarned()).toEqual(['Luna', 'Nina', 'Thor']);
+  expect(((await call('GET', '/api/exams')).body as Panel).exams).toEqual([]);
+  expect(await unseen()).toEqual(['Luna', 'Nina', 'Thor']);
   // O link mostra todos os resultados do tutor: um aviso vale para os dois pets.
   expect((await call('POST', '/api/exams/notified', { id: thor })).status).toBe(200);
-  expect(await unwarned()).toEqual(['Nina']);
   const { code } = (await call('POST', '/api/exams/link', { id: nina })).body;
   const tutor = browser(clinic, undefined, files);
   await tutor.call('POST', '/api/portal/open', { code });
   expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', unit_phone: '1155550100', opened: false }]);
   // Abrir a página ainda não é ver o resultado.
-  expect(await unwarned()).toEqual(['Nina']);
+  expect(await unseen()).toEqual(['Luna', 'Nina', 'Thor']);
   const { report_id: report } = (await tutor.call('GET', '/api/portal/exams')).body.exams[0];
   expect((await tutor.call('GET', `/api/portal/files?id=${report}`)).status).toBe(200);
   expect((await tutor.call('GET', '/api/portal/exams')).body.exams).toMatchObject([{ pet: 'Nina', opened: true, revised: false }]);
-  expect(await unwarned()).toEqual([]);
+  expect(await unseen()).toEqual(['Luna', 'Thor']);
   const sent = (await call('GET', '/api/exams/published')).body as Panel['exams'];
   expect(sent.map((exam) => [exam.pet, !!exam.notifiedAt, !!exam.seenAt]).sort()).toEqual([['Luna', true, false], ['Nina', false, true], ['Thor', true, false]]);
 
@@ -595,9 +595,9 @@ test('aviso diário vai uma vez por dia, só para quem tem pendência, e tenta d
   expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(1);
   expect(await sendDailyNotices(services, async (mail) => { mails.push(mail); }, 'https://fluy.test')).toBe(0);
   expect(mails).toHaveLength(1);
-  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 2 resultados atrasados, 1 exame para confirmar e 1 resultado para avisar' });
-  expect(mails[0]!.text).toMatch(/Atrasados:\n- Mel.*\n- Thor.*Já foi feito\?\n- Nina.*Falta avisar o tutor:\n- Bento.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
-  expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred/);
+  expect(mails[0]).toMatchObject({ to: `${clinic.user}@exemplo.test`, subject: 'Clínica Exemplo: 2 resultados atrasados e 1 exame para confirmar' });
+  expect(mails[0]!.text).toMatch(/Atrasados:\n- Mel.*\n- Thor.*Já foi feito\?\n- Nina.*Dr\. Lucas, 1 atrasado:\n- Luna/s);
+  expect(mails[0]!.text).not.toMatch(/Maria|95555|Fred|Bento|avisar/);
   expect(idle.org).not.toBe(clinic.org);
 });
 
@@ -659,6 +659,74 @@ test('busca acha qualquer situação, por nome ou celular, sem mostrar exame de 
   expect(await search('luna')).toHaveLength(1);
 });
 
+test('recepção registra os contatos, vê os retornos e cobra os atrasados', async () => {
+  const clinic = await createClinic(pool);
+  const { call, signIn } = browser(clinic);
+  await signIn();
+  const add = async (extra: object = {}) => (await call('POST', '/api/exams', input(clinic, extra))).body.exams[0].id as string;
+  const publish = async (id: string) => {
+    const report = (await call('POST', `/api/exams/reports?exam=${id}`, '%PDF-1.4\n%%EOF')).body.id;
+    expect((await call('POST', '/api/exams/publish', { id, version: 1, report })).status).toBe(200);
+  };
+  const reception = async () => (await call('GET', '/api/exams/reception')).body as Reception;
+  const thor = await add(), nina = await add({ beneficiary_name: 'Nina', phone: '11955550102' });
+  expect((await reception()).exams).toEqual([]);
+  await publish(thor);
+  await pool.query('update exams.exams set requested_on = requested_on - 9, performed_on = performed_on - 9, original_due_on = due_on - 5, due_on = due_on - 5 where id = $1', [nina]);
+  const { today, exams } = await reception();
+  expect(exams.map((exam) => [exam.pet, exam.stage, exam.lastContact, exam.lastChase])).toEqual([['Nina', 'processing', null, null]]);
+
+  expect((await call('POST', '/api/exams/chase', { exams: [nina] })).status).toBe(200);
+  expect((await call('POST', '/api/exams/chase', { exams: [nina, randomUUID()] })).status).toBe(403);
+  expect((await call('POST', '/api/exams/chase', { exams: [] })).status).toBe(400);
+  expect((await call('POST', '/api/exams/contacts', { exam: thor, kind: 'no_answer', note: ' Caixa postal ', followUpOn: today })).status).toBe(200);
+  for (const wrong of [{ exam: thor, kind: 'chased' }, { exam: thor, kind: 'spoke', followUpOn: '2020-01-01' }]) expect((await call('POST', '/api/exams/contacts', wrong)).status).toBe(400);
+  const later = (await reception()).exams;
+  expect(later.find((exam) => exam.id === nina)).toMatchObject({ lastContact: null, lastChase: { kind: 'chased', by: 'Pessoa Exemplo' } });
+  expect(later.find((exam) => exam.id === thor)).toMatchObject({ notifiedAt: null, lastContact: { kind: 'no_answer', note: 'Caixa postal', followUpOn: today } });
+
+  await call('POST', '/api/exams/contacts', { exam: thor, kind: 'notified', note: 'Por telefone' });
+  expect(((await call('GET', '/api/exams')).body as Panel).exams.map((exam) => exam.pet)).toEqual(['Nina']);
+  await call('POST', '/api/exams/notified', { id: thor });
+
+  const id = later.find((exam) => exam.id === thor)!.customerId;
+  const file = (await call('POST', '/api/exams/customer', { id })).body as CustomerFile;
+  expect(file).toMatchObject({ name: null, phone: '11955550101', exams: [{ id: thor }] });
+  expect(file.contacts.map((item) => [item.kind, item.note])).toEqual([['notified', null], ['notified', 'Por telefone'], ['no_answer', 'Caixa postal']]);
+  expect((await call('POST', '/api/exams/customer/name', { id, version: file.version, name: ' Maria Oliveira ' })).status).toBe(200);
+  expect((await call('POST', '/api/exams/customer/name', { id, version: file.version, name: 'Outra' })).body.code).toBe('stale');
+  expect((await call('POST', '/api/exams/customer', { id })).body.name).toBe('Maria Oliveira');
+  // A ficha diz só se há CPF, nunca qual é.
+  expect(file.hasDocument).toBe(false);
+  expect((await call('POST', '/api/customers/document', { id, document: '529.982.247-25' })).status).toBe(200);
+  const withDocument = (await call('POST', '/api/exams/customer', { id })).body;
+  expect(withDocument.hasDocument).toBe(true);
+  expect(JSON.stringify(withDocument)).not.toContain('52998224725');
+});
+
+test('contatos seguem o exame: outra clínica e colega sem acesso não veem', async () => {
+  const clinic = await createClinic(pool), other = await createClinic(pool), viewer = await createClinic(pool, ['exams.view', 'exams.register']);
+  const mine = browser(clinic), outsider = browser(other), limited = browser(viewer);
+  await mine.signIn(); await outsider.signIn(); await limited.signIn();
+  const { exams: [exam], customer_id: id } = (await mine.call('POST', '/api/exams', input(clinic))).body;
+  await mine.call('POST', '/api/exams/contacts', { exam: exam.id, kind: 'spoke', note: 'Quer buscar impresso' });
+  expect((await outsider.call('POST', '/api/exams/customer', { id })).status).toBe(404);
+  expect((await outsider.call('POST', '/api/exams/contacts', { exam: exam.id, kind: 'spoke' })).status).toBe(403);
+  expect((await outsider.call('POST', '/api/exams/chase', { exams: [exam.id] })).status).toBe(403);
+  expect((await limited.call('GET', '/api/exams/reception')).status).toBe(403);
+  // O exame passa a ser de um colega: quem só vê os próprios perde o exame e o que foi conversado sobre ele.
+  const colleague = randomUUID(), professional = randomUUID();
+  await pool.query('insert into auth.users values ($1)', [colleague]);
+  await pool.query("insert into core.memberships (organization_id, user_id, display_name) values ($1, $2, 'Dr. Bruno')", [clinic.org, colleague]);
+  await pool.query("insert into exams.professionals (organization_id, id, name) values ($1, $2, 'Dr. Bruno')", [clinic.org, professional]);
+  await pool.query('update exams.exams set created_by = $2, professional_id = $3, performer_professional_id = $3 where id = $1', [exam.id, colleague, professional]);
+  expect((await mine.call('POST', '/api/exams/customer', { id })).body.contacts).toHaveLength(1);
+  await pool.query("delete from core.membership_permissions where user_id = $1 and permission = 'exams.view_all'", [clinic.user]);
+  expect((await mine.call('POST', '/api/exams/customer', { id })).status).toBe(404);
+  await mine.call('POST', '/api/exams', input(clinic, { customer_id: id, type_ids: [clinic.bloodTest] }));
+  expect((await mine.call('POST', '/api/exams/customer', { id })).body).toMatchObject({ exams: [{ type: 'Hemograma' }], contacts: [] });
+});
+
 test('imagens saem antes do laudo, e o exame continua cobrando até o laudo sair', async () => {
   const clinic = await createClinic(pool);
   const { call, signIn, services } = browser(clinic);
@@ -698,8 +766,9 @@ test('imagens saem antes do laudo, e o exame continua cobrando até o laudo sair
   const full = (await call('POST', `/api/exams/reports?exam=${id}`, '%PDF-1.7 um %%EOF')).body.id;
   expect((await call('POST', '/api/exams/publish', { id, version: 5, report: full, reason: 'Laudo acrescentado', pending: true })).status).toBe(400);
   expect((await call('POST', '/api/exams/publish', { id, version: 5, report: full, reason: 'Laudo acrescentado' })).status).toBe(200);
-  // O tutor precisa saber do laudo novo, e a anotação sai da lista.
-  expect(await listed()).toMatchObject([{ hasReport: true, reportPending: false, notifiedAt: null, note: null, message: null }]);
+  // Resultado completo: sai da lista, e a anotação some.
+  expect(await listed()).toEqual([]);
+  expect((await call('GET', '/api/exams/published')).body).toMatchObject([{ hasReport: true, reportPending: false, notifiedAt: null, note: null, message: null }]);
   const history = (await call('GET', `/api/exams/history?id=${id}`)).body;
   expect(history.map((event: { action: string }) => event.action)).toEqual(['report_replaced', 'assign', 'assign', 'reschedule', 'notified', 'published', 'registered']);
   expect(history).toMatchObject([{ reason: 'Laudo acrescentado', pending: false }, {}, {}, { note: 'Aguardando o radiologista', person: 'Pessoa Exemplo' }, {}, { pending: true }, {}]);

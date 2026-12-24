@@ -20,8 +20,8 @@ function cpfOf(value: unknown): string {
 }
 
 /** Exames visíveis para a pessoa. $2 é o usuário, para marcar os dela. */
-const examsSql = `
-    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.id as "petId", b.name as pet, c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
+export const examsSql = `
+    select e.id, e.version::integer, e.unit_id as "unitId", u.name as unit, b.id as "petId", b.name as pet, c.id as "customerId", c.name as tutor, c.phone, e.rule_snapshot->>'type_name' as type, e.type_id as "typeId",
       case when e.professional_id is null then 'laboratory:' || e.laboratory_id else 'professional:' || e.professional_id end as "responsibleKey",
       coalesce(p.name, l.name) as responsible, coalesce(p.user_id = $2, false) as mine, e.stage, e.scheduled_on::text as "scheduledOn", e.performed_on::text as "performedOn",
       coalesce(bp.name, bl.name) as performer, e.due_on::text as "dueOn", r.id as "reportId", r.published_at as "publishedAt",
@@ -46,8 +46,7 @@ const examsSql = `
 const panelSql = `
 with today as (select (now() at time zone timezone)::date as day from core.organizations where id = $1)
 select (select day::text from today) as today,
-  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage <> 'cancelled' and (e.stage <> 'published' or e.report_pending or e.notified_at is null)) x
-    where x.stage <> 'published' or x."reportPending" or x."seenAt" is null) as exams,
+  (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and (e.stage in ('requested', 'processing') or e.report_pending)) x) as exams,
   (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days'),
     'images', exists (select 1 from exams.exams e join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
       join exams.attachments a on a.organization_id = r.organization_id and a.report_version_id = r.id where e.organization_id = t.organization_id and e.type_id = t.id)) order by t.name), '[]') from exams.exam_types t where t.active) as types,
