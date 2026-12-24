@@ -1,6 +1,6 @@
 import type { Organization, PanelExam } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { FileText, MessageCircle, RefreshCw, Undo2, Upload } from 'lucide-react';
+import { FileText, ImagePlus, MessageCircle, RefreshCw, Undo2, Upload } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, download, messageOf } from '../../api.ts';
 import { Dialog } from '../../Dialog.tsx';
@@ -32,15 +32,18 @@ function Who({ exam }: { exam: PanelExam }) {
 }
 
 /** Envia o laudo, as imagens ou os dois. Se já houver um resultado no ar, ele é substituído. */
-export function SendResult({ organization, exam, others, onSignedOut, onClose, onDone }: Props & {
+export function SendResult({ organization, exam, others, usesImages, onSignedOut, onClose, onDone }: Props & {
   /** Outros exames do mesmo pet esperando resultado: o laboratório costuma mandar tudo em um PDF só. */
   others: PanelExam[];
+  /** Este tipo de exame já teve imagens. Nos outros, o campo só aparece se a pessoa pedir. */
+  usesImages: boolean;
 }) {
   const replacing = exam.stage === 'published';
   // Só faltava o laudo: completar não é corrigir, então não pede motivo e já mantém as imagens.
   const completing = replacing && exam.reportPending;
   const [report, setReport] = useState<File>();
   const [preview, setPreview] = useState('');
+  const [withImages, setWithImages] = useState(usesImages || exam.imageIds.length > 0);
   const [images, setImages] = useState<File[]>([]);
   const [keepReport, setKeepReport] = useState(false);
   const [keepImages, setKeepImages] = useState(completing);
@@ -70,7 +73,7 @@ export function SendResult({ organization, exam, others, onSignedOut, onClose, o
   const imagesOnly = !withReport && total > 0;
   const targets = [exam, ...others.filter((item) => also.includes(item.id))];
   const { form, refuse, mark, note } = useFields({
-    report: !withReport && !total && 'Escolha o laudo em PDF ou pelo menos uma imagem.',
+    report: !withReport && !total && (withImages ? 'Escolha o laudo ou resultado em PDF, ou pelo menos uma imagem.' : 'Escolha o laudo ou resultado em PDF.'),
     images: total > maxImages && `Escolha até ${maxImages} imagens.`,
     later: imagesOnly && later === undefined && 'Diga se o laudo ainda vai ser enviado.',
     reason: replacing && !completing && !reason.trim() && 'Informe o motivo da substituição.',
@@ -125,16 +128,17 @@ export function SendResult({ organization, exam, others, onSignedOut, onClose, o
         <Who exam={exam} />
         {/* Depois do primeiro exame enviado, o conjunto não muda mais: os outros recebem o mesmo. */}
         <fieldset disabled={!!progress || sent.length > 0}>
-          <label>Laudo em PDF
+          <label>Laudo ou resultado em PDF
             <input {...mark('report')} type="file" accept="application/pdf,.pdf" onChange={(event) => { setReport(event.target.files?.[0]); setKeepReport(false); }} />
             {note('report')}
           </label>
           {report && <p className="hint">{megabytes(report.size)}. <a href={preview} target="_blank" rel="noreferrer">Abrir para conferir</a></p>}
           {replacing && exam.hasReport && !report && <Check checked={keepReport} onChange={setKeepReport}>Manter o laudo atual</Check>}
-          <label>{replacing && exam.imageIds.length ? 'Mais imagens' : 'Imagens'}
+          {!withImages && <button type="button" className="link" onClick={() => setWithImages(true)}><ImagePlus />Adicionar imagens</button>}
+          {withImages && <label>{replacing && exam.imageIds.length ? 'Mais imagens' : 'Imagens'}
             <input {...mark('images')} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setImages([...event.target.files ?? []])} />
             {note('images')}
-          </label>
+          </label>}
           {images.length > 0 && <p className="hint">{images.length === 1 ? '1 imagem escolhida' : `${images.length} imagens escolhidas`}, {megabytes(images.reduce((sum, image) => sum + image.size, 0))}</p>}
           {replacing && exam.imageIds.length > 0 && <Check checked={keepImages} onChange={setKeepImages}>{exam.imageIds.length === 1 ? 'Manter a imagem já enviada' : `Manter as ${exam.imageIds.length} imagens já enviadas`}</Check>}
           {imagesOnly && (

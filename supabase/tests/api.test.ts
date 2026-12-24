@@ -610,6 +610,8 @@ test('imagens saem antes do laudo, e o exame continua cobrando até o laudo sair
   expect((await call('POST', '/api/exams/publish', { id, version: 1, report: empty, pending: true })).status).toBe(400);
   await call('POST', `/api/exams/images?report=${empty}`, image);
   expect((await call('POST', '/api/exams/publish', { id, version: 1, report: empty, pending: true, message: ' Repouso até o laudo. ' })).body).toEqual({ version: 2 });
+  // O campo de imagens passa a aparecer só no tipo que já teve imagens.
+  expect(((await call('GET', '/api/exams')).body as Panel).types.map((type) => [type.name, type.images])).toEqual([['Hemograma', false], ['Radiografia', true]]);
   await call('POST', '/api/exams/notified', { id });
   const listed = async () => (await call('GET', '/api/exams')).body.exams;
   expect(await listed()).toMatchObject([{ id, stage: 'published', hasReport: false, reportPending: true, message: 'Repouso até o laudo.', dueOn: due }]);

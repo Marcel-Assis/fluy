@@ -273,7 +273,7 @@ export function ExamsHome({ organization, onSignedOut, onConfigure }: { organiza
           onReplace={() => { setSending(opened); setOpened(undefined); }}
           onLink={() => { setContact({ examId: opened.id, phone: opened.phone, ready: true }); setOpened(undefined); }} />
       )}
-      {sending && <SendResult organization={organization} exam={sending} onSignedOut={onSignedOut}
+      {sending && <SendResult organization={organization} exam={sending} usesImages={panel.types.some((type) => type.id === sending.typeId && type.images)} onSignedOut={onSignedOut}
         others={panel.exams.filter((exam) => exam.id !== sending.id && exam.petId === sending.petId && exam.stage === 'processing')}
         // Com vários exames, parte pode ter saído antes de uma falha.
         onClose={() => { setSending(undefined); void load(); }}

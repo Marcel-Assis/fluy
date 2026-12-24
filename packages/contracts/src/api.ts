@@ -34,8 +34,8 @@ export interface Panel {
   /** Data de hoje no fuso da empresa. */
   today: string;
   exams: PanelExam[];
-  /** `uses`: registros dos últimos 180 dias que a pessoa pode ver. */
-  types: (Option & { uses: number })[];
+  /** `uses`: registros dos últimos 180 dias que a pessoa pode ver. `images`: ela já viu resultado deste tipo com imagens. */
+  types: (Option & { uses: number; images: boolean })[];
   professionals: (Option & { mine: boolean })[];
   laboratories: Option[];
 }

@@ -41,7 +41,9 @@ with today as (select (now() at time zone timezone)::date as day from core.organ
 select (select day::text from today) as today,
   (select coalesce(jsonb_agg(x order by x."dueOn" nulls last, x.pet), '[]') from (${examsSql} and e.stage <> 'cancelled' and (e.stage <> 'published' or e.report_pending or e.notified_at is null)) x
     where x.stage <> 'published' or x."reportPending" or x."seenAt" is null) as exams,
-  (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days')) order by t.name), '[]') from exams.exam_types t where t.active) as types,
+  (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'uses', (select count(*) from exams.exams e where e.organization_id = t.organization_id and e.type_id = t.id and e.created_at > now() - interval '180 days'),
+    'images', exists (select 1 from exams.exams e join exams.report_versions r on r.organization_id = e.organization_id and r.exam_id = e.id and r.state = 'published'
+      join exams.attachments a on a.organization_id = r.organization_id and a.report_version_id = r.id where e.organization_id = t.organization_id and e.type_id = t.id)) order by t.name), '[]') from exams.exam_types t where t.active) as types,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'mine', coalesce(user_id = $2, false)) order by name), '[]')
     from exams.professionals where active) as professionals,
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from exams.laboratories where active) as laboratories`;
