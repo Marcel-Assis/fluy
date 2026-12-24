@@ -202,6 +202,28 @@ select:disabled { opacity: .6; }
 .sheet .situation.published { color: var(--strong); }
 .group li .team-note { display: flex; align-items: flex-start; gap: 6px; color: var(--ink); }
 .team-note svg { margin-top: .15em; }
+.pick { position: relative; min-height: 46px; padding-block: 10px; cursor: pointer; flex-direction: row; }
+.pick input[type=file] { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
+.pick:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pick:has([aria-invalid]) { box-shadow: 0 0 0 1px var(--late); }
+.content .files { gap: 10px; }
+.file { padding: 10px 0; border-block: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.file + .file { margin-top: -11px; }
+.file > svg { color: var(--strong); }
+.file > div { flex: 1 1 150px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.file span { color: var(--muted); font-size: 15px; }
+.file .link { align-self: auto; }
+.after p { display: flex; gap: 10px; }
+.after svg { margin-top: .15em; }
+.files em { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 20px; background: var(--soft); font-size: 14px; font-style: normal; font-weight: 600; }
+.files .gone em { background: var(--late-soft); color: #7a2100; }
+.files .gone strong { text-decoration: line-through; }
+.files .gone img { opacity: .35; }
+.files .images li { position: relative; display: flex; flex-direction: column; }
+.files .images em { position: absolute; top: 8px; left: 8px; }
+.files .images .link { align-self: center; }
+.loading { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; background: var(--soft); color: var(--muted); font-size: 14px; }
+.after { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
 .history { margin: 0; padding: 0; list-style: none; }
 .history li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .history span { color: var(--muted); font-size: 15px; }
