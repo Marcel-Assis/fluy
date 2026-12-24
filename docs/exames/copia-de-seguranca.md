@@ -8,6 +8,8 @@ Escrito em 24/12/2026. O plano gratuito do Supabase não faz cópia do banco, e 
 
 Tudo vai para o balde privado `fluy-backups`, no R2 da Cloudflare, outra empresa que não o Supabase. O R2 não cobra até 10 GB por mês, somados todos os baldes da conta.
 
+Nas três primeiras execuções, a tarefa usou de 14 a 34 ms de processamento, acima dos 10 ms do plano gratuito da Cloudflare. Ela tolera excessos, mas pode passar a interromper a cópia; nesse caso o alerta dispara, e a saída é o plano pago.
+
 ## Prazos
 - Cópias do banco vencem em 30 dias, e só são apagadas depois que uma nova deu certo.
 - Um arquivo apagado do sistema continua na cópia por 30 dias. Isso protege de uma exclusão por engano e vale também para o tutor que pediu para apagar os dados.
@@ -17,7 +19,7 @@ Tudo vai para o balde privado `fluy-backups`, no R2 da Cloudflare, outra empresa
 Quem administra a conta da Cloudflare consegue abrir as cópias, que têm os mesmos dados do banco. Mantenha ali só quem precisa. No banco, a leitura é de um papel próprio (`fluy_backup`), que as rotas do site não usam.
 
 ## Alerta
-`.github/workflows/vigia.yml` consulta `/api/health/backup` a cada duas horas. Se o site ou o banco não responder, ou se uma cópia passar de 30 horas de atraso, abre um chamado no GitHub em nome do dono do repositório, que recebe o aviso por e-mail. O chamado não tem dado de clínica e fecha sozinho quando tudo volta. A administração vê a data da última cópia em Configurações, Clínica.
+`.github/workflows/vigia.yml` consulta `/api/health/backup` duas vezes por hora; o GitHub pode atrasar ou pular algumas. Se o site ou o banco não responder, ou se uma cópia passar de 30 horas de atraso, abre um chamado no GitHub em nome do dono do repositório, que recebe o aviso por e-mail. O chamado não tem dado de clínica e fecha sozinho quando tudo volta. A administração vê a data da última cópia em Configurações, Clínica.
 
 O GitHub desliga tarefas agendadas de repositórios públicos depois de 60 dias sem nenhuma mudança. Se isso acontecer, religue em Actions, Vigia.
 
@@ -37,4 +39,4 @@ Para um **projeto Supabase novo e vazio**. Nunca por cima de um banco com dados:
 5. A equipe volta sem senha, porque a antiga não vai na cópia. Crie uma senha provisória para a primeira pessoa da administração no painel do Supabase; ela cria as dos outros em Configurações, Equipe. Os tutores entram com a senha de sempre.
 6. Se um tutor foi apagado depois da última cópia, repita a exclusão.
 
-Ensaiado em 24/12/2026 só localmente, com dados fictícios: `npm run test:db` copia, apaga um tutor, recupera em outro banco e compara tabela por tabela. O roteiro inteiro rodou contra um login e um armazenamento de mentira. **Falta** ensaiar com um projeto Supabase de verdade, antes do primeiro dado real.
+Ensaiado em 24/12/2026 só localmente, com dados fictícios: `npm run test:db` copia, apaga um tutor, recupera em outro banco e compara tabela por tabela. O roteiro inteiro rodou contra um login e um armazenamento de mentira. A primeira cópia no ambiente de teste, em 24/12/2026, saiu completa: 27 tabelas e 5 arquivos. **Falta** ensaiar a recuperação com um projeto Supabase de verdade, antes do primeiro dado real.

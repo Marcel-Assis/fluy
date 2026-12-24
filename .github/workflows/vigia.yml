@@ -3,7 +3,8 @@
 name: Vigia
 on:
   schedule:
-    - cron: '47 */2 * * *'
+    # Duas vezes por hora, porque o GitHub atrasa ou pula tarefas agendadas.
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 permissions:
   issues: write
@@ -29,7 +30,8 @@ jobs:
             [ "$code" = 200 ] && break
             [ "$attempt" = 3 ] || sleep 120
           done
-          open=$(gh issue list --state open --author 'app/github-actions' --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          # Pela API direta: o filtro de autor do "gh issue list" não acha o que foi aberto por aqui.
+          open=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
           if [ "$code" = 200 ]; then
             echo 'Site, banco e cópia de segurança em dia.'
             if [ -n "$open" ]; then gh issue close "$open" --comment 'Voltou ao normal.'; fi
