@@ -25,6 +25,7 @@ Os testes criam os papéis `fluy_owner` e `fluy_api` no servidor. `tests/bootstr
 
 ## Como o acesso funciona
 - O navegador não acessa o banco. A API entra como `fluy_login`, que sozinho não lê nada, e em cada transação assume `fluy_api`, que respeita RLS e não apaga nada. Só `exams.erase_customer` e `core.purge_expired` apagam, com as regras de [LGPD](../docs/exames/lgpd.md).
+- `fluy_login` também pode assumir `fluy_backup`, que lê todas as empresas só pelas funções do esquema `backup`. Nenhuma rota do site usa esse papel. Ver [cópia de segurança](../docs/exames/copia-de-seguranca.md).
 - Equipe: a API valida o login e chama `core.set_staff_context(empresa, usuário)` no início de cada transação. Sem isso, nenhuma linha aparece.
 - Tutor: a API usa só `core.open_access_link`, `core.enter_customer`, `core.close_customer_session`, `exams.portal_exams`, `exams.portal_changes`, `exams.portal_file` e `exams.open_result`. A empresa vem do link, nunca do pedido.
 - Do link e da sessão, o banco guarda apenas o hash. O código fixo do tutor (`core.customer_codes`) fica legível, porque vai em toda mensagem; a API só chega a ele por função, e a defesa é o limite de tentativas em `core.enter_customer`. A senha que o tutor cria (`core.customer_passwords`) fica só como hash bcrypt, pela extensão `pgcrypto`, no esquema `extensions`.

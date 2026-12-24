@@ -56,6 +56,8 @@ for (const [index, [pet, tutor]] of ([['Mel', 'Ana Souza'], ['Toby', 'Rita Alves
     values ($1, $2, $3, $4, $5, $6, now() - interval '3 days')`, [clinic.org, exam!.id, pet === 'Toby' ? 'notified' : 'no_answer', pet === 'Toby' ? null : 'Pediu para ligar depois das 14h', pet === 'Toby' ? null : new Date().toISOString().slice(0, 10), desk]);
 }
 
+await pool.query("insert into backup.runs (object_key, bytes) values ('banco/demonstracao.json', 1)");
+
 const auth = fakeAuth({ 'camila@exemplo.test': { user: clinic.user, password: 'demonstracao' }, 'recepcao@equipe.fluy.invalid': { user: desk, password: 'demonstracao' } }, pool);
 // Aqui nenhum e-mail sai: o link de senha esquecida e o aviso diário aparecem no terminal.
 const recover = auth.recover;

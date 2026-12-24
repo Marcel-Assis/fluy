@@ -1,11 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { runBackup, type CopyStore } from '../../apps/api/src/core/backup.ts';
 import { purgeExpired } from '../../apps/api/src/core/purge.ts';
 import { sendDailyNotices } from '../../apps/api/src/modules/exams/daily.ts';
 import { handle } from '../../apps/api/src/app.ts';
 import type { Services } from '../../apps/api/src/core/services.ts';
 import type { CustomerData, CustomerFile, Panel, Reception, Session } from '../../packages/contracts/src/api.ts';
+import { readCopy, restoreDatabase } from '../../scripts/restore.ts';
 import { asApi, createClinic, createDatabase, fakeAuth, fakeFiles, type Clinic } from './database.ts';
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -14,12 +16,12 @@ beforeAll(async () => { database = await createDatabase(); pool = database.pool;
 afterAll(() => database?.drop());
 
 /** Navegador mínimo: guarda cookies e manda a origem. */
-function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles()) {
-  const auth = fakeAuth({ 'equipe@exemplo.test': { user: clinic.user, password: 'senha-ficticia' } }, pool);
+function browser(clinic: Clinic, organization = clinic.org, files = fakeFiles(), database = pool) {
+  const auth = fakeAuth({ 'equipe@exemplo.test': { user: clinic.user, password: 'senha-ficticia' } }, database);
   const services: Services = {
     auth, files, scan: async (bytes) => !new TextDecoder().decode(bytes).includes('VIRUS'), allowLogin: async () => true,
     async connect() {
-      const client = await pool.connect();
+      const client = await database.connect();
       return { query: (sql, values) => client.query(sql, values), end: async () => client.release() };
     },
   };
@@ -982,4 +984,109 @@ test('muitas tentativas na mesma conta travam mesmo vindo de lugares diferentes'
   expect(await staff.signIn()).toMatchObject({ status: 429, body: { error: expect.stringContaining('nesta conta') } });
   // O usuário não aparece legível na chave.
   expect(keys.join()).not.toContain('equipe');
+});
+
+/** Lugar das cópias, em memória, que confere tamanho e conteúdo como o R2. */
+function fakeCopies() {
+  const stored = new Map<string, string | Uint8Array>();
+  const store: CopyStore = {
+    async put(key, body, check) {
+      if (body instanceof ReadableStream) throw new Error('Inesperado');
+      if (check && (body.length !== check.bytes || createHash('sha256').update(body).digest('hex') !== check.sha256)) throw new Error('Diferente do original');
+      stored.set(key, body);
+    },
+    async keys(prefix) { return [...stored.keys()].filter((key) => key.startsWith(prefix)); },
+    async remove(keys) { for (const key of keys) stored.delete(key); },
+  };
+  return { stored, store };
+}
+
+test('cópia de segurança diária: copia, avisa atraso, vence em 30 dias e recupera sem quem foi apagado depois', async () => {
+  // Banco próprio: a cópia é de todas as empresas, e os outros testes deixam arquivos sem conteúdo.
+  const source = await createDatabase(), target = await createDatabase();
+  try {
+    const clinic = await createClinic(source.pool), other = await createClinic(source.pool);
+    const files = fakeFiles(), staff = browser(clinic, clinic.org, files, source.pool), neighbor = browser(other, other.org, files, source.pool);
+    await staff.signIn();
+    await neighbor.signIn();
+    const publish = async (who: typeof staff, at: Clinic, extra: object) => {
+      const { customer_id: customer, exams: [exam] } = (await who.call('POST', '/api/exams', input(at, extra))).body;
+      const { id: report } = (await who.call('POST', `/api/exams/reports?exam=${exam.id}`, `%PDF-1.7 ${customer} %%EOF`)).body;
+      expect((await who.call('POST', '/api/exams/publish', { id: exam.id, version: 1, report })).status).toBe(200);
+      return { customer, report };
+    };
+    const kept = await publish(staff, clinic, { phone: '11955558801', beneficiary_name: 'Luna', document: '52998224725' });
+    const gone = await publish(staff, clinic, { phone: '11955558802', beneficiary_name: 'Bento', document: '11144477735' });
+    await publish(neighbor, other, { phone: '11955558803', beneficiary_name: 'Nina "aspas"\\ e\nlinha', document: '52998224725' });
+    const health = () => staff.call('GET', '/api/health/backup');
+    expect(await health()).toMatchObject({ status: 503, body: { status: 'late' } });
+
+    const { stored, store } = fakeCopies();
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    stored.set(`banco/${day(-31)}.json`, 'vencida').set(`banco/${day(-29)}.json`, 'válida');
+    // Um arquivo com defeito não impede o resto, e a falha aparece.
+    const [broken] = [...files.stored.keys()], original = files.stored.get(broken!)!;
+    files.stored.set(broken!, new Uint8Array(original.length));
+    await expect(runBackup(staff.services, store)).rejects.toThrow('1 arquivo(s) sem cópia');
+    expect((await store.keys('arquivos/')).length).toBe(2);
+    files.stored.set(broken!, original);
+    await runBackup(staff.services, store);
+    expect((await store.keys('arquivos/')).sort()).toEqual([...files.stored.keys()].map((key) => `arquivos/${key}`).sort());
+    expect((await store.keys('banco/')).sort()).toEqual([`banco/${day(-29)}.json`, `banco/${day(0)}.json`]);
+    expect(await health()).toMatchObject({ status: 200, body: { status: 'ok' } });
+    expect((await staff.call('GET', '/api/settings')).body.backup).toEqual({ copiedAt: expect.any(String), late: false });
+    const older = readCopy(stored.get(`banco/${day(0)}.json`) as string);
+    // Sessões não voltam, e nenhuma tabela nova pode ficar de fora sem alguém decidir.
+    const { rows: tables } = await source.pool.query("select n.nspname || '.' || c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname not in ('pg_catalog', 'information_schema', 'auth')");
+    expect(tables.map((row) => row.name).filter((name) => !older.has(name)).sort()).toEqual(['backup.files', 'backup.runs', 'core.access_sessions', 'core.code_attempts', 'core.idempotency_keys']);
+
+    // Depois da cópia, um tutor é apagado. O arquivo dele fica 30 dias na cópia e some.
+    expect((await staff.call('POST', '/api/exams/customer/erase', { id: gone.customer, reason: 'Pedido do tutor' })).status).toBe(200);
+    await runBackup(staff.services, store);
+    expect((await store.keys('arquivos/')).length).toBe(3);
+    await source.pool.query("update backup.files set gone_since = gone_since - interval '31 days'");
+    await source.pool.query("update backup.runs set finished_at = finished_at - interval '31 hours'");
+    expect((await health()).status).toBe(503);
+    await runBackup(staff.services, store);
+    expect((await store.keys('arquivos/')).length).toBe(2);
+    expect((await health()).status).toBe(200);
+    const newest = readCopy(stored.get(`banco/${day(0)}.json`) as string);
+
+    // A recuperação da cópia antiga traz tudo de volta, menos quem foi apagado depois dela.
+    const text = stored.get(`banco/${day(0)}.json`) as string;
+    expect(() => readCopy(text.slice(0, text.lastIndexOf('\n')))).toThrow('incompleta');
+    for (const { id, email } of older.get('auth.users')!) await target.pool.query('insert into auth.users values ($1, $2)', [id, email]);
+    const db = await target.pool.connect();
+    try {
+      const restored = await restoreDatabase(db, older, newest);
+      expect(restored.map((key) => `arquivos/${key}`).sort()).toEqual((await store.keys('arquivos/')).sort());
+      await expect(restoreDatabase(db, older, newest)).rejects.toThrow('já tem dados');
+    } finally { db.release(); }
+    for (const [table, rows] of newest) {
+      if (table === 'auth.users') continue;
+      const { rows: [found] } = await target.pool.query(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') as all from ${table} t`);
+      const sorted = (list: object[]) => list.map((row) => JSON.stringify(row)).sort();
+      expect([table, sorted(found.all)]).toEqual([table, sorted(rows)]);
+    }
+    const recovered = browser(clinic, clinic.org, files, target.pool);
+    expect((await recovered.signIn()).status).toBe(200);
+    expect((await recovered.call('GET', `/api/exams/files?id=${kept.report}`)).body).toContain(kept.customer);
+  } finally {
+    await source.drop();
+    await target.drop();
+  }
+});
+
+test('só o papel da cópia de segurança lê todas as empresas', async () => {
+  for (const sql of ['select * from backup.dump()', 'select * from backup.runs', 'select * from backup.files_to_copy(1)', "select exams.delete_customer_data(gen_random_uuid(), gen_random_uuid())"]) {
+    await expect(asApi(pool, null, (db) => db.query(sql)), sql).rejects.toMatchObject({ code: '42501' });
+  }
+  const db = await pool.connect();
+  try {
+    await db.query('set role fluy_backup');
+    await expect(db.query('select 1 from core.customers')).rejects.toMatchObject({ code: '42501' });
+  } finally {
+    await db.query('reset role');
+    db.release();
+  }
 });

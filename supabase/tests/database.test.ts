@@ -363,7 +363,7 @@ test('a API não lê códigos, não apaga histórico e não chama função inter
 
 test('ninguém além da API tem acesso', async () => {
   const { rows } = await pool.query(`select p.oid::regprocedure::text as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname in ('core', 'exams') and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)`);
+    where n.nspname in ('core', 'exams', 'backup') and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)`);
   expect(rows).toEqual([]);
 });
 

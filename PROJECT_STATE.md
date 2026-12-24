@@ -156,6 +156,13 @@ Pedido do fundador em 24/12/2026: pensar em todas as nuances do trabalho do méd
 - Cada ícone tem um significado só na área da equipe.
 - Testes locais em 24/12/2026: `npm run check`, `npm run test:db` (52 de 52), `npm run test:e2e` (6 de 6) e o percurso no Chrome em 1280, 390 e 320 pixels. Sem migração. Não testado em celular real nem no Safari.
 
+## Etapa 17 — cópia de segurança e alerta
+- [Cópia de segurança](docs/exames/copia-de-seguranca.md) diária do banco e, a cada hora, dos arquivos novos, no R2 da Cloudflare, sem serviço pago. Vence em 30 dias.
+- Alerta pelo GitHub quando o site, o banco ou a cópia falha, porque ainda não há domínio para e-mail. A data da última cópia aparece em Configurações, Clínica.
+- `scripts/restore.ts` recupera uma cópia em um projeto novo. Um teste copia, recupera e compara tabela por tabela.
+- Antes de publicar: criar o balde privado `fluy-backups` e aplicar `20261225000000_backup`. Sem o balde, a publicação falha.
+- Não testados: R2 e Supabase reais, e a chegada do aviso do GitHub.
+
 ## Aguardam o fundador
 Validade do link do tutor. Antes do primeiro exame real, tornar os repositórios privados (P032).
 

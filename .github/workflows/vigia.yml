@@ -1,0 +1,49 @@
+# Alerta sem domínio nem serviço pago: se o site, o banco ou a cópia de segurança falhar, abre um chamado para o dono do repositório,
+# e o GitHub avisa por e-mail e no aplicativo. Quando volta ao normal, fecha o chamado. Ver docs/exames/copia-de-seguranca.md.
+name: Vigia
+on:
+  schedule:
+    - cron: '47 */2 * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency:
+  group: vigia
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ADDRESS: https://fluy-teste.marcel-hrzn.workers.dev/api/health/backup
+      TITLE: 'Fluy: o site ou a cópia de segurança falhou'
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Conferir e avisar
+        run: |
+          # Três tentativas em quatro minutos, para uma oscilação não virar alerta.
+          for attempt in 1 2 3; do
+            code=$(curl -s -o answer.json -w '%{http_code}' --max-time 30 "$ADDRESS" || true)
+            [ "$code" = 200 ] && break
+            [ "$attempt" = 3 ] || sleep 120
+          done
+          open=$(gh issue list --state open --author 'app/github-actions' --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [ "$code" = 200 ]; then
+            echo 'Site, banco e cópia de segurança em dia.'
+            if [ -n "$open" ]; then gh issue close "$open" --comment 'Voltou ao normal.'; fi
+            exit 0
+          fi
+          if grep -q '"late"' answer.json 2>/dev/null; then
+            reason='O site está no ar, mas a cópia de segurança do banco ou de algum arquivo está atrasada há mais de 30 horas.'
+          else
+            reason="O site ou o banco não respondeu (código $code)."
+          fi
+          echo "::error::$reason"
+          if [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --assignee "$OWNER" --body "$reason
+          O que fazer: docs/exames/copia-de-seguranca.md, em \"Quando o alerta chegar\".
+          Conferência: $RUN"
+          fi
+          exit 1
