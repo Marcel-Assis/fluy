@@ -1,6 +1,6 @@
 import type { ExamContact, Organization } from '@fluy/contracts/api';
 import { formatPhone } from '@fluy/contracts/phone';
-import { MessageCircle, PhoneMissed, type LucideIcon } from 'lucide-react';
+import { PhoneMissed, UserRoundCheck, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api.ts';
 import { Check, EditDialog } from '../../EditDialog.tsx';
@@ -9,22 +9,26 @@ import { longDate, nextDay } from './format.ts';
 type Kind = Extract<ExamContact['kind'], 'spoke' | 'no_answer'>;
 export interface Conversation { examId: string; tutor: string | null; phone: string }
 
-const choices: [Kind, string, LucideIcon][] = [['spoke', 'Falei com o tutor', MessageCircle], ['no_answer', 'Não consegui falar', PhoneMissed]];
+const choices: [Kind, string, LucideIcon][] = [['spoke', 'Falei com o tutor', UserRoundCheck], ['no_answer', 'Não consegui falar', PhoneMissed]];
 
 /** Anota uma conversa que aconteceu fora do Fluy, por telefone, no balcão ou no WhatsApp. */
 export function ContactDialog({ organization, today, conversation, onSignedOut, onClose, onDone }: {
   organization: Organization; today: string; conversation: Conversation; onSignedOut: () => void; onClose: () => void; onDone: (message: string) => void;
 }) {
-  const [kind, setKind] = useState<Kind>('spoke');
+  const [kind, setKind] = useState<Kind>();
   const [note, setNote] = useState('');
   const [again, setAgain] = useState(false);
   const [day, setDay] = useState(nextDay(today));
   // Quem não conseguiu falar quase sempre precisa tentar de novo.
   const choose = (next: Kind) => { setKind(next); setAgain(next === 'no_answer'); };
   return (
-    <EditDialog title="Anotar contato" onSignedOut={onSignedOut} onClose={onClose} changed={kind === 'no_answer'}
+    <EditDialog title="Anotar contato" onSignedOut={onSignedOut} onClose={onClose} changed={!!kind}
       onSaved={() => onDone(again ? `Contato anotado. O retorno aparece aqui ${day === today ? 'hoje' : `em ${longDate(day)}`}.` : 'Contato anotado.')}
-      save={() => api('POST', '/api/exams/contacts', { exam: conversation.examId, kind, note: note.trim() || null, followUpOn: again ? day : null }, organization.id)}>
+      save={async () => {
+        // Nada vem marcado: salvar sem escolher registraria uma conversa que não houve.
+        if (!kind) throw new Error('Escolha se você falou com o tutor ou não conseguiu.');
+        return api('POST', '/api/exams/contacts', { exam: conversation.examId, kind, note: note.trim() || null, followUpOn: again ? day : null }, organization.id);
+      }}>
       <div className="who">{conversation.tutor && <span>{conversation.tutor}</span>}<strong>{formatPhone(conversation.phone)}</strong></div>
       <div className="chips" role="group" aria-label="Como foi">
         {choices.map(([item, title, Icon]) => (
